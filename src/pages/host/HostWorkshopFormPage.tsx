@@ -18,12 +18,14 @@ import {
 import { CategoryIcon } from '../../components/CategoryIcon';
 import { CoverPhotoPicker } from '../../components/host/CoverPhotoPicker';
 import { MapPinPicker } from '../../components/host/MapPinPicker';
+import { PromptPayQrUploader } from '../../components/host/PromptPayQrUploader';
 import { SlotBuilder } from '../../components/host/SlotBuilder';
 import type {
   ActivityAboutStep,
   ActivityCategory,
   ActivityImage,
   CreateHostWorkshopInput,
+  PromptPayQrConfig,
   WorkshopStatus,
 } from '../../types';
 
@@ -81,9 +83,11 @@ export default function HostWorkshopFormPage() {
   const navigate = useNavigate();
   const {
     profile,
+    hostPromptPayQr,
     getActivity,
     createHostWorkshop,
     updateHostWorkshop,
+    setHostPromptPayQr,
   } = useAppStore();
 
   const isEditMode = Boolean(slug);
@@ -149,6 +153,18 @@ export default function HostWorkshopFormPage() {
   const [slots, setSlots] = useState<Record<string, string[]>>(() =>
     existingWorkshop ? { ...existingWorkshop.slots } : { ...DEFAULT_SLOTS }
   );
+  const [promptPayQr, setPromptPayQr] = useState<PromptPayQrConfig | null>(() =>
+    existingWorkshop
+      ? existingWorkshop.promptPayQr
+        ? { ...existingWorkshop.promptPayQr }
+        : null
+      : hostPromptPayQr
+        ? { ...hostPromptPayQr }
+        : null
+  );
+  const [usingDefaultHostQr, setUsingDefaultHostQr] = useState<boolean>(
+    () => !isEditMode && Boolean(hostPromptPayQr)
+  );
 
   // What Guests Should Know
   const [showKnowDetails, setShowKnowDetails] = useState(isEditMode);
@@ -198,6 +214,10 @@ export default function HostWorkshopFormPage() {
       setDurationHours(existingWorkshop.durationHours);
       setMaxGroupSize(existingWorkshop.maxGroupSize);
       setSlots({ ...existingWorkshop.slots });
+      setPromptPayQr(
+        existingWorkshop.promptPayQr ? { ...existingWorkshop.promptPayQr } : null
+      );
+      setUsingDefaultHostQr(false);
       setSteps(
         existingWorkshop.about.steps?.length
           ? existingWorkshop.about.steps.map((s) => ({ ...s }))
@@ -327,7 +347,14 @@ export default function HostWorkshopFormPage() {
         goodToKnow: goodToKnow.map((g) => g.trim()).filter(Boolean),
       },
       status: targetStatus,
+      promptPayQr: promptPayQr?.qrImageUrl ? promptPayQr : undefined,
     };
+
+    // If the host uploaded a QR here while no default Host PromptPay QR exists yet,
+    // save it as their default so future workshops inherit it effortlessly.
+    if (promptPayQr?.qrImageUrl && !hostPromptPayQr) {
+      setHostPromptPayQr(promptPayQr);
+    }
 
     if (isEditMode && slug) {
       updateHostWorkshop(slug, payload);
@@ -779,6 +806,53 @@ export default function HostWorkshopFormPage() {
               }
             }}
             error={errors.slots}
+          />
+        </section>
+
+        <div className="h-px bg-border/70" />
+
+        {/* Section 5.5: PromptPay Checkout QR */}
+        <section className="space-y-3" aria-label="PromptPay Checkout QR">
+          <div className="flex items-baseline justify-between gap-2">
+            <h2 className="gs-title text-[24px] text-foreground">
+              PromptPay checkout QR
+            </h2>
+            <span className="text-[11px] font-semibold text-muted-foreground">
+              Optional · Static QR
+            </span>
+          </div>
+
+          {isEditMode && !promptPayQr?.qrImageUrl && hostPromptPayQr?.qrImageUrl && (
+            <div className="flex items-center justify-between gap-2 rounded-2xl border border-[#113566]/20 bg-[#113566]/5 px-3.5 py-2.5 text-[12px] text-foreground">
+              <span>
+                Checkout currently inherits your default Host PromptPay QR.
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  setPromptPayQr({ ...hostPromptPayQr });
+                  setUsingDefaultHostQr(true);
+                }}
+                className="shrink-0 rounded-full bg-[#113566] px-2.5 py-1 text-[11px] font-bold text-white transition hover:brightness-110"
+              >
+                Load default
+              </button>
+            </div>
+          )}
+
+          <PromptPayQrUploader
+            value={promptPayQr}
+            onChange={(next) => {
+              setPromptPayQr(next);
+              setUsingDefaultHostQr(false);
+            }}
+            badgeText={
+              usingDefaultHostQr && promptPayQr?.qrImageUrl
+                ? 'Using your default Host QR'
+                : undefined
+            }
+            accountNamePlaceholder={hostName.trim() || defaultStudioName}
+            idPrefix="workshop-promptpay-qr"
           />
         </section>
 

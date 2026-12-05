@@ -155,6 +155,51 @@ function escapeXml(value: string): string {
     .replace(/"/g, '&quot;');
 }
 
+function dataUrlToBlob(
+  dataUrl: string
+): { blob: Blob; ext: 'png' | 'jpg' } | null {
+  const match = dataUrl.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/);
+  if (!match) return null;
+  try {
+    const mime = match[1].toLowerCase();
+    const binary = atob(match[2]);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) {
+      bytes[i] = binary.charCodeAt(i);
+    }
+    const ext = mime === 'image/png' ? 'png' : 'jpg';
+    return { blob: new Blob([bytes], { type: mime }), ext };
+  } catch {
+    return null;
+  }
+}
+
+async function copyTextToClipboard(text: string): Promise<void> {
+  let copied = false;
+  if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+    try {
+      await navigator.clipboard.writeText(text);
+      copied = true;
+    } catch {
+      copied = false;
+    }
+  }
+  if (!copied && typeof document !== 'undefined') {
+    try {
+      const input = document.createElement('textarea');
+      input.value = text;
+      input.style.position = 'fixed';
+      input.style.opacity = '0';
+      document.body.appendChild(input);
+      input.select();
+      document.execCommand('copy');
+      document.body.removeChild(input);
+    } catch {
+      // Ignore fallback failure
+    }
+  }
+}
+
 function buildDownloadablePromptPaySvg(
   matrix: boolean[][],
   amountText: string,
@@ -199,9 +244,15 @@ export default function BookingPayPage() {
   const location = useLocation();
   const navigate = useNavigate();
   const origin = getActivityOrigin(location.state);
-  const { createBooking, getActivity, profile, showToast } = useAppStore();
+  const { createBooking, getActivity, hostPromptPayQr, profile, showToast } =
+    useAppStore();
 
   const activity = getActivity(slug);
+  const staticPromptPay = activity
+    ? (activity.promptPayQr ??
+      (activity.isHostCreated ? (hostPromptPayQr ?? undefined) : undefined))
+    : undefined;
+  const isStaticPromptPay = Boolean(staticPromptPay?.qrImageUrl);
 
   const selectedDate = useMemo(() => {
     if (!activity) return '';
@@ -239,6 +290,7 @@ export default function BookingPayPage() {
   const [qrCycle, setQrCycle] = useState(0);
   const [secondsLeft, setSecondsLeft] = useState(PROMPTPAY_TTL_SECONDS);
   const [copiedRef, setCopiedRef] = useState(false);
+  const [copiedId, setCopiedId] = useState(false);
 
   const [cardNumber, setCardNumber] = useState('1234 5678 9012 3456');
   const [expiry, setExpiry] = useState('08 / 28');
@@ -249,14 +301,15 @@ export default function BookingPayPage() {
 
   const submitTimerRef = useRef<number | null>(null);
   const copyTimerRef = useRef<number | null>(null);
+  const copyIdTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
-    if (method !== 'promptpay' || secondsLeft <= 0) return;
+    if (method !== 'promptpay' || isStaticPromptPay || secondsLeft <= 0) return;
     const id = window.setInterval(() => {
       setSecondsLeft((prev) => (prev > 0 ? prev - 1 : 0));
     }, 1000);
     return () => window.clearInterval(id);
-  }, [method, secondsLeft]);
+  }, [method, isStaticPromptPay, secondsLeft]);
 
   useEffect(() => {
     return () => {
@@ -265,6 +318,9 @@ export default function BookingPayPage() {
       }
       if (copyTimerRef.current !== null) {
         window.clearTimeout(copyTimerRef.current);
+      }
+      if (copyIdTimerRef.current !== null) {
+        window.clearTimeout(copyIdTimerRef.current);
       }
     };
   }, []);
@@ -312,7 +368,8 @@ export default function BookingPayPage() {
     cvcDigits.length >= 3 &&
     cardName.trim().length >= 2;
 
-  const isQrExpired = method === 'promptpay' && secondsLeft <= 0;
+  const isQrExpired =
+    method === 'promptpay' && !isStaticPromptPay && secondsLeft <= 0;
   const canPay =
     !isSubmitting &&
     !isQrExpired &&
@@ -332,12 +389,35 @@ export default function BookingPayPage() {
   };
 
   const handleSaveQr = () => {
-    const svgString = buildDownloadablePromptPaySvg(
-      promptPayMatrix,
-      formatPrice(totalPrice),
-      promptPayRef
-    );
     try {
+      if (isStaticPromptPay && staticPromptPay?.qrImageUrl) {
+        const parsed = dataUrlToBlob(staticPromptPay.qrImageUrl);
+        if (parsed) {
+          const url = URL.createObjectURL(parsed.blob);
+          const link = document.createElement('a');
+          link.href = url;
+          link.download = `promptpay-${activity.slug}.${parsed.ext}`;
+          document.body.appendChild(link);
+          link.click();
+          document.body.removeChild(link);
+          window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+        } else {
+          const link = document.createElement('a');
+          link.href = staticPromptPay.qrImageUrl;
+          link.download = `promptpay-${activity.slug}.png`;
+          document.body.appendChild(link);
+          link.click();
+          document.body.removeChild(link);
+        }
+        showToast('PromptPay QR saved');
+        return;
+      }
+
+      const svgString = buildDownloadablePromptPaySvg(
+        promptPayMatrix,
+        formatPrice(totalPrice),
+        promptPayRef
+      );
       const blob = new Blob([svgString], {
         type: 'image/svg+xml;charset=utf-8',
       });
@@ -356,29 +436,7 @@ export default function BookingPayPage() {
   };
 
   const handleCopyRef = async () => {
-    let copied = false;
-    if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
-      try {
-        await navigator.clipboard.writeText(promptPayRef);
-        copied = true;
-      } catch {
-        copied = false;
-      }
-    }
-    if (!copied && typeof document !== 'undefined') {
-      try {
-        const input = document.createElement('textarea');
-        input.value = promptPayRef;
-        input.style.position = 'fixed';
-        input.style.opacity = '0';
-        document.body.appendChild(input);
-        input.select();
-        document.execCommand('copy');
-        document.body.removeChild(input);
-      } catch {
-        // Ignore fallback failure
-      }
-    }
+    await copyTextToClipboard(promptPayRef);
     setCopiedRef(true);
     if (copyTimerRef.current !== null) {
       window.clearTimeout(copyTimerRef.current);
@@ -387,6 +445,19 @@ export default function BookingPayPage() {
       setCopiedRef(false);
     }, 1800);
     showToast('Reference copied');
+  };
+
+  const handleCopyPromptPayId = async () => {
+    if (!staticPromptPay?.promptPayId) return;
+    await copyTextToClipboard(staticPromptPay.promptPayId);
+    setCopiedId(true);
+    if (copyIdTimerRef.current !== null) {
+      window.clearTimeout(copyIdTimerRef.current);
+    }
+    copyIdTimerRef.current = window.setTimeout(() => {
+      setCopiedId(false);
+    }, 1800);
+    showToast('PromptPay ID copied');
   };
 
   const handleSubmit = (e: FormEvent) => {
@@ -623,82 +694,105 @@ export default function BookingPayPage() {
             </div>
 
             <div className="px-4 pb-3.5 pt-3">
-              {/* Centered deterministic PromptPay QR SVG */}
+              {/* Centered PromptPay QR: Host uploaded static QR OR default Goooodstuff SVG */}
               <div className="flex flex-col items-center">
                 <div className="relative rounded-2xl border border-border/90 bg-white p-2.5 shadow-2xs">
-                  <svg
-                    width="164"
-                    height="164"
-                    viewBox="0 0 25 25"
-                    shapeRendering="crispEdges"
-                    role="img"
-                    aria-label={`PromptPay QR code for ${formatPrice(totalPrice)}, reference ${promptPayRef}`}
-                    className={isQrExpired ? 'opacity-25 transition' : 'transition'}
-                  >
-                    <rect width="25" height="25" fill="#ffffff" />
-                    {promptPayMatrix.map((row, r) =>
-                      row.map((filled, c) =>
-                        filled ? (
-                          <rect
-                            key={`${r}-${c}`}
-                            x={c}
-                            y={r}
-                            width="1"
-                            height="1"
-                            fill="#121318"
-                          />
-                        ) : null
-                      )
-                    )}
-                    {/* Subtle center PromptPay emblem */}
-                    <rect
-                      x="9.8"
-                      y="9.8"
-                      width="5.4"
-                      height="5.4"
-                      rx="1.1"
-                      fill="#ffffff"
-                      shapeRendering="geometricPrecision"
+                  {isStaticPromptPay && staticPromptPay ? (
+                    <img
+                      src={staticPromptPay.qrImageUrl}
+                      alt="Host PromptPay QR"
+                      className="h-52 w-52 rounded-xl bg-white object-contain"
                     />
-                    <rect
-                      x="10.4"
-                      y="10.4"
-                      width="4.2"
-                      height="4.2"
-                      rx="0.85"
-                      fill="#113566"
-                      shapeRendering="geometricPrecision"
-                    />
-                    <text
-                      x="12.5"
-                      y="13.55"
-                      textAnchor="middle"
-                      fill="#38bdf8"
-                      fontSize="3.1"
-                      fontWeight="800"
-                      fontFamily="system-ui, -apple-system, sans-serif"
-                    >
-                      ฿
-                    </text>
-                  </svg>
-
-                  {isQrExpired && (
-                    <div className="absolute inset-0 flex flex-col items-center justify-center rounded-2xl bg-white/85 px-3 text-center">
-                      <p className="text-xs font-bold text-foreground">
-                        QR expired
-                      </p>
-                      <button
-                        type="button"
-                        onClick={handleRefreshQr}
-                        className="mt-2 inline-flex items-center gap-1 rounded-full bg-ink px-3 py-1.5 text-[11px] font-bold text-ink-foreground"
+                  ) : (
+                    <>
+                      <svg
+                        width="164"
+                        height="164"
+                        viewBox="0 0 25 25"
+                        shapeRendering="crispEdges"
+                        role="img"
+                        aria-label={`PromptPay QR code for ${formatPrice(totalPrice)}, reference ${promptPayRef}`}
+                        className={
+                          isQrExpired ? 'opacity-25 transition' : 'transition'
+                        }
                       >
-                        <RefreshCw size={12} aria-hidden="true" />
-                        Refresh QR
-                      </button>
-                    </div>
+                        <rect width="25" height="25" fill="#ffffff" />
+                        {promptPayMatrix.map((row, r) =>
+                          row.map((filled, c) =>
+                            filled ? (
+                              <rect
+                                key={`${r}-${c}`}
+                                x={c}
+                                y={r}
+                                width="1"
+                                height="1"
+                                fill="#121318"
+                              />
+                            ) : null
+                          )
+                        )}
+                        {/* Subtle center PromptPay emblem */}
+                        <rect
+                          x="9.8"
+                          y="9.8"
+                          width="5.4"
+                          height="5.4"
+                          rx="1.1"
+                          fill="#ffffff"
+                          shapeRendering="geometricPrecision"
+                        />
+                        <rect
+                          x="10.4"
+                          y="10.4"
+                          width="4.2"
+                          height="4.2"
+                          rx="0.85"
+                          fill="#113566"
+                          shapeRendering="geometricPrecision"
+                        />
+                        <text
+                          x="12.5"
+                          y="13.55"
+                          textAnchor="middle"
+                          fill="#38bdf8"
+                          fontSize="3.1"
+                          fontWeight="800"
+                          fontFamily="system-ui, -apple-system, sans-serif"
+                        >
+                          ฿
+                        </text>
+                      </svg>
+
+                      {isQrExpired && (
+                        <div className="absolute inset-0 flex flex-col items-center justify-center rounded-2xl bg-white/85 px-3 text-center">
+                          <p className="text-xs font-bold text-foreground">
+                            QR expired
+                          </p>
+                          <button
+                            type="button"
+                            onClick={handleRefreshQr}
+                            className="mt-2 inline-flex items-center gap-1 rounded-full bg-ink px-3 py-1.5 text-[11px] font-bold text-ink-foreground"
+                          >
+                            <RefreshCw size={12} aria-hidden="true" />
+                            Refresh QR
+                          </button>
+                        </div>
+                      )}
+                    </>
                   )}
                 </div>
               </div>
+
+              {/* Authentic Thailand Static QR instruction banner */}
+              {isStaticPromptPay && (
+                <div className="mt-3 rounded-2xl border border-[#113566]/15 bg-[#113566]/5 px-3.5 py-2.5 text-center text-[12px] leading-snug text-[#113566]">
+                  Static PromptPay QR — scan in your banking app and enter{' '}
+                  <strong className="font-extrabold tabular-nums">
+                    {formatPrice(totalPrice)}
+                  </strong>{' '}
+                  manually.
+                </div>
+              )}
 
               {/* Payment details */}
               <div className="mt-3 space-y-1.5 rounded-2xl bg-secondary/75 px-3.5 py-2.5 text-[12px]">
@@ -712,12 +806,24 @@ export default function BookingPayPage() {
                 </div>
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-medium text-muted-foreground">
-                    Merchant
+                    {isStaticPromptPay ? 'Recipient' : 'Merchant'}
                   </span>
-                  <span className="font-semibold text-foreground">
-                    Goooodstuff Thailand
+                  <span className="truncate font-semibold text-foreground">
+                    {isStaticPromptPay && staticPromptPay
+                      ? staticPromptPay.accountName || activity.hostName
+                      : 'Goooodstuff Thailand'}
                   </span>
                 </div>
+                {isStaticPromptPay && staticPromptPay?.promptPayId && (
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-medium text-muted-foreground">
+                      PromptPay ID
+                    </span>
+                    <span className="font-mono text-[12px] font-bold text-foreground">
+                      {staticPromptPay.promptPayId}
+                    </span>
+                  </div>
+                )}
                 <div className="flex items-center justify-between gap-2 border-t border-border/70 pt-1.5">
                   <span className="font-medium text-muted-foreground">
                     Reference
@@ -726,17 +832,23 @@ export default function BookingPayPage() {
                     <span className="font-mono text-[12px] font-bold text-foreground">
                       {promptPayRef}
                     </span>
-                    <span
-                      className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold tabular-nums ${
-                        secondsLeft <= 60
-                          ? 'bg-destructive/10 text-destructive'
-                          : 'bg-[#113566]/10 text-[#113566]'
-                      }`}
-                      aria-live="off"
-                    >
-                      <Clock size={11} aria-hidden="true" />
-                      {formatCountdown(secondsLeft)}
-                    </span>
+                    {isStaticPromptPay ? (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-[#113566]/10 px-2 py-0.5 text-[11px] font-bold text-[#113566]">
+                        Static QR
+                      </span>
+                    ) : (
+                      <span
+                        className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold tabular-nums ${
+                          secondsLeft <= 60
+                            ? 'bg-destructive/10 text-destructive'
+                            : 'bg-[#113566]/10 text-[#113566]'
+                        }`}
+                        aria-live="off"
+                      >
+                        <Clock size={11} aria-hidden="true" />
+                        {formatCountdown(secondsLeft)}
+                      </span>
+                    )}
                   </div>
                 </div>
               </div>
@@ -748,19 +860,43 @@ export default function BookingPayPage() {
               </p>
 
               {/* Compact utility row */}
-              <div className="mt-2.5 grid grid-cols-2 gap-2">
+              <div
+                className={`mt-2.5 grid gap-2 ${
+                  isStaticPromptPay && staticPromptPay?.promptPayId
+                    ? 'grid-cols-3'
+                    : 'grid-cols-2'
+                }`}
+              >
                 <button
                   type="button"
                   onClick={handleSaveQr}
-                  className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-border bg-background px-3 py-2 text-[12px] font-bold text-foreground transition hover:bg-secondary active:scale-[0.98]"
+                  className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-border bg-background px-2.5 py-2 text-[12px] font-bold text-foreground transition hover:bg-secondary active:scale-[0.98]"
                 >
                   <Download size={13} aria-hidden="true" />
                   Save QR
                 </button>
+                {isStaticPromptPay && staticPromptPay?.promptPayId && (
+                  <button
+                    type="button"
+                    onClick={handleCopyPromptPayId}
+                    className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-border bg-background px-2.5 py-2 text-[12px] font-bold text-foreground transition hover:bg-secondary active:scale-[0.98]"
+                  >
+                    {copiedId ? (
+                      <Check
+                        size={13}
+                        className="text-[#16a34a]"
+                        aria-hidden="true"
+                      />
+                    ) : (
+                      <Copy size={13} aria-hidden="true" />
+                    )}
+                    Copy ID
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={handleCopyRef}
-                  className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-border bg-background px-3 py-2 text-[12px] font-bold text-foreground transition hover:bg-secondary active:scale-[0.98]"
+                  className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-border bg-background px-2.5 py-2 text-[12px] font-bold text-foreground transition hover:bg-secondary active:scale-[0.98]"
                 >
                   {copiedRef ? (
                     <Check

@@ -19,6 +19,7 @@ import type {
   CreateBookingInput,
   CreateHostWorkshopInput,
   DurationBucket,
+  PromptPayQrConfig,
   TimeOfDay,
   UserProfile,
 } from '../types';
@@ -30,6 +31,7 @@ interface PersistedState {
   savedSlugs: string[];
   profile: UserProfile;
   hostWorkshops: Activity[];
+  hostPromptPayQr: PromptPayQrConfig | null;
 }
 
 const DEFAULT_PROFILE: UserProfile = {
@@ -47,7 +49,33 @@ const DEFAULT_STATE: PersistedState = {
   savedSlugs: [],
   profile: DEFAULT_PROFILE,
   hostWorkshops: [],
+  hostPromptPayQr: null,
 };
+
+function sanitizePromptPayQr(
+  raw: unknown
+): PromptPayQrConfig | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const candidate = raw as Partial<PromptPayQrConfig>;
+  const qrImageUrl =
+    typeof candidate.qrImageUrl === 'string'
+      ? candidate.qrImageUrl.trim()
+      : '';
+  if (!qrImageUrl) return undefined;
+  const accountName =
+    typeof candidate.accountName === 'string' && candidate.accountName.trim()
+      ? candidate.accountName.trim()
+      : undefined;
+  const promptPayId =
+    typeof candidate.promptPayId === 'string' && candidate.promptPayId.trim()
+      ? candidate.promptPayId.trim()
+      : undefined;
+  return {
+    qrImageUrl,
+    ...(accountName ? { accountName } : {}),
+    ...(promptPayId ? { promptPayId } : {}),
+  };
+}
 
 const WEEKDAYS_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
@@ -69,6 +97,7 @@ function loadInitialState(): PersistedState {
       hostWorkshops: Array.isArray(parsed.hostWorkshops)
         ? parsed.hostWorkshops
         : [],
+      hostPromptPayQr: sanitizePromptPayQr(parsed.hostPromptPayQr) ?? null,
     };
   } catch {
     return DEFAULT_STATE;
@@ -277,6 +306,7 @@ function buildHostWorkshopActivity(
     isHostCreated: true,
     status: input.status,
     createdAt: existing?.createdAt ?? new Date().toISOString(),
+    promptPayQr: sanitizePromptPayQr(input.promptPayQr),
   };
 }
 
@@ -287,6 +317,7 @@ export interface AppStoreContextValue {
   hostWorkshops: Activity[];
   publishedHostWorkshops: Activity[];
   allActivities: Activity[];
+  hostPromptPayQr: PromptPayQrConfig | null;
   toast: string | null;
   getActivity: (slug: string | undefined) => Activity | undefined;
   toggleSave: (slug: string) => boolean;
@@ -304,6 +335,7 @@ export interface AppStoreContextValue {
   toggleHostWorkshopStatus: (slug: string) => void;
   deleteHostWorkshop: (slug: string) => void;
   addWalkInGuest: (input: AddWalkInGuestInput) => Booking;
+  setHostPromptPayQr: (config: PromptPayQrConfig | null) => void;
   updateProfile: (patch: Partial<UserProfile>) => void;
   showToast: (msg: string) => void;
   clearToast: () => void;
@@ -612,6 +644,20 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     [showToast]
   );
 
+  const setHostPromptPayQr = useCallback(
+    (config: PromptPayQrConfig | null) => {
+      const sanitized = sanitizePromptPayQr(config) ?? null;
+      setState((prev) => ({
+        ...prev,
+        hostPromptPayQr: sanitized,
+      }));
+      showToast(
+        sanitized ? 'Host PromptPay QR saved' : 'Host PromptPay QR removed'
+      );
+    },
+    [showToast]
+  );
+
   const updateProfile = useCallback((patch: Partial<UserProfile>) => {
     setState((prev) => ({
       ...prev,
@@ -630,6 +676,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       hostWorkshops: state.hostWorkshops,
       publishedHostWorkshops,
       allActivities,
+      hostPromptPayQr: state.hostPromptPayQr,
       toast,
       getActivity,
       toggleSave,
@@ -644,6 +691,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       toggleHostWorkshopStatus,
       deleteHostWorkshop,
       addWalkInGuest,
+      setHostPromptPayQr,
       updateProfile,
       showToast,
       clearToast,
@@ -655,6 +703,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       state.hostWorkshops,
       publishedHostWorkshops,
       allActivities,
+      state.hostPromptPayQr,
       toast,
       getActivity,
       toggleSave,
@@ -669,6 +718,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       toggleHostWorkshopStatus,
       deleteHostWorkshop,
       addWalkInGuest,
+      setHostPromptPayQr,
       updateProfile,
       showToast,
       clearToast,

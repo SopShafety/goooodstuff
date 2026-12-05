@@ -16,6 +16,12 @@ export type SortOption = 'nearest' | 'top-rated' | 'price-low' | 'soonest';
 
 export type WorkshopStatus = 'published' | 'paused';
 
+export interface PromptPayQrConfig {
+  qrImageUrl: string;
+  accountName?: string;
+  promptPayId?: string;
+}
+
 export interface ActivityImage {
   url: string;
   alt: string;
@@ -84,6 +90,7 @@ export interface Activity {
   isHostCreated?: boolean;
   status?: WorkshopStatus;
   createdAt?: string;
+  promptPayQr?: PromptPayQrConfig;
 }
 
 export type BookingStatus = 'upcoming' | 'completed' | 'cancelled';
@@ -152,6 +159,7 @@ export interface CreateHostWorkshopInput {
   about: ActivityAbout;
   cancellationPolicy?: string;
   status: WorkshopStatus;
+  promptPayQr?: PromptPayQrConfig;
 }
 
 export interface AddWalkInGuestInput {

@@ -1,0 +1,306 @@
+import { useEffect, useRef, useState, type ChangeEvent } from 'react';
+import { QrCode, RefreshCw, Trash2, Upload } from 'lucide-react';
+import type { PromptPayQrConfig } from '../../types';
+
+const MAX_QR_DIMENSION = 640;
+const MAX_PNG_DATA_URL_LENGTH = 180_000;
+const QR_JPEG_QUALITY = 0.92;
+
+interface PromptPayQrUploaderProps {
+  value: PromptPayQrConfig | null;
+  onChange: (next: PromptPayQrConfig | null) => void;
+  badgeText?: string;
+  accountNamePlaceholder?: string;
+  idPrefix?: string;
+}
+
+function optimizeQrImageToDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('Could not read selected file.'));
+    reader.onload = () => {
+      const src = typeof reader.result === 'string' ? reader.result : '';
+      if (!src) {
+        reject(new Error('Invalid image data.'));
+        return;
+      }
+
+      const img = new Image();
+      img.onerror = () =>
+        reject(new Error('Please choose a valid PNG, JPG, or WebP QR image.'));
+      img.onload = () => {
+        const { naturalWidth: w, naturalHeight: h } = img;
+        if (!w || !h) {
+          reject(new Error('Could not read image dimensions.'));
+          return;
+        }
+
+        const scale = Math.min(1, MAX_QR_DIMENSION / Math.max(w, h));
+        const targetW = Math.max(1, Math.round(w * scale));
+        const targetH = Math.max(1, Math.round(h * scale));
+
+        const canvas = document.createElement('canvas');
+        canvas.width = targetW;
+        canvas.height = targetH;
+
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          reject(new Error('Canvas processing is unavailable.'));
+          return;
+        }
+
+        // Crisp white backing so transparent PNG QRs stay scannable on any theme
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, targetW, targetH);
+        ctx.imageSmoothingEnabled = scale < 1;
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(img, 0, 0, targetW, targetH);
+
+        try {
+          const pngUrl = canvas.toDataURL('image/png');
+          if (pngUrl.length <= MAX_PNG_DATA_URL_LENGTH) {
+            resolve(pngUrl);
+            return;
+          }
+          const jpegUrl = canvas.toDataURL('image/jpeg', QR_JPEG_QUALITY);
+          resolve(jpegUrl);
+        } catch {
+          reject(new Error('Could not process this QR image.'));
+        }
+      };
+      img.src = src;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+export function PromptPayQrUploader({
+  value,
+  onChange,
+  badgeText,
+  accountNamePlaceholder = 'Panisara Studio',
+  idPrefix = 'promptpay-qr',
+}: PromptPayQrUploaderProps) {
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [isProcessing, setIsProcessing] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  const [draftAccountName, setDraftAccountName] = useState(
+    value?.accountName ?? ''
+  );
+  const [draftPromptPayId, setDraftPromptPayId] = useState(
+    value?.promptPayId ?? ''
+  );
+
+  // Keep local inputs synchronized when value changes externally (e.g. modal open / edit sync)
+  useEffect(() => {
+    const incomingName = value?.accountName ?? '';
+    const incomingId = value?.promptPayId ?? '';
+    setDraftAccountName((prev) =>
+      prev.trim() === incomingName ? prev : incomingName
+    );
+    setDraftPromptPayId((prev) =>
+      prev.trim() === incomingId ? prev : incomingId
+    );
+  }, [value?.qrImageUrl, value?.accountName, value?.promptPayId]);
+
+  const hasQr = Boolean(value?.qrImageUrl);
+
+  const handleFileChange = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+
+    setUploadError(null);
+    if (!file.type.startsWith('image/')) {
+      setUploadError('Please upload an image file (PNG, JPG, or WebP).');
+      return;
+    }
+
+    setIsProcessing(true);
+    try {
+      const qrImageUrl = await optimizeQrImageToDataUrl(file);
+      onChange({
+        qrImageUrl,
+        accountName: draftAccountName.trim() || undefined,
+        promptPayId: draftPromptPayId.trim() || undefined,
+      });
+    } catch (err) {
+      setUploadError(
+        err instanceof Error ? err.message : 'Failed to process QR image.'
+      );
+    } finally {
+      setIsProcessing(false);
+    }
+  };
+
+  const handleAccountNameChange = (nextName: string) => {
+    setDraftAccountName(nextName);
+    if (value?.qrImageUrl) {
+      onChange({
+        ...value,
+        accountName: nextName.trim() || undefined,
+      });
+    }
+  };
+
+  const handlePromptPayIdChange = (nextId: string) => {
+    setDraftPromptPayId(nextId);
+    if (value?.qrImageUrl) {
+      onChange({
+        ...value,
+        promptPayId: nextId.trim() || undefined,
+      });
+    }
+  };
+
+  const handleRemove = () => {
+    setUploadError(null);
+    setDraftAccountName('');
+    setDraftPromptPayId('');
+    onChange(null);
+  };
+
+  const accountNameId = `${idPrefix}-account-name`;
+  const promptPayIdInputId = `${idPrefix}-id`;
+
+  return (
+    <div className="space-y-3.5">
+      {/* Always-mounted file input so both Upload and Replace QR trigger cleanly */}
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="image/*"
+        aria-label="Upload PromptPay QR image"
+        onChange={handleFileChange}
+        className="hidden"
+      />
+
+      {hasQr && value ? (
+        /* Uploaded QR Preview Card */
+        <div className="overflow-hidden rounded-3xl border border-border bg-card shadow-2xs">
+          {/* Compact THAI QR mini header */}
+          <div className="flex items-center justify-between bg-[#113566] px-4 py-2 text-white">
+            <div className="flex items-center gap-1.5">
+              <QrCode size={13} className="text-sky-300" aria-hidden="true" />
+              <span className="text-[10px] font-bold uppercase tracking-[0.14em]">
+                THAI QR · PromptPay
+              </span>
+            </div>
+            {badgeText ? (
+              <span className="rounded-full bg-brand px-2 py-0.5 text-[10px] font-extrabold text-brand-foreground">
+                {badgeText}
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1 rounded-full bg-white/15 px-2 py-0.5 text-[10px] font-bold text-white">
+                <span className="h-1.5 w-1.5 rounded-full bg-brand" />
+                Static QR
+              </span>
+            )}
+          </div>
+
+          <div className="p-4">
+            <div className="flex flex-col items-center">
+              <div className="rounded-2xl border border-border bg-white p-2.5 shadow-2xs">
+                <img
+                  src={value.qrImageUrl}
+                  alt="Uploaded PromptPay QR preview"
+                  className="h-44 w-44 rounded-xl bg-white object-contain"
+                />
+              </div>
+
+              {/* Action Buttons: Replace QR & Remove */}
+              <div className="mt-3.5 grid w-full grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  disabled={isProcessing}
+                  onClick={() => fileInputRef.current?.click()}
+                  className="inline-flex items-center justify-center gap-1.5 rounded-2xl border border-border bg-secondary/70 px-3 py-2.5 text-[12px] font-bold text-foreground transition hover:bg-secondary active:scale-[0.98] disabled:opacity-50"
+                >
+                  <RefreshCw size={13} aria-hidden="true" />
+                  <span>{isProcessing ? 'Optimizing...' : 'Replace QR'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleRemove}
+                  className="inline-flex items-center justify-center gap-1.5 rounded-2xl border border-destructive/25 bg-destructive/5 px-3 py-2.5 text-[12px] font-bold text-destructive transition hover:bg-destructive/10 active:scale-[0.98]"
+                >
+                  <Trash2 size={13} aria-hidden="true" />
+                  <span>Remove</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      ) : (
+        /* Empty Upload Dropzone */
+        <button
+          type="button"
+          disabled={isProcessing}
+          onClick={() => fileInputRef.current?.click()}
+          className="flex w-full flex-col items-center justify-center rounded-3xl border-2 border-dashed border-border bg-card px-4 py-6 text-center transition hover:border-[#113566]/50 hover:bg-secondary/40 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#113566]/10 text-[#113566]">
+            {isProcessing ? <RefreshCw size={20} className="animate-spin" /> : <Upload size={20} />}
+          </div>
+          <p className="mt-2.5 text-[14px] font-bold text-foreground">
+            {isProcessing
+              ? 'Optimizing QR image...'
+              : 'Upload your PromptPay QR code'}
+          </p>
+          <p className="mt-1 text-[11px] text-muted-foreground">
+            PNG, JPG, or screenshot from your Thai banking app · auto-sharpened
+          </p>
+        </button>
+      )}
+
+      {uploadError && (
+        <p className="text-[12px] font-semibold text-destructive">
+          {uploadError}
+        </p>
+      )}
+
+      {/* Optional Account / Recipient Name & PromptPay ID */}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div>
+          <label
+            htmlFor={accountNameId}
+            className="block text-[11px] font-bold uppercase tracking-[0.08em] text-muted-foreground"
+          >
+            Account / Recipient Name
+          </label>
+          <input
+            id={accountNameId}
+            type="text"
+            value={draftAccountName}
+            onChange={(e) => handleAccountNameChange(e.target.value)}
+            placeholder={accountNamePlaceholder}
+            className="mt-1.5 w-full rounded-2xl border border-border bg-card px-3.5 py-2.5 text-[13px] font-medium text-foreground placeholder:text-muted-foreground/65 focus:border-ink focus:outline-none"
+          />
+        </div>
+
+        <div>
+          <label
+            htmlFor={promptPayIdInputId}
+            className="block text-[11px] font-bold uppercase tracking-[0.08em] text-muted-foreground"
+          >
+            PromptPay ID / Phone
+          </label>
+          <input
+            id={promptPayIdInputId}
+            type="text"
+            value={draftPromptPayId}
+            onChange={(e) => handlePromptPayIdChange(e.target.value)}
+            placeholder="081-234-5678"
+            className="mt-1.5 w-full rounded-2xl border border-border bg-card px-3.5 py-2.5 text-[13px] font-medium text-foreground placeholder:text-muted-foreground/65 focus:border-ink focus:outline-none"
+          />
+        </div>
+      </div>
+
+      {/* Helpful hint */}
+      <p className="rounded-2xl bg-secondary/70 px-3.5 py-2.5 text-[12px] leading-relaxed text-muted-foreground">
+        Shown as a static PromptPay QR on checkout — guests scan and enter the
+        booking total.
+      </p>
+    </div>
+  );
+}

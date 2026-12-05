@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowRight,
@@ -9,32 +9,63 @@ import {
   Pencil,
   Play,
   Plus,
+  QrCode,
   Sparkles,
   Store,
   Trash2,
   Users,
+  X,
 } from 'lucide-react';
 import { useAppStore } from '../../store/AppStoreContext';
 import { formatPrice } from '../../data/activities';
 import { NavDrawer } from '../../components/NavDrawer';
 import { CategoryIcon } from '../../components/CategoryIcon';
 import { DeleteWorkshopModal } from '../../components/host/DeleteWorkshopModal';
+import { PromptPayQrUploader } from '../../components/host/PromptPayQrUploader';
 import { createActivityNavState } from '../../utils/navigation';
-import type { Activity } from '../../types';
+import type { Activity, PromptPayQrConfig } from '../../types';
 
 type StatusFilter = 'all' | 'published' | 'paused';
 
 export default function HostDashboardPage() {
   const {
     hostWorkshops,
+    hostPromptPayQr,
+    profile,
     getBookingsForActivity,
     toggleHostWorkshopStatus,
     deleteHostWorkshop,
+    setHostPromptPayQr,
   } = useAppStore();
 
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [filter, setFilter] = useState<StatusFilter>('all');
   const [workshopToDelete, setWorkshopToDelete] = useState<Activity | null>(null);
+  const [qrModalOpen, setQrModalOpen] = useState(false);
+  const [draftQr, setDraftQr] = useState<PromptPayQrConfig | null>(null);
+
+  const openQrModal = () => {
+    setDraftQr(hostPromptPayQr ? { ...hostPromptPayQr } : null);
+    setQrModalOpen(true);
+  };
+
+  useEffect(() => {
+    if (!qrModalOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setQrModalOpen(false);
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [qrModalOpen]);
+
+  const handleSaveHostQr = () => {
+    if (draftQr?.qrImageUrl) {
+      setHostPromptPayQr(draftQr);
+    } else if (hostPromptPayQr) {
+      setHostPromptPayQr(null);
+    }
+    setQrModalOpen(false);
+  };
 
   const counts = useMemo(() => {
     const published = hostWorkshops.filter((w) => w.status !== 'paused').length;
@@ -109,6 +140,77 @@ export default function HostDashboardPage() {
           <span>New</span>
         </Link>
       </header>
+
+      {/* Compact PromptPay Payout QR Bar (shown in both empty & populated states) */}
+      <div className="shrink-0 px-5 pb-3 pt-1">
+        <div className="flex items-center justify-between gap-3 rounded-3xl border border-border bg-card px-3.5 py-3 shadow-2xs">
+          {hostPromptPayQr ? (
+            <>
+              <div className="flex min-w-0 items-center gap-3">
+                <div className="h-11 w-11 shrink-0 overflow-hidden rounded-2xl border border-border bg-white p-1 shadow-2xs">
+                  <img
+                    src={hostPromptPayQr.qrImageUrl}
+                    alt="Host PromptPay QR"
+                    className="h-full w-full rounded-lg object-contain"
+                  />
+                </div>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-[13px] font-bold text-foreground">
+                      PromptPay Payout QR
+                    </span>
+                    <span className="inline-flex items-center gap-1 rounded-full bg-brand/25 px-2 py-0.5 text-[10px] font-extrabold text-brand-foreground">
+                      <span className="h-1.5 w-1.5 rounded-full bg-[#19c42e]" />
+                      Active
+                    </span>
+                  </div>
+                  <p className="mt-0.5 truncate text-[12px] font-medium text-muted-foreground">
+                    {[
+                      hostPromptPayQr.accountName ||
+                        (profile.name ? `${profile.name}'s Studio` : 'Static QR ready'),
+                      hostPromptPayQr.promptPayId,
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={openQrModal}
+                className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-border bg-secondary px-3.5 text-[12px] font-bold text-foreground transition hover:bg-border/70 active:scale-95"
+              >
+                <Pencil size={12} />
+                <span>Edit QR</span>
+              </button>
+            </>
+          ) : (
+            <>
+              <div className="flex min-w-0 items-center gap-3">
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#113566] text-sky-300 shadow-2xs">
+                  <QrCode size={20} />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-[13px] font-bold text-foreground">
+                    PromptPay Payout QR
+                  </p>
+                  <p className="mt-0.5 truncate text-[12px] text-muted-foreground">
+                    Upload your static QR for guest checkout
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={openQrModal}
+                className="inline-flex h-9 shrink-0 items-center gap-1 rounded-full bg-[#113566] px-3.5 text-[12px] font-bold text-white shadow-xs transition hover:brightness-110 active:scale-95"
+              >
+                <QrCode size={13} />
+                <span>Upload QR</span>
+              </button>
+            </>
+          )}
+        </div>
+      </div>
 
       {/* Main Content */}
       {hostWorkshops.length === 0 ? (
@@ -272,6 +374,14 @@ export default function HostDashboardPage() {
                                 Published
                               </span>
                             )}
+
+                            {(workshop.promptPayQr?.qrImageUrl ||
+                              hostPromptPayQr?.qrImageUrl) && (
+                              <span className="inline-flex items-center gap-1 rounded-full bg-[#113566]/10 px-2 py-0.5 text-[11px] font-bold text-[#113566]">
+                                <QrCode size={10} />
+                                PromptPay QR
+                              </span>
+                            )}
                           </div>
 
                           <h2 className="gs-title mt-1.5 line-clamp-2 text-[22px] leading-[1.08] text-foreground">
@@ -390,6 +500,86 @@ export default function HostDashboardPage() {
         onClose={() => setWorkshopToDelete(null)}
         onConfirm={handleConfirmDelete}
       />
+
+      {/* Host PromptPay Payout QR Slide-up Sheet */}
+      {qrModalOpen && (
+        <div
+          className="fixed inset-0 z-50 flex justify-center"
+          role="dialog"
+          aria-modal="true"
+          aria-label="PromptPay Payout QR settings"
+        >
+          <div className="relative flex h-full w-full max-w-md items-end justify-center p-3 sm:items-center">
+            <button
+              type="button"
+              aria-label="Close PromptPay QR modal"
+              onClick={() => setQrModalOpen(false)}
+              className="absolute inset-0 bg-ink/50 backdrop-blur-[2px]"
+            />
+
+            <div className="relative z-10 flex max-h-[90vh] w-full flex-col overflow-hidden rounded-[28px] bg-background shadow-2xl">
+              <div className="flex items-center justify-between border-b border-border/70 px-5 pb-3.5 pt-5">
+                <div className="flex items-center gap-2.5">
+                  <span className="flex h-9 w-9 items-center justify-center rounded-2xl bg-[#113566] text-sky-300">
+                    <QrCode size={18} />
+                  </span>
+                  <div>
+                    <h2 className="gs-title text-[24px] leading-none text-foreground">
+                      PromptPay Payout QR
+                    </h2>
+                    <p className="mt-1 text-[11px] font-medium text-muted-foreground">
+                      Default static QR for your workshops
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setQrModalOpen(false)}
+                  aria-label="Close"
+                  className="flex h-9 w-9 items-center justify-center rounded-full bg-secondary text-foreground transition hover:bg-border/70 active:scale-95"
+                >
+                  <X size={17} />
+                </button>
+              </div>
+
+              <div className="flex-1 overflow-y-auto px-5 py-4">
+                <PromptPayQrUploader
+                  value={draftQr}
+                  onChange={setDraftQr}
+                  accountNamePlaceholder={
+                    profile.name ? `${profile.name}'s Studio` : 'Panisara Studio'
+                  }
+                  idPrefix="host-default-qr"
+                />
+              </div>
+
+              <div className="flex items-center gap-2.5 border-t border-border/70 bg-background px-5 pb-5 pt-3.5">
+                <button
+                  type="button"
+                  onClick={() => setQrModalOpen(false)}
+                  className="gs-btn flex-[0.85] border border-border bg-background px-4 text-[13px] text-foreground hover:bg-secondary"
+                >
+                  CANCEL
+                </button>
+                <button
+                  type="button"
+                  disabled={!draftQr?.qrImageUrl && !hostPromptPayQr}
+                  onClick={handleSaveHostQr}
+                  className={`gs-btn flex-[1.35] px-4 text-[13px] shadow-sm transition ${
+                    !draftQr?.qrImageUrl && hostPromptPayQr
+                      ? 'bg-destructive text-white hover:brightness-95'
+                      : 'bg-brand text-brand-foreground hover:brightness-[0.98]'
+                  }`}
+                >
+                  {!draftQr?.qrImageUrl && hostPromptPayQr
+                    ? 'REMOVE QR'
+                    : 'SAVE QR'}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
