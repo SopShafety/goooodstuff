@@ -14,6 +14,34 @@ Issues and specs for this repo live as GitHub issues. Use the `gh` CLI for all o
 
 Infer the repo from `git remote -v`; `gh` does this automatically when run inside a clone.
 
+## Project board
+
+Work is tracked on the GitHub project board **Goooodstuff**: https://github.com/users/apisak-w/projects/3 (owner `apisak-w`, project number `3`).
+
+The board is owned by `apisak-w`, not by the repo owner `SopShafety`. GitHub does not link a project to a repo with a different owner, so the board does not show on the repo's Projects tab, and auto-add does not work. Add each new issue and pull request by hand.
+
+- **Add an item**: `gh project item-add 3 --owner apisak-w --url <issue-or-pr-url>`.
+- **List items**: `gh project item-list 3 --owner apisak-w --format json`.
+- **Set a field**: get the IDs with `gh project field-list 3 --owner apisak-w --format json`, then `gh project item-edit --project-id <project-id> --id <item-id> --field-id <field-id> --single-select-option-id <option-id>`. Get the project ID with `gh project view 3 --owner apisak-w --format json --jq .id`.
+
+### Fields
+
+| Field | Values |
+| --- | --- |
+| Status | `Backlog`, `Ready`, `In progress`, `In review`, `Done` |
+| Priority | `P0`, `P1`, `P2` |
+| Size | `XS`, `S`, `M`, `L`, `XL` |
+
+### Status flow
+
+| Status | When |
+| --- | --- |
+| `Backlog` | The issue is new or not yet triaged. |
+| `Ready` | The issue is specified and has the `ready-for-agent` or `ready-for-human` label. |
+| `In progress` | Someone is assigned and work has started. |
+| `In review` | A pull request that links the issue is open. |
+| `Done` | The pull request is merged or the issue is closed. |
+
 ## Pull requests as a triage surface
 
 **PRs as a request surface: no.** _(Set to `yes` if this repo treats external PRs as feature requests; `/triage` reads this flag.)_
