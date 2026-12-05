@@ -4,6 +4,7 @@ import { MapPin, SearchX, Star } from 'lucide-react';
 import { DISCOVER_DATES, formatPrice } from '../../data/activities';
 import { CategoryIcon } from '../CategoryIcon';
 import type { Activity } from '../../types';
+import { createActivityNavState } from '../../utils/navigation';
 
 interface ActivityCardGridProps {
   activities: Activity[];
@@ -124,11 +125,17 @@ export function ActivityCardGrid({
             ref={(el) => {
               cardRefs.current[activity.slug] = el;
             }}
-            onClick={() => navigate(`/activity/${activity.slug}`)}
+            onClick={() =>
+              navigate(`/activity/${activity.slug}`, {
+                state: createActivityNavState('/discover'),
+              })
+            }
             onKeyDown={(e) => {
               if (e.key === 'Enter' || e.key === ' ') {
                 e.preventDefault();
-                navigate(`/activity/${activity.slug}`);
+                navigate(`/activity/${activity.slug}`, {
+                  state: createActivityNavState('/discover'),
+                });
               }
             }}
             role="button"

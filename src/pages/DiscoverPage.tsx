@@ -28,6 +28,7 @@ import {
 import { SortDropdown } from '../components/discover/SortDropdown';
 import { SwipeDeck } from '../components/discover/SwipeDeck';
 import type { Activity, ActivityCategory, SortOption } from '../types';
+import { createActivityNavState } from '../utils/navigation';
 
 type ViewMode = 'map' | 'swipe';
 type SheetSnap = 'collapsed' | 'default' | 'expanded';
@@ -484,7 +485,11 @@ export function DiscoverPage() {
               sheetSnap === 'expanded' ? snapHeights.default : activeSheetHeightPx
             }
             onSelectActivity={handleSelectMapPin}
-            onOpenActivity={(slug) => navigate(`/activity/${slug}`)}
+            onOpenActivity={(slug) =>
+              navigate(`/activity/${slug}`, {
+                state: createActivityNavState('/discover'),
+              })
+            }
             onToggleCategory={handleToggleCategory}
             onClearCategories={handleClearCategories}
             onOpenFilters={() => setFiltersOpen(true)}

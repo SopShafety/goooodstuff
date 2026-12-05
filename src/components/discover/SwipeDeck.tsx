@@ -13,6 +13,7 @@ import { DISCOVER_DATES, formatPrice } from '../../data/activities';
 import { useAppStore } from '../../store/AppStoreContext';
 import { CategoryIcon } from '../CategoryIcon';
 import type { Activity } from '../../types';
+import { createActivityNavState } from '../../utils/navigation';
 
 interface SwipeDeckProps {
   activities: Activity[];
@@ -253,6 +254,7 @@ export function SwipeDeck({
                     {/* Primary CTA */}
                     <Link
                       to={`/activity/${activity.slug}`}
+                      state={createActivityNavState('/discover')}
                       className="gs-btn w-full bg-[var(--brand)] text-[var(--brand-foreground)] shadow-[0_8px_24px_-6px_rgba(62,240,72,0.55)] hover:opacity-95"
                     >
                       <span>View Activity</span>

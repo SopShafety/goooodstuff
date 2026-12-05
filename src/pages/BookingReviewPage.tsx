@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import {
   Link,
+  useLocation,
   useNavigate,
   useParams,
   useSearchParams,
@@ -11,11 +12,17 @@ import {
   formatPrice,
   getActivityBySlug,
 } from '../data/activities';
+import {
+  createActivityNavState,
+  getActivityOrigin,
+} from '../utils/navigation';
 
 export default function BookingReviewPage() {
   const { slug } = useParams<{ slug: string }>();
   const [searchParams] = useSearchParams();
+  const location = useLocation();
   const navigate = useNavigate();
+  const origin = getActivityOrigin(location.state);
 
   const activity = getActivityBySlug(slug);
 
@@ -78,7 +85,8 @@ export default function BookingReviewPage() {
   const editParams = new URLSearchParams({
     date: selectedDate,
     time: selectedTime,
-    adults: String(totalGuests),
+    adults: String(safeAdults),
+    youth: String(youths),
   });
 
   const handleProceed = () => {
@@ -88,7 +96,9 @@ export default function BookingReviewPage() {
       adults: String(safeAdults),
       youth: String(youths),
     });
-    navigate(`/activity/${activity.slug}/pay?${payParams.toString()}`);
+    navigate(`/activity/${activity.slug}/pay?${payParams.toString()}`, {
+      state: createActivityNavState(origin),
+    });
   };
 
   return (
@@ -98,7 +108,10 @@ export default function BookingReviewPage() {
         <button
           type="button"
           onClick={() =>
-            navigate(`/activity/${activity.slug}/book?${editParams.toString()}`)
+            navigate(`/activity/${activity.slug}/book?${editParams.toString()}`, {
+              replace: true,
+              state: createActivityNavState(origin),
+            })
           }
           aria-label="Back to date selection"
           className="absolute left-5 flex h-10 w-10 items-center justify-center rounded-full text-foreground transition hover:bg-secondary active:scale-95"
@@ -142,6 +155,8 @@ export default function BookingReviewPage() {
             </p>
             <Link
               to={`/activity/${activity.slug}/book?${editParams.toString()}`}
+              state={createActivityNavState(origin)}
+              replace
               className="inline-flex items-center gap-1.5 text-[13px] font-bold text-foreground underline underline-offset-4 transition hover:opacity-75"
             >
               <Pencil size={13} aria-hidden="true" />

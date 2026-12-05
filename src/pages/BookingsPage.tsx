@@ -17,6 +17,7 @@ import { NavDrawer } from '../components/NavDrawer';
 import { CategoryIcon } from '../components/CategoryIcon';
 import { CancelBookingModal } from '../components/booking/CancelBookingModal';
 import type { Booking, BookingStatus } from '../types';
+import { createActivityNavState } from '../utils/navigation';
 
 const TABS: Array<{ id: BookingStatus; label: string }> = [
   { id: 'upcoming', label: 'Upcoming' },
@@ -184,6 +185,7 @@ export default function BookingsPage() {
                   <div className="flex items-start gap-3.5">
                     <Link
                       to={`/activity/${booking.activitySlug}`}
+                      state={createActivityNavState('/bookings')}
                       className="shrink-0"
                     >
                       <img
@@ -275,6 +277,7 @@ export default function BookingsPage() {
                       </Link>
                       <Link
                         to={`/activity/${booking.activitySlug}/book`}
+                        state={createActivityNavState('/bookings')}
                         className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-2xl bg-ink px-3.5 py-2.5 text-[13px] font-bold text-ink-foreground transition hover:opacity-90 active:scale-[0.98]"
                       >
                         <RotateCcw size={14} aria-hidden="true" />
@@ -291,6 +294,7 @@ export default function BookingsPage() {
                       </span>
                       <Link
                         to={`/activity/${booking.activitySlug}/book`}
+                        state={createActivityNavState('/bookings')}
                         className="inline-flex items-center justify-center gap-1.5 rounded-2xl bg-ink px-4 py-2 text-[13px] font-bold text-ink-foreground transition hover:opacity-90 active:scale-[0.98]"
                       >
                         <RotateCcw size={13} aria-hidden="true" />

@@ -63,7 +63,7 @@ export default function TicketConfirmationPage() {
       <header className="relative flex shrink-0 items-center justify-center px-5 pb-3 pt-5">
         <button
           type="button"
-          onClick={() => navigate('/bookings')}
+          onClick={() => navigate('/bookings', { replace: true })}
           aria-label="Go to My Bookings"
           className="absolute left-5 flex h-10 w-10 items-center justify-center rounded-full border border-border bg-card text-foreground transition hover:bg-secondary active:scale-95"
         >

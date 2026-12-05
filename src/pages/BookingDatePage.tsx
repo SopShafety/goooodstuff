@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   Link,
+  useLocation,
   useNavigate,
   useParams,
   useSearchParams,
@@ -12,11 +13,17 @@ import {
   getActivityBySlug,
 } from '../data/activities';
 import { BookingCalendar } from '../components/booking/BookingCalendar';
+import {
+  createActivityNavState,
+  getActivityOrigin,
+} from '../utils/navigation';
 
 export default function BookingDatePage() {
   const { slug } = useParams<{ slug: string }>();
   const [searchParams] = useSearchParams();
+  const location = useLocation();
   const navigate = useNavigate();
+  const origin = getActivityOrigin(location.state);
 
   const activity = getActivityBySlug(slug);
 
@@ -55,12 +62,31 @@ export default function BookingDatePage() {
     return slotsForDate[0] ?? '';
   }, [activity, initialDate, searchParams]);
 
+  const initialYouth = useMemo(() => {
+    if (!activity || !activity.youthAllowed) return 0;
+    const raw = Number.parseInt(
+      searchParams.get('youth') ?? searchParams.get('youths') ?? '0',
+      10
+    );
+    if (Number.isNaN(raw)) return 0;
+    return Math.max(0, Math.min(activity.maxGroupSize, raw));
+  }, [activity, searchParams]);
+
+  const initialAdults = useMemo(() => {
+    if (!activity) return 1;
+    const rawParam = searchParams.get('adults');
+    if (rawParam === null) return 1;
+    const raw = Number.parseInt(rawParam, 10);
+    if (Number.isNaN(raw)) return 1;
+    return Math.max(0, Math.min(activity.maxGroupSize, raw));
+  }, [activity, searchParams]);
+
   const initialPeople = useMemo(() => {
     if (!activity) return 1;
-    const raw = Number.parseInt(searchParams.get('adults') ?? '1', 10);
-    if (Number.isNaN(raw)) return 1;
-    return Math.max(1, Math.min(activity.maxGroupSize, raw));
-  }, [activity, searchParams]);
+    const combined = initialAdults + initialYouth;
+    if (combined <= 0) return 1;
+    return Math.max(1, Math.min(activity.maxGroupSize, combined));
+  }, [activity, initialAdults, initialYouth]);
 
   const [selectedDate, setSelectedDate] = useState(initialDate);
   const [selectedTime, setSelectedTime] = useState(initialTime);
@@ -107,13 +133,20 @@ export default function BookingDatePage() {
 
   const handleContinue = () => {
     if (!canContinue) return;
+    const preservedYouth = Math.min(
+      initialYouth,
+      initialAdults > 0 ? Math.max(0, people - 1) : people
+    );
+    const nextAdults = people - preservedYouth;
     const qs = new URLSearchParams({
       date: selectedDate,
       time: selectedTime,
-      adults: String(people),
-      youth: '0',
+      adults: String(nextAdults),
+      youth: String(preservedYouth),
     });
-    navigate(`/activity/${activity.slug}/review?${qs.toString()}`);
+    navigate(`/activity/${activity.slug}/review?${qs.toString()}`, {
+      state: createActivityNavState(origin),
+    });
   };
 
   return (
@@ -122,7 +155,12 @@ export default function BookingDatePage() {
       <header className="flex shrink-0 items-center gap-3.5 px-5 pb-3 pt-5">
         <button
           type="button"
-          onClick={() => navigate(`/activity/${activity.slug}`)}
+          onClick={() =>
+            navigate(`/activity/${activity.slug}`, {
+              replace: true,
+              state: createActivityNavState(origin),
+            })
+          }
           aria-label="Back to activity details"
           className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-border bg-card text-foreground transition hover:bg-secondary active:scale-95"
         >

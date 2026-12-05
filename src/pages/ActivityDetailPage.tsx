@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import {
   ChevronRight,
   Clock,
@@ -14,13 +14,19 @@ import { PhotoCarousel } from '../components/activity/PhotoCarousel';
 import { AboutActivitySheet } from '../components/activity/AboutActivitySheet';
 import { ReviewsList } from '../components/activity/ReviewsList';
 import { CategoryIcon } from '../components/CategoryIcon';
+import {
+  createActivityNavState,
+  getActivityOrigin,
+} from '../utils/navigation';
 
 type DetailTab = 'detail' | 'review';
 
 export default function ActivityDetailPage() {
   const { slug } = useParams<{ slug: string }>();
+  const location = useLocation();
   const navigate = useNavigate();
   const { isSaved, toggleSave, showToast } = useAppStore();
+  const origin = getActivityOrigin(location.state);
 
   const [activeTab, setActiveTab] = useState<DetailTab>('detail');
   const [aboutOpen, setAboutOpen] = useState(false);
@@ -53,11 +59,7 @@ export default function ActivityDetailPage() {
   const saved = isSaved(activity.slug);
 
   const handleBack = () => {
-    if (window.history.length > 1) {
-      navigate(-1);
-    } else {
-      navigate('/discover');
-    }
+    navigate(origin, { replace: true });
   };
 
   const handleToggleSave = () => {
@@ -302,6 +304,7 @@ export default function ActivityDetailPage() {
           </div>
           <Link
             to={`/activity/${activity.slug}/book`}
+            state={createActivityNavState(origin)}
             className="gs-btn flex-1 bg-brand px-6 text-brand-foreground shadow-sm hover:brightness-[0.98]"
           >
             BOOK NOW

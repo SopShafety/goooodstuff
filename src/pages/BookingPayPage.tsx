@@ -1,6 +1,7 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import {
   Link,
+  useLocation,
   useNavigate,
   useParams,
   useSearchParams,
@@ -21,6 +22,10 @@ import {
 } from '../data/activities';
 import { useAppStore } from '../store/AppStoreContext';
 import type { PaymentMethod } from '../types';
+import {
+  createActivityNavState,
+  getActivityOrigin,
+} from '../utils/navigation';
 
 type UIPaymentMethod = 'card' | 'apple-pay' | 'paypal';
 
@@ -38,7 +43,9 @@ function formatExpiry(raw: string): string {
 export default function BookingPayPage() {
   const { slug } = useParams<{ slug: string }>();
   const [searchParams] = useSearchParams();
+  const location = useLocation();
   const navigate = useNavigate();
+  const origin = getActivityOrigin(location.state);
   const { createBooking, profile, showToast } = useAppStore();
 
   const activity = getActivityBySlug(slug);
@@ -180,7 +187,11 @@ export default function BookingPayPage() {
           type="button"
           onClick={() =>
             navigate(
-              `/activity/${activity.slug}/review?${reviewParams.toString()}`
+              `/activity/${activity.slug}/review?${reviewParams.toString()}`,
+              {
+                replace: true,
+                state: createActivityNavState(origin),
+              }
             )
           }
           aria-label="Back to review"
