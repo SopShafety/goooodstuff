@@ -22,6 +22,8 @@ The board must be owned by `The-Alpaca-Factory`, the same organization that owns
 
 The board's workflows add each new issue, pull request and sub-issue from this repo, and set its Status to `Backlog`. They also move items to `In review` and `Done` (see [Status flow](#status-flow)). Set `Ready` and `In progress` by hand.
 
+Give every open issue a Priority and a Size when you set it to `Ready` (see [Fields](#fields)).
+
 Use these commands to add an item that the workflows missed, or to set a Status by hand.
 
 - **Add an item**: `gh project item-add 1 --owner The-Alpaca-Factory --url <issue-or-pr-url> --format json --jq .id`. This prints the item ID.
@@ -36,6 +38,32 @@ Use these commands to add an item that the workflows missed, or to set a Status 
 | Priority | `P0`, `P1`, `P2` |
 | Size | `XS`, `S`, `M`, `L`, `XL` |
 
+| Priority | Meaning |
+| --- | --- |
+| `P0` | Do next. It unblocks other issues, or fixes a bug that users see now. |
+| `P1` | Needed before launch. |
+| `P2` | Can wait. |
+
+| Size | Work |
+| --- | --- |
+| `XS` | Less than 1 hour |
+| `S` | Up to half a day |
+| `M` | 1 to 2 days |
+| `L` | 3 to 5 days |
+| `XL` | More than 1 week. Split the issue before work starts. |
+
+A tracking issue with sub-issues, such as #24, has a Priority but no Size. Its sub-issues carry the Size.
+
+### Views
+
+| View | Layout | Filter | Grouping | Use it to |
+| --- | --- | --- | --- | --- |
+| **Needs human** | Table | `-status:Done -label:ready-for-agent` | Status, sorted by Priority | Find what a person must do: triage (`Backlog`), do the work (`Ready`, `In progress`), or review and merge a PR (`In review`). |
+| **Overview** | Board | none | Status columns, Milestone swimlanes | See all work and the progress of each milestone. |
+| **Agent queue** | Table | `label:ready-for-agent status:Ready` | none, sorted by Priority | Pick the next issue for an agent. Skip an issue that has an open blocker. |
+
+Labels are the only signal for who does the work. Keep the `ready-for-*` label and the Status in step: an issue with a `ready-for-*` label belongs in `Ready` or later, or it shows in no view except Overview.
+
 ### Status flow
 
 | Status | When | Set by |
@@ -46,7 +74,7 @@ Use these commands to add an item that the workflows missed, or to set a Status 
 | `In review` | A pull request that links the issue is open. | Workflow "Pull request linked to issue" |
 | `Done` | The pull request is merged or the issue is closed. | Workflows "Pull request merged" and "Item closed" |
 
-When an item's Status changes to `Done`, the "Auto-close issue" workflow closes the issue.
+When an item's Status changes to `Done`, the "Auto-close issue" workflow closes the issue. The "Auto-archive items" workflow archives closed issues and merged pull requests 2 weeks after their last update (filter `is:issue,pr is:closed,merged updated:<@today-2w`). Archived items leave every view but stay searchable in the project's archive.
 
 ## Pull requests as a triage surface
 
