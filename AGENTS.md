@@ -66,7 +66,9 @@ Run `npm run dev` and check the changed screens:
 
 ### Before merge to `main`
 
-- [ ] The `Quality gate` check passes on the pull request.
+Every pull request uses `.github/pull_request_template.md`. Give evidence for each change that a reviewer can check without running the code: a screenshot at about 390 px wide for UI changes, the steps and result for logic changes, and the command output or CI run link for build and config changes. The `PR evidence` workflow (`.github/workflows/pr-evidence.yml`) fails when a change has no evidence, when "How to test" has no steps, or when a box is not ticked. Tick a box only after you have done what it says.
+
+- [ ] The `Quality gate` and `PR evidence` checks pass on the pull request.
 - [ ] The branch name and commit messages follow the conventions (the git hooks check both).
 - [ ] `README.md` is up to date if routes or setup changed.
 - [ ] `git status` shows no stray files (`dist/`, `.env*`, screenshots).
