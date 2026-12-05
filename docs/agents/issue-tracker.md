@@ -16,23 +16,15 @@ Infer the repo from `git remote -v`; `gh` does this automatically when run insid
 
 ## Project board
 
-The project board must be owned by the `SopShafety` account, the same account that owns this repo. GitHub links a project to a repo only when both have the same owner. A board under any other account does not show on the repo's Projects tab, and its auto-add workflow does not work for this repo.
+The board **Goooodstuff** is at https://github.com/orgs/The-Alpaca-Factory/projects/1 (owner `The-Alpaca-Factory`, project number `1`). It is linked to this repo and shows on the repo's Projects tab.
 
-**Current state: temporary board.** The board **Goooodstuff** is at https://github.com/users/apisak-w/projects/3 (owner `apisak-w`, project number `3`). It is under the wrong account, because only `SopShafety` can create a project under `SopShafety`. Until it moves, add each new issue and pull request by hand.
+The board must be owned by `The-Alpaca-Factory`, the same organization that owns this repo. GitHub links a project to a repo only when both have the same owner, and the auto-add workflow works only for linked repos.
 
-To move the board to `SopShafety`:
+Add each new issue and pull request to the board, and set its Status. If the auto-add workflow is on, it adds new items for you, but you still set the Status.
 
-1. Log in to GitHub as `SopShafety` and create a project named **Goooodstuff**. GitHub cannot transfer a project between personal accounts.
-2. Link it to this repo: `gh project link <number> --owner SopShafety --repo SopShafety/goooodstuff`.
-3. Create the fields and Status options in [Fields](#fields), then add the open items from the temporary board.
-4. Turn on the auto-add workflow for this repo, and change the board to the Board layout grouped by Status.
-5. Close the temporary board, and replace `apisak-w` and `3` in this file with `SopShafety` and the new number.
-
-Commands for the temporary board:
-
-- **Add an item**: `gh project item-add 3 --owner apisak-w --url <issue-or-pr-url>`.
-- **List items**: `gh project item-list 3 --owner apisak-w --format json`.
-- **Set a field**: get the IDs with `gh project field-list 3 --owner apisak-w --format json`, then `gh project item-edit --project-id <project-id> --id <item-id> --field-id <field-id> --single-select-option-id <option-id>`. Get the project ID with `gh project view 3 --owner apisak-w --format json --jq .id`.
+- **Add an item**: `gh project item-add 1 --owner The-Alpaca-Factory --url <issue-or-pr-url> --format json --jq .id`. This prints the item ID.
+- **List items**: `gh project item-list 1 --owner The-Alpaca-Factory --format json`.
+- **Set a field**: get the IDs with `gh project field-list 1 --owner The-Alpaca-Factory --format json`, then `gh project item-edit --project-id <project-id> --id <item-id> --field-id <field-id> --single-select-option-id <option-id>`. Get the project ID with `gh project view 1 --owner The-Alpaca-Factory --format json --jq .id`. Use the item ID from `item-add`: a lookup by URL can fail for a few seconds after the item is added.
 
 ### Fields
 
