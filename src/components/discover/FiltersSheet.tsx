@@ -1,0 +1,290 @@
+import { useEffect, useMemo, useState } from 'react';
+import { X } from 'lucide-react';
+import { ALL_CATEGORIES } from '../../data/activities';
+import { CategoryIcon } from '../CategoryIcon';
+import type {
+  ActivityCategory,
+  BudgetTier,
+  DurationBucket,
+  TimeOfDay,
+} from '../../types';
+
+export type WhereFilter = 'all' | 'near-me';
+
+export interface SheetFilters {
+  categories: ActivityCategory[];
+  where: WhereFilter;
+  timeOfDay: TimeOfDay[];
+  budgetTiers: BudgetTier[];
+  durationBuckets: DurationBucket[];
+}
+
+export const EMPTY_SHEET_FILTERS: SheetFilters = {
+  categories: [],
+  where: 'all',
+  timeOfDay: [],
+  budgetTiers: [],
+  durationBuckets: [],
+};
+
+const TIME_OPTIONS: TimeOfDay[] = ['Morning', 'Afternoon', 'Evening'];
+const BUDGET_OPTIONS: BudgetTier[] = ['฿', '฿฿', '฿฿฿'];
+const DURATION_OPTIONS: DurationBucket[] = ['Under 1 hr', '1–2 hr', '2+ hr'];
+
+function toggleInArray<T>(list: T[], item: T): T[] {
+  return list.includes(item) ? list.filter((x) => x !== item) : [...list, item];
+}
+
+interface FiltersSheetProps {
+  open: boolean;
+  filters: SheetFilters;
+  getMatchCount: (draft: SheetFilters) => number;
+  onApply: (next: SheetFilters) => void;
+  onClose: () => void;
+}
+
+export function FiltersSheet({
+  open,
+  filters,
+  getMatchCount,
+  onApply,
+  onClose,
+}: FiltersSheetProps) {
+  const [draft, setDraft] = useState<SheetFilters>(filters);
+
+  useEffect(() => {
+    if (open) {
+      setDraft(filters);
+    }
+  }, [open, filters]);
+
+  useEffect(() => {
+    if (!open) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [open, onClose]);
+
+  const matchCount = useMemo(
+    () => getMatchCount(draft),
+    [draft, getMatchCount]
+  );
+
+  if (!open) return null;
+
+  const pillClass = (active: boolean) =>
+    `inline-flex items-center gap-1.5 rounded-full border px-3.5 py-2 text-[13px] font-semibold transition active:scale-95 ${
+      active
+        ? 'border-[var(--brand)] bg-[var(--brand)] text-[var(--brand-foreground)] shadow-xs'
+        : 'border-border bg-white text-foreground hover:border-slate-300 hover:bg-secondary/60'
+    }`;
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex justify-center"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Filters"
+    >
+      <div className="relative flex h-full w-full max-w-md flex-col justify-end overflow-hidden">
+        {/* Backdrop */}
+        <button
+          type="button"
+          aria-label="Close filters"
+          onClick={onClose}
+          className="absolute inset-0 bg-ink/45 backdrop-blur-[1.5px] transition-opacity"
+        />
+
+        {/* Bottom Sheet */}
+        <div className="relative z-10 flex max-h-[82dvh] w-full flex-col overflow-hidden rounded-t-[28px] bg-white shadow-2xl">
+          {/* Header */}
+          <div className="flex items-center justify-between px-5 pb-3 pt-5">
+            <h2 className="gs-title text-[26px] text-foreground">Filters</h2>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close filters"
+              className="flex h-9 w-9 items-center justify-center rounded-full bg-secondary text-foreground transition hover:bg-border/70 active:scale-95"
+            >
+              <X size={18} strokeWidth={2.2} />
+            </button>
+          </div>
+
+          {/* Scrollable Filter Sections */}
+          <div className="flex-1 space-y-5 overflow-y-auto px-5 pb-5 pt-1">
+            {/* Activity Type */}
+            <section>
+              <h3 className="text-[11px] font-bold uppercase tracking-[0.12em] text-slate-500">
+                Activity type
+              </h3>
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                Pick as many as you like
+              </p>
+              <div className="mt-2.5 flex flex-wrap gap-2">
+                {ALL_CATEGORIES.map((category) => {
+                  const active = draft.categories.includes(category);
+                  return (
+                    <button
+                      key={category}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() =>
+                        setDraft((prev) => ({
+                          ...prev,
+                          categories: toggleInArray(prev.categories, category),
+                        }))
+                      }
+                      className={pillClass(active)}
+                    >
+                      <CategoryIcon category={category} size={14} strokeWidth={2} />
+                      <span>{category}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+
+            {/* Where */}
+            <section>
+              <h3 className="text-[11px] font-bold uppercase tracking-[0.12em] text-slate-500">
+                Where
+              </h3>
+              <div className="mt-2.5 flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  aria-pressed={draft.where === 'near-me'}
+                  onClick={() =>
+                    setDraft((prev) => ({ ...prev, where: 'near-me' }))
+                  }
+                  className={pillClass(draft.where === 'near-me')}
+                >
+                  Near me
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={draft.where === 'all'}
+                  onClick={() =>
+                    setDraft((prev) => ({ ...prev, where: 'all' }))
+                  }
+                  className={pillClass(draft.where === 'all')}
+                >
+                  All areas
+                </button>
+              </div>
+            </section>
+
+            {/* When */}
+            <section>
+              <h3 className="text-[11px] font-bold uppercase tracking-[0.12em] text-slate-500">
+                When
+              </h3>
+              <div className="mt-2.5 flex flex-wrap gap-2">
+                {TIME_OPTIONS.map((slot) => {
+                  const active = draft.timeOfDay.includes(slot);
+                  return (
+                    <button
+                      key={slot}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() =>
+                        setDraft((prev) => ({
+                          ...prev,
+                          timeOfDay: toggleInArray(prev.timeOfDay, slot),
+                        }))
+                      }
+                      className={pillClass(active)}
+                    >
+                      {slot}
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+
+            {/* Budget */}
+            <section>
+              <h3 className="text-[11px] font-bold uppercase tracking-[0.12em] text-slate-500">
+                Budget
+              </h3>
+              <div className="mt-2.5 flex flex-wrap gap-2">
+                {BUDGET_OPTIONS.map((tier) => {
+                  const active = draft.budgetTiers.includes(tier);
+                  return (
+                    <button
+                      key={tier}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() =>
+                        setDraft((prev) => ({
+                          ...prev,
+                          budgetTiers: toggleInArray(prev.budgetTiers, tier),
+                        }))
+                      }
+                      className={pillClass(active)}
+                    >
+                      {tier}
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+
+            {/* Duration */}
+            <section>
+              <h3 className="text-[11px] font-bold uppercase tracking-[0.12em] text-slate-500">
+                Duration
+              </h3>
+              <div className="mt-2.5 flex flex-wrap gap-2">
+                {DURATION_OPTIONS.map((bucket) => {
+                  const active = draft.durationBuckets.includes(bucket);
+                  return (
+                    <button
+                      key={bucket}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() =>
+                        setDraft((prev) => ({
+                          ...prev,
+                          durationBuckets: toggleInArray(
+                            prev.durationBuckets,
+                            bucket
+                          ),
+                        }))
+                      }
+                      className={pillClass(active)}
+                    >
+                      {bucket}
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+          </div>
+
+          {/* Sticky Footer */}
+          <div className="flex items-center gap-3 border-t border-border/70 bg-white px-5 py-4">
+            <button
+              type="button"
+              onClick={() => setDraft(EMPTY_SHEET_FILTERS)}
+              className="gs-btn min-h-[50px] flex-1 border border-border bg-white text-[13px] text-foreground hover:bg-secondary/70"
+            >
+              Reset
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                onApply(draft);
+                onClose();
+              }}
+              className="gs-btn min-h-[50px] flex-[1.25] bg-[var(--ink)] text-[13px] text-[var(--ink-foreground)] hover:opacity-95"
+            >
+              Show results ({matchCount})
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
