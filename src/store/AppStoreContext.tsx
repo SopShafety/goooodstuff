@@ -399,8 +399,15 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
 
   const createBooking = useCallback((data: CreateBookingInput): Booking => {
     const fallbackName = stateRef.current.profile.name || 'Guest';
+    const paymentMethod = data.paymentMethod === 'card' ? 'card' : 'promptpay';
+    const cardLast4 =
+      paymentMethod === 'card'
+        ? data.cardLast4?.replace(/\D/g, '').slice(-4) || undefined
+        : undefined;
     const newBooking: Booking = {
       ...data,
+      paymentMethod,
+      cardLast4,
       guestName: data.guestName?.trim() || fallbackName,
       guestContact:
         data.guestContact?.trim() ||

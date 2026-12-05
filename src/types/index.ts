@@ -88,7 +88,7 @@ export interface Activity {
 
 export type BookingStatus = 'upcoming' | 'completed' | 'cancelled';
 
-export type PaymentMethod = 'promptpay' | 'card' | 'apple-pay';
+export type PaymentMethod = 'promptpay' | 'card';
 
 export interface Booking {
   id: string;
@@ -116,6 +116,7 @@ export interface Booking {
   guestNote?: string;
   isWalkIn?: boolean;
   paymentMethod: PaymentMethod;
+  cardLast4?: string;
   status: BookingStatus;
   checkedIn?: boolean;
   checkedInAt?: string;

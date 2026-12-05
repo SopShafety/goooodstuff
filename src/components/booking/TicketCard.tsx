@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { Calendar, CheckCircle2, Clock, MapPin, Users, XCircle } from 'lucide-react';
 import type { Booking } from '../../types';
 import { formatDateShort, formatPrice } from '../../data/activities';
+import { formatPaymentMethodLabel } from '../../utils/payment';
 
 interface TicketCardProps {
   booking: Booking;
@@ -215,6 +216,12 @@ export function TicketCard({ booking }: TicketCardProps) {
               </p>
               <p className="mt-1 text-[15px] font-bold text-ink">
                 {formatPrice(booking.totalPrice)}
+              </p>
+              <p className="mt-0.5 text-[11px] font-medium text-ink/65">
+                {formatPaymentMethodLabel(
+                  booking.paymentMethod,
+                  booking.cardLast4
+                )}
               </p>
             </div>
           </div>

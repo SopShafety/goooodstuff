@@ -18,6 +18,7 @@ import { CategoryIcon } from '../components/CategoryIcon';
 import { CancelBookingModal } from '../components/booking/CancelBookingModal';
 import type { Booking, BookingStatus } from '../types';
 import { createActivityNavState } from '../utils/navigation';
+import { formatPaymentMethodLabel } from '../utils/payment';
 
 const TABS: Array<{ id: BookingStatus; label: string }> = [
   { id: 'upcoming', label: 'Upcoming' },
@@ -232,9 +233,17 @@ export default function BookingsPage() {
                         </strong>
                       </span>
                     </span>
-                    <span className="shrink-0 text-[13px] font-bold tabular-nums text-foreground">
-                      {formatPrice(booking.totalPrice)}
-                    </span>
+                    <div className="shrink-0 text-right">
+                      <span className="block text-[13px] font-bold tabular-nums text-foreground">
+                        {formatPrice(booking.totalPrice)}
+                      </span>
+                      <span className="block text-[10px] font-semibold text-muted-foreground">
+                        {formatPaymentMethodLabel(
+                          booking.paymentMethod,
+                          booking.cardLast4
+                        )}
+                      </span>
+                    </div>
                   </div>
 
                   {/* Action row */}

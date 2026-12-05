@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import {
   Link,
   useLocation,
@@ -8,17 +8,17 @@ import {
 } from 'react-router-dom';
 import {
   ArrowLeft,
-  CheckCircle2,
+  Check,
+  Clock,
+  Copy,
   CreditCard,
+  Download,
   Loader2,
   Lock,
-  Smartphone,
-  Wallet,
+  QrCode,
+  RefreshCw,
 } from 'lucide-react';
-import {
-  formatDateShort,
-  formatPrice,
-} from '../data/activities';
+import { formatDateShort, formatPrice } from '../data/activities';
 import { useAppStore } from '../store/AppStoreContext';
 import type { PaymentMethod } from '../types';
 import {
@@ -26,7 +26,7 @@ import {
   getActivityOrigin,
 } from '../utils/navigation';
 
-type UIPaymentMethod = 'card' | 'apple-pay' | 'paypal';
+const PROMPTPAY_TTL_SECONDS = 15 * 60;
 
 function formatCardNumber(raw: string): string {
   const digits = raw.replace(/\D/g, '').slice(0, 16);
@@ -37,6 +37,160 @@ function formatExpiry(raw: string): string {
   const digits = raw.replace(/\D/g, '').slice(0, 4);
   if (digits.length <= 2) return digits;
   return `${digits.slice(0, 2)} / ${digits.slice(2)}`;
+}
+
+function formatCountdown(totalSeconds: number): string {
+  const clamped = Math.max(0, totalSeconds);
+  const mins = Math.floor(clamped / 60);
+  const secs = clamped % 60;
+  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+}
+
+function hashSeed(input: string): number {
+  let hash = 2166136261;
+  for (let i = 0; i < input.length; i++) {
+    hash ^= input.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  return hash >>> 0;
+}
+
+function buildPromptPayRef(seedStr: string): string {
+  const code = 10000 + (hashSeed(seedStr) % 90000);
+  return `PP-${code}`;
+}
+
+/**
+ * Generates a deterministic 25x25 QR v2-style matrix with 3 corner finder patterns,
+ * 1 bottom-right alignment pattern, timing patterns, and a reserved 5x5 center
+ * window for the PromptPay emblem.
+ */
+function buildPromptPayQrMatrix(seedStr: string): boolean[][] {
+  const size = 25;
+  const grid: boolean[][] = Array.from({ length: size }, () =>
+    Array.from({ length: size }, () => false)
+  );
+  const reserved: boolean[][] = Array.from({ length: size }, () =>
+    Array.from({ length: size }, () => false)
+  );
+
+  const drawFinder = (startR: number, startC: number) => {
+    for (let r = -1; r <= 7; r++) {
+      for (let c = -1; c <= 7; c++) {
+        const rr = startR + r;
+        const cc = startC + c;
+        if (rr < 0 || rr >= size || cc < 0 || cc >= size) continue;
+        reserved[rr][cc] = true;
+        if (r === -1 || r === 7 || c === -1 || c === 7) {
+          grid[rr][cc] = false;
+        } else if (
+          r === 0 ||
+          r === 6 ||
+          c === 0 ||
+          c === 6 ||
+          (r >= 2 && r <= 4 && c >= 2 && c <= 4)
+        ) {
+          grid[rr][cc] = true;
+        } else {
+          grid[rr][cc] = false;
+        }
+      }
+    }
+  };
+
+  drawFinder(0, 0);
+  drawFinder(0, size - 7);
+  drawFinder(size - 7, 0);
+
+  // QR v2 alignment pattern centered at (18, 18) -> 5x5 block from 16..20
+  for (let r = 16; r <= 20; r++) {
+    for (let c = 16; c <= 20; c++) {
+      reserved[r][c] = true;
+      const dr = Math.abs(r - 18);
+      const dc = Math.abs(c - 18);
+      grid[r][c] = Math.max(dr, dc) === 2 || (dr === 0 && dc === 0);
+    }
+  }
+
+  // Timing patterns
+  for (let i = 8; i < size - 8; i++) {
+    reserved[6][i] = true;
+    reserved[i][6] = true;
+    grid[6][i] = i % 2 === 0;
+    grid[i][6] = i % 2 === 0;
+  }
+
+  // Reserve clean 5x5 center window (10..14) for subtle PromptPay emblem
+  for (let r = 10; r <= 14; r++) {
+    for (let c = 10; c <= 14; c++) {
+      reserved[r][c] = true;
+      grid[r][c] = false;
+    }
+  }
+
+  let hash = hashSeed(seedStr) || 1337;
+  const nextBit = () => {
+    hash ^= hash << 13;
+    hash ^= hash >>> 17;
+    hash ^= hash << 5;
+    return (hash >>> 0) % 100 < 49;
+  };
+
+  for (let r = 0; r < size; r++) {
+    for (let c = 0; c < size; c++) {
+      if (!reserved[r][c]) {
+        grid[r][c] = nextBit();
+      }
+    }
+  }
+
+  return grid;
+}
+
+function escapeXml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function buildDownloadablePromptPaySvg(
+  matrix: boolean[][],
+  amountText: string,
+  refCode: string
+): string {
+  const cell = 8;
+  const qrOffsetX = 60;
+  const qrOffsetY = 92;
+  const rects: string[] = [];
+
+  for (let r = 0; r < matrix.length; r++) {
+    for (let c = 0; c < matrix[r].length; c++) {
+      if (matrix[r][c]) {
+        rects.push(
+          `<rect x="${qrOffsetX + c * cell}" y="${qrOffsetY + r * cell}" width="${cell}" height="${cell}" fill="#121318" />`
+        );
+      }
+    }
+  }
+
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="320" height="420" viewBox="0 0 320 420">
+  <rect width="320" height="420" rx="24" fill="#ffffff" />
+  <rect width="320" height="64" rx="24" fill="#113566" />
+  <rect y="36" width="320" height="28" fill="#113566" />
+  <text x="24" y="39" fill="#ffffff" font-family="system-ui, -apple-system, sans-serif" font-size="13" font-weight="700" letter-spacing="1.4">THAI QR PAYMENT</text>
+  <rect x="218" y="19" width="78" height="26" rx="6" fill="#ffffff" />
+  <text x="257" y="36" text-anchor="middle" fill="#113566" font-family="system-ui, -apple-system, sans-serif" font-size="12" font-weight="800">PromptPay</text>
+  <rect x="44" y="76" width="232" height="232" rx="16" fill="#ffffff" stroke="#e5e7eb" stroke-width="1.5" />
+  ${rects.join('\n  ')}
+  <rect x="142" y="174" width="36" height="36" rx="8" fill="#113566" stroke="#ffffff" stroke-width="3" />
+  <text x="160" y="198" text-anchor="middle" fill="#38bdf8" font-family="system-ui, -apple-system, sans-serif" font-size="18" font-weight="800">&#x0E3F;</text>
+  <text x="160" y="338" text-anchor="middle" fill="#0f172a" font-family="system-ui, -apple-system, sans-serif" font-size="22" font-weight="800">${escapeXml(amountText)}</text>
+  <text x="160" y="364" text-anchor="middle" fill="#475569" font-family="system-ui, -apple-system, sans-serif" font-size="13" font-weight="600">Goooodstuff Thailand</text>
+  <text x="160" y="388" text-anchor="middle" fill="#64748b" font-family="ui-monospace, monospace" font-size="12" font-weight="700">Ref: ${escapeXml(refCode)}</text>
+</svg>`;
 }
 
 export default function BookingPayPage() {
@@ -80,13 +234,57 @@ export default function BookingPayPage() {
 
   const safeAdults = adults + youths === 0 ? 1 : adults;
 
-  const [method, setMethod] = useState<UIPaymentMethod>('card');
+  // Thailand default: PromptPay QR first, Card second
+  const [method, setMethod] = useState<PaymentMethod>('promptpay');
+  const [qrCycle, setQrCycle] = useState(0);
+  const [secondsLeft, setSecondsLeft] = useState(PROMPTPAY_TTL_SECONDS);
+  const [copiedRef, setCopiedRef] = useState(false);
+
   const [cardNumber, setCardNumber] = useState('1234 5678 9012 3456');
   const [expiry, setExpiry] = useState('08 / 28');
   const [cvc, setCvc] = useState('123');
   const [cardName, setCardName] = useState('PANISARA S.');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const submitTimerRef = useRef<number | null>(null);
+  const copyTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (method !== 'promptpay' || secondsLeft <= 0) return;
+    const id = window.setInterval(() => {
+      setSecondsLeft((prev) => (prev > 0 ? prev - 1 : 0));
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [method, secondsLeft]);
+
+  useEffect(() => {
+    return () => {
+      if (submitTimerRef.current !== null) {
+        window.clearTimeout(submitTimerRef.current);
+      }
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+    };
+  }, []);
+
+  const totalGuests = safeAdults + youths;
+  const totalPrice = activity
+    ? safeAdults * activity.price + youths * activity.youthPrice
+    : 0;
+
+  const promptPaySeed = `${activity?.slug ?? 'activity'}:${selectedDate}:${selectedTime}:${safeAdults}:${youths}:${totalPrice}:${qrCycle}`;
+
+  const promptPayRef = useMemo(
+    () => buildPromptPayRef(promptPaySeed),
+    [promptPaySeed]
+  );
+
+  const promptPayMatrix = useMemo(
+    () => buildPromptPayQrMatrix(`${promptPaySeed}:${promptPayRef}`),
+    [promptPaySeed, promptPayRef]
+  );
 
   if (!activity) {
     return (
@@ -104,10 +302,6 @@ export default function BookingPayPage() {
     );
   }
 
-  const totalGuests = safeAdults + youths;
-  const totalPrice =
-    safeAdults * activity.price + youths * activity.youthPrice;
-
   const cardDigits = cardNumber.replace(/\D/g, '');
   const expiryDigits = expiry.replace(/\D/g, '');
   const cvcDigits = cvc.replace(/\D/g, '');
@@ -118,7 +312,11 @@ export default function BookingPayPage() {
     cvcDigits.length >= 3 &&
     cardName.trim().length >= 2;
 
-  const canPay = !isSubmitting && (method !== 'card' || isCardValid);
+  const isQrExpired = method === 'promptpay' && secondsLeft <= 0;
+  const canPay =
+    !isSubmitting &&
+    !isQrExpired &&
+    (method === 'promptpay' || isCardValid);
 
   const reviewParams = new URLSearchParams({
     date: selectedDate,
@@ -127,20 +325,90 @@ export default function BookingPayPage() {
     youth: String(youths),
   });
 
+  const handleRefreshQr = () => {
+    setQrCycle((c) => c + 1);
+    setSecondsLeft(PROMPTPAY_TTL_SECONDS);
+    showToast('PromptPay QR refreshed');
+  };
+
+  const handleSaveQr = () => {
+    const svgString = buildDownloadablePromptPaySvg(
+      promptPayMatrix,
+      formatPrice(totalPrice),
+      promptPayRef
+    );
+    try {
+      const blob = new Blob([svgString], {
+        type: 'image/svg+xml;charset=utf-8',
+      });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `promptpay-${promptPayRef}.svg`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch {
+      // Fallback safely if download is blocked in restricted environments
+    }
+    showToast('PromptPay QR saved');
+  };
+
+  const handleCopyRef = async () => {
+    let copied = false;
+    if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+      try {
+        await navigator.clipboard.writeText(promptPayRef);
+        copied = true;
+      } catch {
+        copied = false;
+      }
+    }
+    if (!copied && typeof document !== 'undefined') {
+      try {
+        const input = document.createElement('textarea');
+        input.value = promptPayRef;
+        input.style.position = 'fixed';
+        input.style.opacity = '0';
+        document.body.appendChild(input);
+        input.select();
+        document.execCommand('copy');
+        document.body.removeChild(input);
+      } catch {
+        // Ignore fallback failure
+      }
+    }
+    setCopiedRef(true);
+    if (copyTimerRef.current !== null) {
+      window.clearTimeout(copyTimerRef.current);
+    }
+    copyTimerRef.current = window.setTimeout(() => {
+      setCopiedRef(false);
+    }, 1800);
+    showToast('Reference copied');
+  };
+
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
+    if (isSubmitting) return;
+
     if (method === 'card' && !isCardValid) {
       setErrorMsg('Please complete all card details before paying.');
+      return;
+    }
+    if (isQrExpired) {
+      setErrorMsg('This PromptPay QR expired. Refresh QR to continue.');
       return;
     }
 
     setErrorMsg(null);
     setIsSubmitting(true);
 
-    const persistedMethod: PaymentMethod =
-      method === 'paypal' ? 'promptpay' : method;
+    const activeMethod = method;
+    const delayMs = activeMethod === 'promptpay' ? 600 : 520;
 
-    window.setTimeout(() => {
+    submitTimerRef.current = window.setTimeout(() => {
       const booking = createBooking({
         activitySlug: activity.slug,
         activityTitle: activity.title,
@@ -160,19 +428,19 @@ export default function BookingPayPage() {
         guestName: profile.name,
         guestEmail: profile.email,
         guestPhone: profile.phone,
-        paymentMethod: persistedMethod,
+        paymentMethod: activeMethod,
+        cardLast4:
+          activeMethod === 'card' ? cardDigits.slice(-4) : undefined,
       });
 
-      showToast('Booking confirmed! Your e-ticket is ready.');
+      showToast(
+        activeMethod === 'promptpay'
+          ? 'PromptPay payment confirmed! Your e-ticket is ready.'
+          : 'Booking confirmed! Your e-ticket is ready.'
+      );
       navigate(`/booking/${booking.id}/ticket`, { replace: true });
-    }, 520);
+    }, delayMs);
   };
-
-  const methods: Array<{ id: UIPaymentMethod; label: string }> = [
-    { id: 'card', label: 'Card' },
-    { id: 'apple-pay', label: 'Apple Pay' },
-    { id: 'paypal', label: 'PayPal' },
-  ];
 
   return (
     <form
@@ -181,7 +449,7 @@ export default function BookingPayPage() {
       noValidate
     >
       {/* Centered header */}
-      <header className="relative flex shrink-0 items-center justify-center px-5 pb-3 pt-5">
+      <header className="relative flex shrink-0 items-center justify-center px-5 pb-2.5 pt-4">
         <button
           type="button"
           onClick={() =>
@@ -202,9 +470,9 @@ export default function BookingPayPage() {
       </header>
 
       {/* Scrollable body */}
-      <div className="flex-1 space-y-5 overflow-y-auto px-5 pb-8 pt-2">
+      <div className="flex-1 space-y-4 overflow-y-auto px-5 pb-5 pt-1.5">
         {/* Compact summary banner */}
-        <div className="flex items-center justify-between gap-3 rounded-2xl bg-secondary px-4 py-3">
+        <div className="flex items-center justify-between gap-3 rounded-2xl bg-secondary px-4 py-2.5">
           <div className="min-w-0">
             <p className="truncate text-[14px] font-bold text-foreground">
               {activity.title}
@@ -219,51 +487,309 @@ export default function BookingPayPage() {
           </span>
         </div>
 
-        {/* Payment method radio pills */}
+        {/* Thailand 2-option payment method selector */}
         <section aria-label="Payment method">
-          <h2 className="text-[15px] font-bold text-foreground">
-            Payment method
-          </h2>
+          <div className="flex items-center justify-between">
+            <h2 className="text-[14px] font-bold text-foreground">
+              Payment method
+            </h2>
+            <span className="text-[11px] font-semibold text-muted-foreground">
+              Thailand · THB (฿)
+            </span>
+          </div>
+
           <div
-            className="mt-3 grid grid-cols-3 gap-2"
+            className="mt-2.5 grid grid-cols-2 gap-2.5"
             role="radiogroup"
             aria-label="Select payment method"
           >
-            {methods.map(({ id, label }) => {
-              const active = method === id;
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  role="radio"
-                  aria-checked={active}
-                  onClick={() => {
-                    setMethod(id);
-                    setErrorMsg(null);
-                  }}
-                  className={`rounded-full border px-3 py-3 text-[13px] font-bold transition active:scale-[0.98] ${
-                    active
-                      ? 'border-ink bg-ink text-ink-foreground shadow-xs'
-                      : 'border-border bg-card text-foreground hover:bg-secondary/60'
+            {/* Option 1: PromptPay (Default / Recommended) */}
+            <button
+              type="button"
+              role="radio"
+              aria-checked={method === 'promptpay'}
+              onClick={() => {
+                setMethod('promptpay');
+                setErrorMsg(null);
+              }}
+              className={`group flex flex-col items-start rounded-2xl border p-3 text-left transition active:scale-[0.985] ${
+                method === 'promptpay'
+                  ? 'border-ink bg-ink text-ink-foreground shadow-xs'
+                  : 'border-border bg-card text-foreground hover:bg-secondary/60'
+              }`}
+            >
+              <div className="flex w-full items-center justify-between gap-1.5">
+                <span
+                  className={`flex h-7 w-7 items-center justify-center rounded-xl ${
+                    method === 'promptpay'
+                      ? 'bg-white/15 text-brand'
+                      : 'bg-secondary text-[#113566]'
                   }`}
                 >
-                  {label}
-                </button>
-              );
-            })}
+                  <QrCode size={15} aria-hidden="true" />
+                </span>
+                <span
+                  className={`rounded-full px-2 py-0.5 text-[10px] font-bold tracking-wide ${
+                    method === 'promptpay'
+                      ? 'bg-brand text-brand-foreground'
+                      : 'bg-brand/25 text-brand-foreground'
+                  }`}
+                >
+                  Recommended
+                </span>
+              </div>
+              <span className="mt-2 text-[14px] font-bold leading-tight">
+                PromptPay
+              </span>
+              <span
+                className={`mt-0.5 text-[11px] font-medium ${
+                  method === 'promptpay'
+                    ? 'text-ink-foreground/75'
+                    : 'text-muted-foreground'
+                }`}
+              >
+                Instant · 0% fee
+              </span>
+            </button>
+
+            {/* Option 2: Credit / Debit Card */}
+            <button
+              type="button"
+              role="radio"
+              aria-checked={method === 'card'}
+              onClick={() => {
+                setMethod('card');
+                setErrorMsg(null);
+              }}
+              className={`group flex flex-col items-start rounded-2xl border p-3 text-left transition active:scale-[0.985] ${
+                method === 'card'
+                  ? 'border-ink bg-ink text-ink-foreground shadow-xs'
+                  : 'border-border bg-card text-foreground hover:bg-secondary/60'
+              }`}
+            >
+              <div className="flex w-full items-center justify-between gap-1.5">
+                <span
+                  className={`flex h-7 w-7 items-center justify-center rounded-xl ${
+                    method === 'card'
+                      ? 'bg-white/15 text-brand'
+                      : 'bg-secondary text-foreground'
+                  }`}
+                >
+                  <CreditCard size={15} aria-hidden="true" />
+                </span>
+              </div>
+              <span className="mt-2 text-[14px] font-bold leading-tight">
+                Card
+              </span>
+              <span
+                className={`mt-0.5 text-[11px] font-medium ${
+                  method === 'card'
+                    ? 'text-ink-foreground/75'
+                    : 'text-muted-foreground'
+                }`}
+              >
+                Visa / Mastercard / JCB
+              </span>
+            </button>
           </div>
         </section>
 
         {/* Payment details panel */}
-        {method === 'card' ? (
-          <div className="space-y-4">
+        {method === 'promptpay' ? (
+          <section
+            aria-label="PromptPay QR payment"
+            className="overflow-hidden rounded-[24px] border border-border bg-card shadow-xs"
+          >
+            {/* Authentic Thai QR Payment navy header band */}
+            <div className="flex items-center justify-between bg-[#113566] px-4 py-2.5 text-white">
+              <div className="flex items-center gap-2">
+                <span
+                  className="flex h-6 w-6 items-center justify-center rounded-md bg-white/15 text-sky-300"
+                  aria-hidden="true"
+                >
+                  <QrCode size={14} />
+                </span>
+                <span className="text-[11px] font-bold uppercase tracking-[0.14em] text-white">
+                  THAI QR PAYMENT
+                </span>
+              </div>
+              <span className="inline-flex items-center gap-1 rounded-md bg-white px-2 py-0.5 text-[11px] font-extrabold tracking-tight text-[#113566]">
+                <span
+                  className="inline-block h-1.5 w-1.5 rounded-full bg-sky-500"
+                  aria-hidden="true"
+                />
+                PromptPay
+              </span>
+            </div>
+
+            <div className="px-4 pb-3.5 pt-3">
+              {/* Centered deterministic PromptPay QR SVG */}
+              <div className="flex flex-col items-center">
+                <div className="relative rounded-2xl border border-border/90 bg-white p-2.5 shadow-2xs">
+                  <svg
+                    width="164"
+                    height="164"
+                    viewBox="0 0 25 25"
+                    shapeRendering="crispEdges"
+                    role="img"
+                    aria-label={`PromptPay QR code for ${formatPrice(totalPrice)}, reference ${promptPayRef}`}
+                    className={isQrExpired ? 'opacity-25 transition' : 'transition'}
+                  >
+                    <rect width="25" height="25" fill="#ffffff" />
+                    {promptPayMatrix.map((row, r) =>
+                      row.map((filled, c) =>
+                        filled ? (
+                          <rect
+                            key={`${r}-${c}`}
+                            x={c}
+                            y={r}
+                            width="1"
+                            height="1"
+                            fill="#121318"
+                          />
+                        ) : null
+                      )
+                    )}
+                    {/* Subtle center PromptPay emblem */}
+                    <rect
+                      x="9.8"
+                      y="9.8"
+                      width="5.4"
+                      height="5.4"
+                      rx="1.1"
+                      fill="#ffffff"
+                      shapeRendering="geometricPrecision"
+                    />
+                    <rect
+                      x="10.4"
+                      y="10.4"
+                      width="4.2"
+                      height="4.2"
+                      rx="0.85"
+                      fill="#113566"
+                      shapeRendering="geometricPrecision"
+                    />
+                    <text
+                      x="12.5"
+                      y="13.55"
+                      textAnchor="middle"
+                      fill="#38bdf8"
+                      fontSize="3.1"
+                      fontWeight="800"
+                      fontFamily="system-ui, -apple-system, sans-serif"
+                    >
+                      ฿
+                    </text>
+                  </svg>
+
+                  {isQrExpired && (
+                    <div className="absolute inset-0 flex flex-col items-center justify-center rounded-2xl bg-white/85 px-3 text-center">
+                      <p className="text-xs font-bold text-foreground">
+                        QR expired
+                      </p>
+                      <button
+                        type="button"
+                        onClick={handleRefreshQr}
+                        className="mt-2 inline-flex items-center gap-1 rounded-full bg-ink px-3 py-1.5 text-[11px] font-bold text-ink-foreground"
+                      >
+                        <RefreshCw size={12} aria-hidden="true" />
+                        Refresh QR
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Payment details */}
+              <div className="mt-3 space-y-1.5 rounded-2xl bg-secondary/75 px-3.5 py-2.5 text-[12px]">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-medium text-muted-foreground">
+                    Amount
+                  </span>
+                  <span className="text-[15px] font-bold tabular-nums text-foreground">
+                    {formatPrice(totalPrice)}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-medium text-muted-foreground">
+                    Merchant
+                  </span>
+                  <span className="font-semibold text-foreground">
+                    Goooodstuff Thailand
+                  </span>
+                </div>
+                <div className="flex items-center justify-between gap-2 border-t border-border/70 pt-1.5">
+                  <span className="font-medium text-muted-foreground">
+                    Reference
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <span className="font-mono text-[12px] font-bold text-foreground">
+                      {promptPayRef}
+                    </span>
+                    <span
+                      className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold tabular-nums ${
+                        secondsLeft <= 60
+                          ? 'bg-destructive/10 text-destructive'
+                          : 'bg-[#113566]/10 text-[#113566]'
+                      }`}
+                      aria-live="off"
+                    >
+                      <Clock size={11} aria-hidden="true" />
+                      {formatCountdown(secondsLeft)}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Thai banking app caption */}
+              <p className="mt-2.5 text-center text-[11px] leading-snug text-muted-foreground">
+                Scan with K PLUS, SCB EASY, Krungthai NEXT, Bualuang mBanking,
+                or any Thai banking app
+              </p>
+
+              {/* Compact utility row */}
+              <div className="mt-2.5 grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={handleSaveQr}
+                  className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-border bg-background px-3 py-2 text-[12px] font-bold text-foreground transition hover:bg-secondary active:scale-[0.98]"
+                >
+                  <Download size={13} aria-hidden="true" />
+                  Save QR
+                </button>
+                <button
+                  type="button"
+                  onClick={handleCopyRef}
+                  className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-border bg-background px-3 py-2 text-[12px] font-bold text-foreground transition hover:bg-secondary active:scale-[0.98]"
+                >
+                  {copiedRef ? (
+                    <Check
+                      size={13}
+                      className="text-[#16a34a]"
+                      aria-hidden="true"
+                    />
+                  ) : (
+                    <Copy size={13} aria-hidden="true" />
+                  )}
+                  Copy Ref
+                </button>
+              </div>
+            </div>
+          </section>
+        ) : (
+          <div className="space-y-3.5">
             <div>
-              <label
-                htmlFor="card-number"
-                className="block text-[13px] font-medium text-muted-foreground"
-              >
-                Card Number
-              </label>
+              <div className="flex items-center justify-between">
+                <label
+                  htmlFor="card-number"
+                  className="block text-[13px] font-medium text-muted-foreground"
+                >
+                  Card Number
+                </label>
+                <span className="text-[11px] font-semibold text-muted-foreground">
+                  Visa · Mastercard · JCB
+                </span>
+              </div>
               <div className="relative mt-1.5">
                 <input
                   id="card-number"
@@ -354,69 +880,21 @@ export default function BookingPayPage() {
               />
             </div>
 
-            {errorMsg && (
-              <p className="text-[13px] font-medium text-destructive">
-                {errorMsg}
-              </p>
-            )}
-
             <p className="flex items-center gap-1.5 text-[12px] text-muted-foreground">
               <Lock size={13} aria-hidden="true" />
               Demo checkout — no real charge is made.
             </p>
           </div>
-        ) : method === 'apple-pay' ? (
-          <div className="rounded-3xl border border-border bg-card p-5">
-            <div className="flex items-center gap-3">
-              <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-ink text-ink-foreground">
-                <Smartphone size={20} />
-              </div>
-              <div>
-                <p className="text-[15px] font-bold text-foreground">
-                  Apple Pay Express
-                </p>
-                <p className="text-xs text-muted-foreground">
-                  Linked to Visa •••• 3456
-                </p>
-              </div>
-            </div>
-            <div className="mt-4 flex items-center gap-2 rounded-2xl bg-secondary px-3.5 py-2.5 text-[13px] text-foreground/85">
-              <CheckCircle2
-                size={16}
-                className="shrink-0 text-[#22c55e]"
-                aria-hidden="true"
-              />
-              <span>Instant confirmation with Face ID / Touch ID</span>
-            </div>
-          </div>
-        ) : (
-          <div className="rounded-3xl border border-border bg-card p-5">
-            <div className="flex items-center gap-3">
-              <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-ink text-ink-foreground">
-                <Wallet size={20} />
-              </div>
-              <div>
-                <p className="text-[15px] font-bold text-foreground">
-                  PayPal One-Tap
-                </p>
-                <p className="text-xs text-muted-foreground">{profile.email}</p>
-              </div>
-            </div>
-            <div className="mt-4 flex items-center gap-2 rounded-2xl bg-secondary px-3.5 py-2.5 text-[13px] text-foreground/85">
-              <CheckCircle2
-                size={16}
-                className="shrink-0 text-[#22c55e]"
-                aria-hidden="true"
-              />
-              <span>Verified express checkout ready for {profile.name}</span>
-            </div>
-          </div>
+        )}
+
+        {errorMsg && (
+          <p className="text-[13px] font-medium text-destructive">{errorMsg}</p>
         )}
       </div>
 
       {/* Sticky bottom bar */}
-      <div className="shrink-0 border-t border-border bg-background/95 px-5 pb-4 pt-3.5 backdrop-blur-md">
-        <div className="mb-3 flex items-center justify-between">
+      <div className="shrink-0 border-t border-border bg-background/95 px-5 pb-4 pt-3 backdrop-blur-md">
+        <div className="mb-2.5 flex items-center justify-between">
           <span className="text-[15px] font-bold text-foreground">Total</span>
           <span className="text-[18px] font-bold tabular-nums text-foreground">
             {formatPrice(totalPrice)}
@@ -426,13 +904,23 @@ export default function BookingPayPage() {
         <button
           type="submit"
           disabled={!canPay}
-          className="gs-btn w-full bg-brand px-6 text-brand-foreground shadow-sm hover:brightness-[0.98]"
+          className="gs-btn w-full bg-brand px-4 text-brand-foreground shadow-sm hover:brightness-[0.98]"
         >
           {isSubmitting ? (
             <>
-              <Loader2 size={18} className="animate-spin" aria-hidden="true" />
-              PROCESSING...
+              <Loader2
+                size={18}
+                className="shrink-0 animate-spin"
+                aria-hidden="true"
+              />
+              <span className="text-[13px] tracking-[0.06em]">
+                {method === 'promptpay'
+                  ? 'Verifying PromptPay transfer...'
+                  : 'Processing...'}
+              </span>
             </>
+          ) : method === 'promptpay' ? (
+            `I'VE PAID · CONFIRM ${formatPrice(totalPrice)}`
           ) : (
             `PAY ${formatPrice(totalPrice)}`
           )}
