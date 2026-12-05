@@ -1,0 +1,133 @@
+import { ArrowRight, Check, Compass, Store } from 'lucide-react';
+import type { UserRole } from '../../types';
+
+export interface RoleStepProps {
+  role: UserRole;
+  onSelectRole: (role: UserRole) => void;
+  onContinue: () => void;
+}
+
+interface RoleOption {
+  value: UserRole;
+  title: string;
+  description: string;
+  highlights: string[];
+  icon: typeof Compass;
+}
+
+const ROLE_OPTIONS: RoleOption[] = [
+  {
+    value: 'explorer',
+    title: "I'm here to explore",
+    description:
+      'Discover hands-on workshops, pop-ups, and Bangkok socials.',
+    highlights: ['Tailored For You feed', 'Instant e-tickets'],
+    icon: Compass,
+  },
+  {
+    value: 'host',
+    title: 'I want to host workshops',
+    description:
+      'Publish workshops to Discover, upload your PromptPay QR, and manage guests.',
+    highlights: ['Host Studio', 'PromptPay QR & check-ins'],
+    icon: Store,
+  },
+];
+
+export function RoleStep({ role, onSelectRole, onContinue }: RoleStepProps) {
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className="flex-1 overflow-y-auto px-6 pb-6 pt-3">
+        <h1 className="gs-title text-[36px] leading-[1.03] text-foreground">
+          How will you use Goooodstuff?
+        </h1>
+        <p className="mt-2 text-[14.5px] leading-relaxed text-muted-foreground">
+          You can switch anytime from the menu.
+        </p>
+
+        <div
+          role="radiogroup"
+          aria-label="Choose your role"
+          className="mt-7 space-y-3.5"
+        >
+          {ROLE_OPTIONS.map((option) => {
+            const Icon = option.icon;
+            const active = role === option.value;
+
+            return (
+              <button
+                key={option.value}
+                type="button"
+                role="radio"
+                aria-checked={active}
+                onClick={() => onSelectRole(option.value)}
+                className={`group relative flex w-full flex-col rounded-3xl border-2 p-5 text-left transition-all duration-150 active:scale-[0.985] ${
+                  active
+                    ? 'border-[var(--ink)] bg-card shadow-[0_14px_30px_-18px_rgba(18,19,24,0.28)] ring-2 ring-[var(--ink)]/5'
+                    : 'border-transparent bg-secondary/75 hover:bg-secondary'
+                }`}
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div
+                    className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl transition-colors ${
+                      active
+                        ? 'bg-[var(--ink)] text-[var(--brand)]'
+                        : 'bg-card text-foreground shadow-2xs'
+                    }`}
+                  >
+                    <Icon size={22} strokeWidth={2.1} aria-hidden="true" />
+                  </div>
+
+                  <span
+                    aria-hidden="true"
+                    className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full transition-all ${
+                      active
+                        ? 'scale-100 bg-[var(--brand)] text-[var(--brand-foreground)] shadow-xs'
+                        : 'border-2 border-border bg-card'
+                    }`}
+                  >
+                    {active && <Check size={14} strokeWidth={3} />}
+                  </span>
+                </div>
+
+                <h2 className="mt-4 text-[17px] font-bold tracking-[-0.01em] text-foreground">
+                  {option.title}
+                </h2>
+                <p className="mt-1.5 text-[13.5px] leading-relaxed text-muted-foreground">
+                  {option.description}
+                </p>
+
+                <div className="mt-3.5 flex flex-wrap gap-1.5">
+                  {option.highlights.map((tag) => (
+                    <span
+                      key={tag}
+                      className={`rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                        active
+                          ? 'bg-secondary text-foreground'
+                          : 'bg-card/85 text-muted-foreground'
+                      }`}
+                    >
+                      {tag}
+                    </span>
+                  ))}
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Sticky bottom CTA */}
+      <div className="shrink-0 border-t border-border/60 bg-background/95 px-6 pb-7 pt-4 backdrop-blur-sm">
+        <button
+          type="button"
+          onClick={onContinue}
+          className="gs-btn w-full bg-[var(--brand)] text-[var(--brand-foreground)] shadow-[0_6px_20px_-6px_rgba(62,240,72,0.55)] hover:opacity-95"
+        >
+          <span>Continue</span>
+          <ArrowRight size={17} strokeWidth={2.4} aria-hidden="true" />
+        </button>
+      </div>
+    </div>
+  );
+}

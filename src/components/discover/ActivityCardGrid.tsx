@@ -8,6 +8,7 @@ import { createActivityNavState } from '../../utils/navigation';
 interface ActivityCardGridProps {
   activities: Activity[];
   selectedDate: string | null;
+  matchedSlugs?: Set<string>;
   onResetFilters: () => void;
 }
 
@@ -26,6 +27,7 @@ function getSlotLabelForDate(
 export function ActivityCardGrid({
   activities,
   selectedDate,
+  matchedSlugs,
   onResetFilters,
 }: ActivityCardGridProps) {
   const navigate = useNavigate();
@@ -98,6 +100,15 @@ export function ActivityCardGrid({
                   strokeWidth={2}
                 />
               </span>
+              {matchedSlugs?.has(activity.slug) && (
+                <span className="absolute right-2.5 top-2.5 inline-flex items-center gap-1 rounded-full bg-[var(--ink)]/85 px-2 py-0.5 text-[10px] font-bold tracking-wide text-white shadow-xs backdrop-blur-xs">
+                  <span
+                    className="h-1.5 w-1.5 rounded-full bg-[var(--brand)]"
+                    aria-hidden="true"
+                  />
+                  For you
+                </span>
+              )}
             </div>
 
             {/* Card details */}

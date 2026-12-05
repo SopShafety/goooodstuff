@@ -20,9 +20,51 @@ import type {
   CreateHostWorkshopInput,
   DurationBucket,
   PromptPayQrConfig,
+  SignUpOnboardingInput,
   TimeOfDay,
   UserProfile,
+  UserRole,
 } from '../types';
+
+export const FAVORITE_NEIGHBORHOODS: string[] = [
+  'Ari',
+  'Phrom Phong',
+  'Thonglor',
+  'Sathorn',
+  'Talad Noi',
+  'Bang Krachao',
+  'Saphan Khwai',
+  'Phra Nakhon',
+];
+
+export interface PersonalizationScore {
+  score: number;
+  matchedInterest: boolean;
+  matchedArea: boolean;
+}
+
+export function getPersonalizationScore(
+  activity: Activity,
+  profile: UserProfile
+): PersonalizationScore {
+  const matchedInterest = Array.isArray(profile.interests)
+    ? profile.interests.includes(activity.category)
+    : false;
+
+  const activityArea = activity.neighborhood.trim().toLowerCase();
+  const matchedArea = Array.isArray(profile.savedAreas)
+    ? profile.savedAreas.some((area) => {
+        const areaNorm = area.trim().toLowerCase();
+        return (
+          areaNorm.length > 0 &&
+          (areaNorm === activityArea || activityArea.includes(areaNorm))
+        );
+      })
+    : false;
+
+  const score = (matchedInterest ? 2 : 0) + (matchedArea ? 1 : 0);
+  return { score, matchedInterest, matchedArea };
+}
 
 const STORAGE_KEY = 'goooodstuff_poc_v1';
 
@@ -39,6 +81,8 @@ const DEFAULT_PROFILE: UserProfile = {
   tagline: 'Bangkok · Curious explorer',
   email: 'panisara@example.com',
   phone: '+66 81 234 5678',
+  role: 'explorer',
+  isAuthenticated: false,
   interests: ['Craft', 'Food', 'Wellness'],
   savedAreas: ['Ari', 'Phrom Phong', 'Thonglor'],
   onboardingCompleted: false,
@@ -85,14 +129,31 @@ function loadInitialState(): PersistedState {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) return DEFAULT_STATE;
     const parsed = JSON.parse(raw) as Partial<PersistedState>;
+    const rawProfile =
+      parsed.profile && typeof parsed.profile === 'object'
+        ? (parsed.profile as Partial<UserProfile>)
+        : {};
+    const role: UserRole = rawProfile.role === 'host' ? 'host' : 'explorer';
+    const contact =
+      typeof rawProfile.contact === 'string' && rawProfile.contact.trim()
+        ? rawProfile.contact.trim()
+        : undefined;
+
     return {
       bookings: Array.isArray(parsed.bookings) ? parsed.bookings : [],
       savedSlugs: Array.isArray(parsed.savedSlugs) ? parsed.savedSlugs : [],
       profile: {
         ...DEFAULT_PROFILE,
-        ...(parsed.profile && typeof parsed.profile === 'object'
-          ? parsed.profile
-          : {}),
+        ...rawProfile,
+        role,
+        isAuthenticated: Boolean(rawProfile.isAuthenticated),
+        ...(contact ? { contact } : { contact: undefined }),
+        interests: Array.isArray(rawProfile.interests)
+          ? rawProfile.interests
+          : DEFAULT_PROFILE.interests,
+        savedAreas: Array.isArray(rawProfile.savedAreas)
+          ? rawProfile.savedAreas
+          : DEFAULT_PROFILE.savedAreas,
       },
       hostWorkshops: Array.isArray(parsed.hostWorkshops)
         ? parsed.hostWorkshops
@@ -336,6 +397,9 @@ export interface AppStoreContextValue {
   addWalkInGuest: (input: AddWalkInGuestInput) => Booking;
   setHostPromptPayQr: (config: PromptPayQrConfig | null) => void;
   updateProfile: (patch: Partial<UserProfile>) => void;
+  completeSignUpOnboarding: (input: SignUpOnboardingInput) => void;
+  loginUser: (contact?: string) => void;
+  signOut: () => void;
   showToast: (msg: string) => void;
   clearToast: () => void;
 }
@@ -667,6 +731,111 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     }));
   }, []);
 
+  const completeSignUpOnboarding = useCallback(
+    (input: SignUpOnboardingInput) => {
+      const prevProfile = stateRef.current.profile;
+      const cleanName = input.name.trim() || prevProfile.name || DEFAULT_PROFILE.name;
+      const cleanContact = input.contact.trim();
+      const role: UserRole = input.role === 'host' ? 'host' : 'explorer';
+      const tagline =
+        role === 'host'
+          ? 'Bangkok · Workshop host'
+          : 'Bangkok · Curious explorer';
+      const interests = Array.from(new Set(input.interests));
+      const savedAreas = Array.from(
+        new Set(input.savedAreas.map((a) => a.trim()).filter(Boolean))
+      );
+
+      const contactSync: Partial<UserProfile> = {};
+      if (cleanContact) {
+        contactSync.contact = cleanContact;
+        if (cleanContact.includes('@')) {
+          contactSync.email = cleanContact;
+        } else if (/^[+\d]/.test(cleanContact)) {
+          contactSync.phone = cleanContact;
+        }
+      }
+
+      setState((prev) => ({
+        ...prev,
+        profile: {
+          ...prev.profile,
+          ...contactSync,
+          name: cleanName,
+          tagline,
+          role,
+          interests,
+          savedAreas,
+          isAuthenticated: true,
+          onboardingCompleted: true,
+        },
+      }));
+
+      const firstName = cleanName.split(/\s+/)[0] || cleanName;
+      showToast(`Welcome to GOOOODSTUFF, ${firstName}!`);
+    },
+    [showToast]
+  );
+
+  const loginUser = useCallback(
+    (contact?: string) => {
+      const cleanContact = contact?.trim() || '';
+
+      if (!cleanContact) {
+        setState((prev) => ({
+          ...prev,
+          profile: {
+            ...DEFAULT_PROFILE,
+            contact: DEFAULT_PROFILE.email,
+            interests: [...DEFAULT_PROFILE.interests],
+            savedAreas: [...DEFAULT_PROFILE.savedAreas],
+            isAuthenticated: true,
+            onboardingCompleted: true,
+          },
+        }));
+        showToast(`Welcome back, ${DEFAULT_PROFILE.name}!`);
+        return;
+      }
+
+      const currentProfile = stateRef.current.profile;
+      const contactPatch: Partial<UserProfile> = {
+        contact: cleanContact,
+      };
+      if (cleanContact.includes('@')) {
+        contactPatch.email = cleanContact;
+      } else if (/^[+\d]/.test(cleanContact)) {
+        contactPatch.phone = cleanContact;
+      }
+
+      const displayName = currentProfile.name.trim() || DEFAULT_PROFILE.name;
+
+      setState((prev) => ({
+        ...prev,
+        profile: {
+          ...prev.profile,
+          ...contactPatch,
+          isAuthenticated: true,
+          onboardingCompleted: true,
+        },
+      }));
+
+      showToast(`Welcome back, ${displayName}!`);
+    },
+    [showToast]
+  );
+
+  const signOut = useCallback(() => {
+    setState((prev) => ({
+      ...prev,
+      profile: {
+        ...prev.profile,
+        isAuthenticated: false,
+        onboardingCompleted: false,
+      },
+    }));
+    showToast('Signed out');
+  }, [showToast]);
+
   const value = useMemo<AppStoreContextValue>(
     () => ({
       bookings: state.bookings,
@@ -692,6 +861,9 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       addWalkInGuest,
       setHostPromptPayQr,
       updateProfile,
+      completeSignUpOnboarding,
+      loginUser,
+      signOut,
       showToast,
       clearToast,
     }),
@@ -719,6 +891,9 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       addWalkInGuest,
       setHostPromptPayQr,
       updateProfile,
+      completeSignUpOnboarding,
+      loginUser,
+      signOut,
       showToast,
       clearToast,
     ]

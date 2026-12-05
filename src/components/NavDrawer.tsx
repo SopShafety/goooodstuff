@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Compass, Store, Ticket, User, X } from 'lucide-react';
+import { Compass, LogOut, Store, Ticket, User, X } from 'lucide-react';
 import { useAppStore } from '../store/AppStoreContext';
 import { GooodStuffLogo } from './Brand';
 
@@ -11,11 +11,12 @@ interface NavDrawerProps {
 
 export function NavDrawer({ open, onClose }: NavDrawerProps) {
   const { pathname } = useLocation();
-  const { bookings, hostWorkshops } = useAppStore();
+  const { bookings, hostWorkshops, profile, signOut } = useAppStore();
 
   const upcomingCount = bookings.filter((b) => b.status === 'upcoming').length;
   const hostWorkshopCount = hostWorkshops.length;
   const isHostActive = pathname === '/host' || pathname.startsWith('/host/');
+  const roleShortLabel = profile.role === 'host' ? 'Host' : 'Explorer';
 
   useEffect(() => {
     if (!open) return;
@@ -87,8 +88,33 @@ export function NavDrawer({ open, onClose }: NavDrawerProps) {
               </button>
             </div>
 
+            {/* Compact signed-in user badge */}
+            <Link
+              to="/profile"
+              onClick={onClose}
+              className="mt-5 flex items-center gap-2.5 rounded-2xl border border-border bg-secondary/50 px-3 py-2.5 transition hover:bg-secondary active:scale-[0.99]"
+            >
+              <div className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-ink text-xs font-bold text-ink-foreground">
+                {(profile.name.trim()[0] || 'P').toUpperCase()}
+                {profile.isAuthenticated && (
+                  <span
+                    className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-background bg-brand"
+                    aria-hidden="true"
+                  />
+                )}
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-[13px] font-bold text-foreground">
+                  {profile.name}{' '}
+                  <span className="font-medium text-muted-foreground">
+                    · {roleShortLabel}
+                  </span>
+                </p>
+              </div>
+            </Link>
+
             {/* Links */}
-            <nav className="mt-8 flex flex-col gap-2" aria-label="Main">
+            <nav className="mt-5 flex flex-col gap-2" aria-label="Main">
               {navItems.map(({ to, label, icon: Icon, badge }) => {
                 const isActive =
                   pathname === to ||
@@ -172,7 +198,20 @@ export function NavDrawer({ open, onClose }: NavDrawerProps) {
           </div>
 
           {/* Footer */}
-          <div className="border-t border-border pt-5">
+          <div className="border-t border-border pt-4">
+            <Link
+              to="/"
+              onClick={() => {
+                if (profile.isAuthenticated) {
+                  signOut();
+                }
+                onClose();
+              }}
+              className="mb-3.5 inline-flex items-center gap-1.5 rounded-full bg-secondary/70 px-3 py-1.5 text-xs font-semibold text-muted-foreground transition hover:bg-secondary hover:text-foreground active:scale-95"
+            >
+              <LogOut size={13} strokeWidth={2.1} aria-hidden="true" />
+              <span>Welcome / Sign Out</span>
+            </Link>
             <p className="gs-title text-2xl text-foreground">
               Go out. Find out.
             </p>

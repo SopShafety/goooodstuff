@@ -3,6 +3,7 @@ import { Check, ChevronDown } from 'lucide-react';
 import type { SortOption } from '../../types';
 
 export const SORT_OPTIONS: { value: SortOption; label: string }[] = [
+  { value: 'for-you', label: 'For You' },
   { value: 'top-rated', label: 'Top rated' },
   { value: 'price-low', label: 'Price: Low to High' },
   { value: 'soonest', label: 'Soonest' },
@@ -59,6 +60,12 @@ export function SortDropdown({
         aria-label={`Sort activities: ${currentLabel}`}
         className="inline-flex items-center gap-1.5 rounded-full border border-border bg-white px-3.5 py-1.5 text-[13px] font-medium text-slate-700 transition hover:border-slate-300 hover:bg-secondary/60 active:scale-[0.98]"
       >
+        {value === 'for-you' && (
+          <span
+            className="h-1.5 w-1.5 rounded-full bg-[var(--brand)]"
+            aria-hidden="true"
+          />
+        )}
         <span>{currentLabel}</span>
         <ChevronDown
           size={14}
@@ -96,7 +103,15 @@ export function SortDropdown({
                     : 'font-medium text-slate-600 hover:bg-secondary/60 hover:text-foreground'
                 }`}
               >
-                <span>{option.label}</span>
+                <span className="inline-flex items-center gap-1.5">
+                  {option.value === 'for-you' && (
+                    <span
+                      className="h-1.5 w-1.5 rounded-full bg-[var(--brand)]"
+                      aria-hidden="true"
+                    />
+                  )}
+                  <span>{option.label}</span>
+                </span>
                 {selected && (
                   <Check
                     size={15}

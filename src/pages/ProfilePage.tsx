@@ -1,14 +1,20 @@
 import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   ChevronRight,
   Compass,
   Heart,
+  LogOut,
+  MapPin,
   Menu,
   Star,
+  Store,
   User,
 } from 'lucide-react';
-import { useAppStore } from '../store/AppStoreContext';
+import {
+  FAVORITE_NEIGHBORHOODS,
+  useAppStore,
+} from '../store/AppStoreContext';
 import {
   ALL_CATEGORIES,
   formatPrice,
@@ -19,6 +25,7 @@ import type { Activity, ActivityCategory } from '../types';
 import { createActivityNavState } from '../utils/navigation';
 
 export default function ProfilePage() {
+  const navigate = useNavigate();
   const {
     profile,
     bookings,
@@ -26,10 +33,14 @@ export default function ProfilePage() {
     getActivity,
     toggleSave,
     updateProfile,
+    signOut,
     showToast,
   } = useAppStore();
 
   const [drawerOpen, setDrawerOpen] = useState(false);
+
+  const isHost = profile.role === 'host';
+  const roleLabel = isHost ? 'Workshop Host' : 'Explorer';
 
   const upcomingCount = useMemo(
     () => bookings.filter((b) => b.status === 'upcoming').length,
@@ -63,6 +74,25 @@ export default function ProfilePage() {
     );
   };
 
+  const handleToggleArea = (area: string) => {
+    const exists = profile.savedAreas.includes(area);
+    const nextAreas = exists
+      ? profile.savedAreas.filter((a) => a !== area)
+      : [...profile.savedAreas, area];
+
+    updateProfile({ savedAreas: nextAreas });
+    showToast(
+      exists
+        ? `Removed ${area} from favorite areas`
+        : `Added ${area} to favorite areas`
+    );
+  };
+
+  const handleSignOut = () => {
+    signOut();
+    navigate('/');
+  };
+
   return (
     <div className="flex min-h-0 flex-1 flex-col bg-background">
       {/* Header */}
@@ -88,9 +118,22 @@ export default function ProfilePage() {
           <h2 className="gs-title mt-4 text-[32px] leading-none text-foreground">
             {profile.name}
           </h2>
+          <div className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-secondary px-3 py-1 text-[11.5px] font-bold text-foreground">
+            {isHost ? (
+              <Store size={12} strokeWidth={2.2} className="text-[#16a34a]" aria-hidden="true" />
+            ) : (
+              <Compass size={12} strokeWidth={2.2} className="text-[#16a34a]" aria-hidden="true" />
+            )}
+            <span>{roleLabel}</span>
+          </div>
           <p className="mt-1.5 text-[13px] font-medium text-muted-foreground">
             {profile.tagline}
           </p>
+          {profile.contact && (
+            <p className="mt-0.5 text-[12px] font-medium text-muted-foreground/85">
+              {profile.contact}
+            </p>
+          )}
 
           {/* Compact stats */}
           <div className="mt-5 grid w-full grid-cols-3 gap-2.5">
@@ -161,6 +204,45 @@ export default function ProfilePage() {
                     className={selected ? 'text-brand' : 'text-muted-foreground'}
                   />
                   <span>{category}</span>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* Favorite Neighborhoods */}
+        <section aria-label="Favorite Neighborhoods">
+          <div className="flex items-baseline justify-between">
+            <h3 className="text-[15px] font-bold text-foreground">
+              Favorite Neighborhoods
+            </h3>
+            <span className="text-xs font-medium text-muted-foreground">
+              Boosts For You picks
+            </span>
+          </div>
+
+          <div className="mt-3 flex flex-wrap gap-2">
+            {FAVORITE_NEIGHBORHOODS.map((area) => {
+              const selected = profile.savedAreas.includes(area);
+              return (
+                <button
+                  key={area}
+                  type="button"
+                  onClick={() => handleToggleArea(area)}
+                  aria-pressed={selected}
+                  className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-2 text-[13px] font-semibold transition active:scale-95 ${
+                    selected
+                      ? 'border-ink bg-ink text-ink-foreground shadow-xs'
+                      : 'border-border bg-card text-foreground hover:bg-secondary/70'
+                  }`}
+                >
+                  <MapPin
+                    size={13}
+                    strokeWidth={2.2}
+                    className={selected ? 'text-brand' : 'text-muted-foreground'}
+                    aria-hidden="true"
+                  />
+                  <span>{area}</span>
                 </button>
               );
             })}
@@ -266,6 +348,18 @@ export default function ProfilePage() {
               ))}
             </div>
           )}
+        </section>
+
+        {/* Sign out / Re-try auth shortcut */}
+        <section className="border-t border-border pt-5">
+          <button
+            type="button"
+            onClick={handleSignOut}
+            className="flex w-full items-center justify-center gap-2 rounded-2xl border border-border bg-secondary/50 px-4 py-3.5 text-[13px] font-semibold text-foreground transition hover:bg-secondary active:scale-[0.99]"
+          >
+            <LogOut size={15} strokeWidth={2.1} aria-hidden="true" />
+            <span>Sign out · Try Sign Up / Log In</span>
+          </button>
         </section>
       </div>
 

@@ -20,7 +20,7 @@ export function WelcomePage() {
           Sign Up
         </Link>
         <Link
-          to="/onboarding"
+          to="/login"
           className="gs-btn w-full border-2 border-[var(--brand)] bg-white text-[#18a832] hover:bg-[var(--brand)]/5"
         >
           Log In

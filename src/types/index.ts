@@ -12,7 +12,9 @@ export type BudgetTier = '฿' | '฿฿' | '฿฿฿';
 
 export type DurationBucket = 'Under 1 hr' | '1–2 hr' | '2+ hr';
 
-export type SortOption = 'top-rated' | 'price-low' | 'soonest';
+export type SortOption = 'for-you' | 'top-rated' | 'price-low' | 'soonest';
+
+export type UserRole = 'explorer' | 'host';
 
 export type WorkshopStatus = 'published' | 'paused';
 
@@ -184,11 +186,22 @@ export interface FilterState {
   sortBy: SortOption;
 }
 
+export interface SignUpOnboardingInput {
+  name: string;
+  contact: string;
+  role: UserRole;
+  interests: ActivityCategory[];
+  savedAreas: string[];
+}
+
 export interface UserProfile {
   name: string;
   tagline: string;
   email: string;
   phone: string;
+  contact?: string;
+  role?: UserRole;
+  isAuthenticated?: boolean;
   interests: ActivityCategory[];
   savedAreas: string[];
   onboardingCompleted: boolean;

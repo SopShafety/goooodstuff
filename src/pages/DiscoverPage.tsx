@@ -7,7 +7,10 @@ import {
   X,
 } from 'lucide-react';
 import { ALL_CATEGORIES, formatDateShort } from '../data/activities';
-import { useAppStore } from '../store/AppStoreContext';
+import {
+  getPersonalizationScore,
+  useAppStore,
+} from '../store/AppStoreContext';
 import { CategoryIcon } from '../components/CategoryIcon';
 import { NavDrawer } from '../components/NavDrawer';
 import { ActivityCardGrid } from '../components/discover/ActivityCardGrid';
@@ -18,7 +21,12 @@ import {
   type SheetFilters,
 } from '../components/discover/FiltersSheet';
 import { SortDropdown } from '../components/discover/SortDropdown';
-import type { Activity, ActivityCategory, SortOption } from '../types';
+import type {
+  Activity,
+  ActivityCategory,
+  SortOption,
+  UserProfile,
+} from '../types';
 
 const NEAR_ME_MAX_KM = 3.0;
 
@@ -102,10 +110,23 @@ function filterActivitiesList(
 function sortActivitiesList(
   list: Activity[],
   sortBy: SortOption,
-  selectedDate: string | null
+  selectedDate: string | null,
+  profile: UserProfile
 ): Activity[] {
   const copy = [...list];
   switch (sortBy) {
+    case 'for-you':
+      return copy.sort((a, b) => {
+        const scoreDiff =
+          getPersonalizationScore(b, profile).score -
+          getPersonalizationScore(a, profile).score;
+        if (scoreDiff !== 0) return scoreDiff;
+        const ratingDiff = b.rating - a.rating;
+        if (ratingDiff !== 0) return ratingDiff;
+        const hostDiff = (b.isHostCreated ? 1 : 0) - (a.isHostCreated ? 1 : 0);
+        if (hostDiff !== 0) return hostDiff;
+        return b.reviewCount - a.reviewCount;
+      });
     case 'top-rated':
       return copy.sort(
         (a, b) => b.rating - a.rating || b.reviewCount - a.reviewCount
@@ -122,7 +143,10 @@ function sortActivitiesList(
 }
 
 export function DiscoverPage() {
-  const { allActivities } = useAppStore();
+  const { allActivities, profile } = useAppStore();
+
+  const hasPersonalizationPrefs =
+    profile.interests.length > 0 || profile.savedAreas.length > 0;
 
   // Shell overlays
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -134,7 +158,9 @@ export function DiscoverPage() {
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const [sheetFilters, setSheetFilters] =
     useState<SheetFilters>(EMPTY_SHEET_FILTERS);
-  const [sortBy, setSortBy] = useState<SortOption>('top-rated');
+  const [sortBy, setSortBy] = useState<SortOption>(() =>
+    hasPersonalizationPrefs ? 'for-you' : 'top-rated'
+  );
 
   // Filtered & sorted activities
   const filteredActivities = useMemo(() => {
@@ -144,8 +170,24 @@ export function DiscoverPage() {
       selectedDate,
       sheetFilters
     );
-    return sortActivitiesList(matching, sortBy, selectedDate);
-  }, [allActivities, search, selectedDate, sheetFilters, sortBy]);
+    return sortActivitiesList(matching, sortBy, selectedDate, profile);
+  }, [allActivities, search, selectedDate, sheetFilters, sortBy, profile]);
+
+  const matchedSlugs = useMemo(() => {
+    const set = new Set<string>();
+    if (!hasPersonalizationPrefs) return set;
+    for (const activity of filteredActivities) {
+      if (getPersonalizationScore(activity, profile).score > 0) {
+        set.add(activity.slug);
+      }
+    }
+    return set;
+  }, [filteredActivities, hasPersonalizationPrefs, profile]);
+
+  const showForYouContext =
+    sortBy === 'for-you' && hasPersonalizationPrefs && matchedSlugs.size > 0;
+
+  const firstName = profile.name.trim().split(/\s+/)[0] || 'you';
 
   const getMatchCountForDraft = useCallback(
     (draft: SheetFilters) =>
@@ -354,6 +396,15 @@ export function DiscoverPage() {
               {categorySummary} · {filteredActivities.length}{' '}
               {filteredActivities.length === 1 ? 'activity' : 'activities'}
             </p>
+            {showForYouContext && (
+              <p className="mt-0.5 flex items-center gap-1.5 text-[11.5px] font-semibold text-foreground/80">
+                <span
+                  className="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--brand)]"
+                  aria-hidden="true"
+                />
+                <span className="truncate">Picked for {firstName}</span>
+              </p>
+            )}
           </div>
 
           <div className="shrink-0">
@@ -365,6 +416,7 @@ export function DiscoverPage() {
         <ActivityCardGrid
           activities={filteredActivities}
           selectedDate={selectedDate}
+          matchedSlugs={showForYouContext ? matchedSlugs : undefined}
           onResetFilters={handleResetAllFilters}
         />
       </main>
