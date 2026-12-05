@@ -1,0 +1,25 @@
+#!/bin/sh
+# Rejects commit messages that do not follow Conventional Commits.
+# Format: <type>(<optional-scope>)!: <description>
+
+types='feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert|assets'
+header=$(sed -e '/^#/d' -e '/^[[:space:]]*$/d' "$1" | head -n 1)
+
+# Allow messages that git or GitHub writes for you.
+if echo "$header" | grep -Eq '^(Merge |Revert "|(fixup|squash|amend)! )'; then
+  exit 0
+fi
+
+if ! echo "$header" | grep -Eq "^($types)(\([a-z0-9-]+\))?!?: [^ ].*$"; then
+  echo "commit-msg: the message does not follow Conventional Commits." >&2
+  echo "  Got:      $header" >&2
+  echo "  Expected: <type>(<optional-scope>): <description>" >&2
+  echo "  Types:    $(echo "$types" | tr '|' ' ')" >&2
+  echo "  Example:  feat(booking): add time slot picker" >&2
+  exit 1
+fi
+
+if [ "${#header}" -gt 100 ]; then
+  echo "commit-msg: the first line is ${#header} characters. The limit is 100." >&2
+  exit 1
+fi
