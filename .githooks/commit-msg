@@ -1,6 +1,4 @@
 #!/bin/sh
-# Rejects commit messages that do not follow Conventional Commits.
-# Format: <type>(<optional-scope>)!: <description>
 
 types='feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert|assets'
 header=$(sed -e '/^#/d' -e '/^[[:space:]]*$/d' "$1" | head -n 1)

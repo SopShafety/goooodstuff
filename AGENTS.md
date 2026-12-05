@@ -23,6 +23,7 @@ These rules protect the app and the deploy. Follow them on every change.
 | Data | Mock activities live in `src/data/activities.ts`. Shared types live in `src/types/index.ts`. |
 | Styling | Tailwind CSS v4 with the design tokens in `src/index.css` (`--brand`, `--ink`, `--muted`, `--font-display`, `--font-sans`, `--font-logo`). Use tokens, not raw hex values. |
 | Icons | `lucide-react` only. |
+| Comments | No verbose comments. Write a comment only to explain why: a reason, constraint or workaround that the code cannot show. Keep it to one line. Do not write comments that repeat what the code does, commented-out code, or change history (git keeps it). |
 | Layout | Mobile-first. Check each screen at about 390 px wide. |
 | Locale | Bangkok context. Prices in THB. Thai phone number formats. |
 | Commits | Conventional Commits: `<type>(<optional-scope>): <description>`, first line at most 100 characters. Example: `feat(booking): add time slot picker`. |

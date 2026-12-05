@@ -1,7 +1,3 @@
-// Checks that a pull request description follows .github/pull_request_template.md:
-// every change has evidence, "How to test" has steps, and every box is ticked.
-// Reads the description from the PR_BODY environment variable.
-
 const body = (process.env.PR_BODY ?? '')
   .replace(/\r\n/g, '\n')
   .replace(/<!--[\s\S]*?-->/g, '');
@@ -17,7 +13,6 @@ function section(name) {
   return next === -1 ? rest : rest.slice(0, next);
 }
 
-// 1. Changes and evidence: at least one row, and every row has both cells filled.
 const changes = section('Changes and evidence');
 if (changes === null) {
   errors.push('The "## Changes and evidence" section is missing.');
@@ -44,7 +39,6 @@ if (changes === null) {
   });
 }
 
-// 2. How to test: at least one step with text.
 const howToTest = section('How to test');
 const steps = (howToTest ?? '')
   .split('\n')
@@ -56,7 +50,6 @@ if (howToTest === null) {
   errors.push('"## How to test" has no steps.');
 }
 
-// 3. Quality gate and Checklist: every box is ticked.
 for (const name of ['Quality gate', 'Checklist']) {
   const text = section(name);
   if (text === null) {
