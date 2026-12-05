@@ -20,7 +20,9 @@ The board **Goooodstuff** is at https://github.com/orgs/The-Alpaca-Factory/proje
 
 The board must be owned by `The-Alpaca-Factory`, the same organization that owns this repo. GitHub links a project to a repo only when both have the same owner, and the auto-add workflow works only for linked repos.
 
-Add each new issue and pull request to the board, and set its Status. If the auto-add workflow is on, it adds new items for you, but you still set the Status.
+The board's workflows add each new issue, pull request and sub-issue from this repo, and set its Status to `Backlog`. They also move items to `In review` and `Done` (see [Status flow](#status-flow)). Set `Ready` and `In progress` by hand.
+
+Use these commands to add an item that the workflows missed, or to set a Status by hand.
 
 - **Add an item**: `gh project item-add 1 --owner The-Alpaca-Factory --url <issue-or-pr-url> --format json --jq .id`. This prints the item ID.
 - **List items**: `gh project item-list 1 --owner The-Alpaca-Factory --format json`.
@@ -36,13 +38,15 @@ Add each new issue and pull request to the board, and set its Status. If the aut
 
 ### Status flow
 
-| Status | When |
-| --- | --- |
-| `Backlog` | The issue is new or not yet triaged. |
-| `Ready` | The issue is specified and has the `ready-for-agent` or `ready-for-human` label. |
-| `In progress` | Someone is assigned and work has started. |
-| `In review` | A pull request that links the issue is open. |
-| `Done` | The pull request is merged or the issue is closed. |
+| Status | When | Set by |
+| --- | --- | --- |
+| `Backlog` | The issue is new or not yet triaged. | Workflow "Item added to project" |
+| `Ready` | The issue is specified and has the `ready-for-agent` or `ready-for-human` label. | Hand |
+| `In progress` | Someone is assigned and work has started. | Hand |
+| `In review` | A pull request that links the issue is open. | Workflow "Pull request linked to issue" |
+| `Done` | The pull request is merged or the issue is closed. | Workflows "Pull request merged" and "Item closed" |
+
+When an item's Status changes to `Done`, the "Auto-close issue" workflow closes the issue.
 
 ## Pull requests as a triage surface
 
