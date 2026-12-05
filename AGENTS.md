@@ -78,7 +78,7 @@ Every pull request uses `.github/pull_request_template.md`. Give evidence for ea
 
 ### Issue tracker
 
-Issues are tracked in GitHub Issues for SopShafety/goooodstuff, using the `gh` CLI. See `docs/agents/issue-tracker.md`.
+Issues are tracked in GitHub Issues for The-Alpaca-Factory/goooodstuff, using the `gh` CLI. See `docs/agents/issue-tracker.md`.
 
 ### Triage labels
 

@@ -14,6 +14,40 @@ Issues and specs for this repo live as GitHub issues. Use the `gh` CLI for all o
 
 Infer the repo from `git remote -v`; `gh` does this automatically when run inside a clone.
 
+## Project board
+
+The board **Goooodstuff** is at https://github.com/orgs/The-Alpaca-Factory/projects/1 (owner `The-Alpaca-Factory`, project number `1`). It is linked to this repo and shows on the repo's Projects tab.
+
+The board must be owned by `The-Alpaca-Factory`, the same organization that owns this repo. GitHub links a project to a repo only when both have the same owner, and the auto-add workflow works only for linked repos.
+
+The board's workflows add each new issue, pull request and sub-issue from this repo, and set its Status to `Backlog`. They also move items to `In review` and `Done` (see [Status flow](#status-flow)). Set `Ready` and `In progress` by hand.
+
+Use these commands to add an item that the workflows missed, or to set a Status by hand.
+
+- **Add an item**: `gh project item-add 1 --owner The-Alpaca-Factory --url <issue-or-pr-url> --format json --jq .id`. This prints the item ID.
+- **List items**: `gh project item-list 1 --owner The-Alpaca-Factory --format json`.
+- **Set a field**: get the IDs with `gh project field-list 1 --owner The-Alpaca-Factory --format json`, then `gh project item-edit --project-id <project-id> --id <item-id> --field-id <field-id> --single-select-option-id <option-id>`. Get the project ID with `gh project view 1 --owner The-Alpaca-Factory --format json --jq .id`. Use the item ID from `item-add`: a lookup by URL can fail for a few seconds after the item is added.
+
+### Fields
+
+| Field | Values |
+| --- | --- |
+| Status | `Backlog`, `Ready`, `In progress`, `In review`, `Done` |
+| Priority | `P0`, `P1`, `P2` |
+| Size | `XS`, `S`, `M`, `L`, `XL` |
+
+### Status flow
+
+| Status | When | Set by |
+| --- | --- | --- |
+| `Backlog` | The issue is new or not yet triaged. | Workflow "Item added to project" |
+| `Ready` | The issue is specified and has the `ready-for-agent` or `ready-for-human` label. | Hand |
+| `In progress` | Someone is assigned and work has started. | Hand |
+| `In review` | A pull request that links the issue is open. | Workflow "Pull request linked to issue" |
+| `Done` | The pull request is merged or the issue is closed. | Workflows "Pull request merged" and "Item closed" |
+
+When an item's Status changes to `Done`, the "Auto-close issue" workflow closes the issue.
+
 ## Pull requests as a triage surface
 
 **PRs as a request surface: no.** _(Set to `yes` if this repo treats external PRs as feature requests; `/triage` reads this flag.)_
