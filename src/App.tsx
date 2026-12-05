@@ -16,7 +16,7 @@ import ProfilePage from './pages/ProfilePage';
 export default function App() {
   return (
     <AppStoreProvider>
-      <BrowserRouter>
+      <BrowserRouter basename={import.meta.env.BASE_URL}>
         <MobileShell>
           <Routes>
             <Route path="/" element={<WelcomePage />} />

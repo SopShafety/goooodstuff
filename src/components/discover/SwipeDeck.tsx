@@ -70,7 +70,10 @@ export function SwipeDeck({
   };
 
   const handleShare = async (slug: string) => {
-    const shareUrl = `${window.location.origin}/activity/${slug}`;
+    const base = import.meta.env.BASE_URL.endsWith('/')
+      ? import.meta.env.BASE_URL
+      : `${import.meta.env.BASE_URL}/`;
+    const shareUrl = new URL(`activity/${slug}`, `${window.location.origin}${base}`).toString();
     try {
       if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
         await navigator.clipboard.writeText(shareUrl);
