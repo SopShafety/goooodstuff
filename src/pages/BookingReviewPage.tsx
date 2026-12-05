@@ -10,8 +10,8 @@ import { ArrowLeft, Minus, Pencil, Plus, ShieldCheck } from 'lucide-react';
 import {
   formatDateShort,
   formatPrice,
-  getActivityBySlug,
 } from '../data/activities';
+import { useAppStore } from '../store/AppStoreContext';
 import {
   createActivityNavState,
   getActivityOrigin,
@@ -23,8 +23,9 @@ export default function BookingReviewPage() {
   const location = useLocation();
   const navigate = useNavigate();
   const origin = getActivityOrigin(location.state);
+  const { getActivity } = useAppStore();
 
-  const activity = getActivityBySlug(slug);
+  const activity = getActivity(slug);
 
   const selectedDate = useMemo(() => {
     if (!activity) return '';

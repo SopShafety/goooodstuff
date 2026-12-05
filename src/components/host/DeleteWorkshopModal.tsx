@@ -1,0 +1,109 @@
+import { useEffect } from 'react';
+import { Trash2, X } from 'lucide-react';
+import type { Activity } from '../../types';
+import { formatPrice } from '../../data/activities';
+
+interface DeleteWorkshopModalProps {
+  workshop: Activity | null;
+  activeGuestCount?: number;
+  onClose: () => void;
+  onConfirm: (slug: string) => void;
+}
+
+export function DeleteWorkshopModal({
+  workshop,
+  activeGuestCount = 0,
+  onClose,
+  onConfirm,
+}: DeleteWorkshopModalProps) {
+  useEffect(() => {
+    if (!workshop) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [workshop, onClose]);
+
+  if (!workshop) return null;
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex justify-center"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Delete workshop confirmation"
+    >
+      <div className="relative flex h-full w-full max-w-md items-end justify-center p-4 sm:items-center">
+        {/* Scrim */}
+        <button
+          type="button"
+          aria-label="Close modal"
+          onClick={onClose}
+          className="absolute inset-0 bg-ink/50 backdrop-blur-[2px]"
+        />
+
+        {/* Modal card */}
+        <div className="relative z-10 w-full rounded-[28px] bg-background p-6 shadow-2xl">
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close"
+            className="absolute right-4 top-4 flex h-9 w-9 items-center justify-center rounded-full bg-secondary text-foreground transition hover:bg-border/70 active:scale-95"
+          >
+            <X size={17} />
+          </button>
+
+          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-destructive/10 text-destructive">
+            <Trash2 size={22} />
+          </div>
+
+          <h2 className="gs-title mt-4 text-[28px] text-foreground">
+            Delete this workshop?
+          </h2>
+          <p className="mt-2 text-[14px] leading-relaxed text-muted-foreground">
+            <span className="font-semibold text-foreground">
+              {workshop.title}
+            </span>{' '}
+            in {workshop.neighborhood} ({formatPrice(workshop.price)}) will be
+            permanently removed from Host Studio and Discover.
+          </p>
+
+          {activeGuestCount > 0 ? (
+            <div className="mt-4 rounded-2xl border border-destructive/20 bg-destructive/5 px-4 py-3 text-[13px] text-foreground/85">
+              This workshop currently has{' '}
+              <span className="font-bold text-destructive">
+                {activeGuestCount}{' '}
+                {activeGuestCount === 1 ? 'active guest' : 'active guests'}
+              </span>{' '}
+              booked. Consider pausing it instead if you still want to manage
+              check-ins.
+            </div>
+          ) : (
+            <div className="mt-4 rounded-2xl bg-secondary px-4 py-3 text-[13px] text-muted-foreground">
+              This action cannot be undone. You can always pause a workshop
+              instead to hide it temporarily.
+            </div>
+          )}
+
+          <div className="mt-6 flex flex-col gap-2.5">
+            <button
+              type="button"
+              onClick={() => onConfirm(workshop.slug)}
+              className="gs-btn w-full bg-destructive text-white hover:brightness-95"
+            >
+              DELETE WORKSHOP
+            </button>
+            <button
+              type="button"
+              onClick={onClose}
+              className="gs-btn w-full border border-border bg-background text-foreground hover:bg-secondary"
+            >
+              KEEP WORKSHOP
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

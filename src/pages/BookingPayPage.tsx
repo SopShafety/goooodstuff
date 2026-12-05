@@ -18,7 +18,6 @@ import {
 import {
   formatDateShort,
   formatPrice,
-  getActivityBySlug,
 } from '../data/activities';
 import { useAppStore } from '../store/AppStoreContext';
 import type { PaymentMethod } from '../types';
@@ -46,9 +45,9 @@ export default function BookingPayPage() {
   const location = useLocation();
   const navigate = useNavigate();
   const origin = getActivityOrigin(location.state);
-  const { createBooking, profile, showToast } = useAppStore();
+  const { createBooking, getActivity, profile, showToast } = useAppStore();
 
-  const activity = getActivityBySlug(slug);
+  const activity = getActivity(slug);
 
   const selectedDate = useMemo(() => {
     if (!activity) return '';

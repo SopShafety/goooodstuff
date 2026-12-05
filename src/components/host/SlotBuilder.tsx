@@ -1,0 +1,373 @@
+import { useMemo, useState } from 'react';
+import { Calendar, ChevronDown, ChevronUp, Clock, Plus, X } from 'lucide-react';
+import { DISCOVER_DATES, formatDateShort } from '../../data/activities';
+
+const PRESET_TIMES = ['09:00', '10:00', '14:00', '16:00', '17:30', '19:30'];
+const WEEKDAYS = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
+const YEAR = 2026;
+const MONTH_INDEX = 7; // August
+const DAYS_IN_AUGUST = 31;
+
+function toAugustIso(day: number): string {
+  return `${YEAR}-08-${String(day).padStart(2, '0')}`;
+}
+
+interface SlotBuilderProps {
+  slots: Record<string, string[]>;
+  onChange: (slots: Record<string, string[]>) => void;
+  error?: string;
+}
+
+export function SlotBuilder({ slots, onChange, error }: SlotBuilderProps) {
+  const initialActiveDate = useMemo(() => {
+    const keys = Object.keys(slots)
+      .filter((d) => (slots[d]?.length ?? 0) > 0)
+      .sort();
+    return keys[0] ?? DISCOVER_DATES[0]?.iso ?? '2026-08-20';
+  }, [slots]);
+
+  const [selectedDate, setSelectedDate] = useState<string>(initialActiveDate);
+  const [showFullCalendar, setShowFullCalendar] = useState(false);
+  const [customTime, setCustomTime] = useState('11:00');
+  const [timeError, setTimeError] = useState<string | null>(null);
+
+  const calendarCells = useMemo(() => {
+    const firstDayOffset = (new Date(YEAR, MONTH_INDEX, 1).getDay() + 6) % 7;
+    const cells: Array<{ day: number | null; iso?: string }> = [];
+    for (let i = 0; i < firstDayOffset; i++) {
+      cells.push({ day: null });
+    }
+    for (let day = 1; day <= DAYS_IN_AUGUST; day++) {
+      cells.push({ day, iso: toAugustIso(day) });
+    }
+    return cells;
+  }, []);
+
+  const discoverIsoSet = useMemo(
+    () => new Set(DISCOVER_DATES.map((d) => d.iso)),
+    []
+  );
+
+  const activeDateEntries = useMemo(() => {
+    return Object.entries(slots)
+      .filter(([, times]) => Array.isArray(times) && times.length > 0)
+      .sort(([a], [b]) => a.localeCompare(b));
+  }, [slots]);
+
+  const totalSessions = useMemo(
+    () => activeDateEntries.reduce((sum, [, times]) => sum + times.length, 0),
+    [activeDateEntries]
+  );
+
+  const selectedDateTimes = slots[selectedDate] ?? [];
+
+  const toggleTimeForDate = (dateIso: string, time: string) => {
+    const existing = slots[dateIso] ?? [];
+    const hasTime = existing.includes(time);
+    const nextTimes = hasTime
+      ? existing.filter((t) => t !== time)
+      : [...existing, time].sort();
+
+    const nextSlots = { ...slots };
+    if (nextTimes.length === 0) {
+      delete nextSlots[dateIso];
+    } else {
+      nextSlots[dateIso] = nextTimes;
+    }
+    onChange(nextSlots);
+  };
+
+  const handleAddCustomTime = () => {
+    setTimeError(null);
+    const trimmed = customTime.trim();
+    if (!/^\d{2}:\d{2}$/.test(trimmed)) {
+      setTimeError('Use HH:MM format (e.g. 11:30)');
+      return;
+    }
+    const [hh, mm] = trimmed.split(':').map(Number);
+    if (hh < 0 || hh > 23 || mm < 0 || mm > 59) {
+      setTimeError('Enter a valid 24-hour time');
+      return;
+    }
+
+    const existing = slots[selectedDate] ?? [];
+    if (existing.includes(trimmed)) {
+      setTimeError(`${trimmed} is already added for ${formatDateShort(selectedDate)}`);
+      return;
+    }
+
+    onChange({
+      ...slots,
+      [selectedDate]: [...existing, trimmed].sort(),
+    });
+  };
+
+  const handleRemoveDate = (dateIso: string) => {
+    const nextSlots = { ...slots };
+    delete nextSlots[dateIso];
+    onChange(nextSlots);
+  };
+
+  return (
+    <div className="space-y-4">
+      {/* Discover Week Quick Strip */}
+      <div>
+        <div className="mb-2 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5">
+            <span className="text-[12px] font-bold uppercase tracking-[0.08em] text-muted-foreground">
+              August 2026
+            </span>
+            <span className="rounded-full bg-brand/20 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-brand-foreground">
+              Discover week
+            </span>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setShowFullCalendar((v) => !v)}
+            className="inline-flex items-center gap-1 rounded-full bg-secondary px-2.5 py-1 text-[11px] font-bold text-foreground transition hover:bg-border/70"
+          >
+            <Calendar size={12} />
+            <span>{showFullCalendar ? 'Hide month' : 'Full month'}</span>
+            {showFullCalendar ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
+          </button>
+        </div>
+
+        {/* Horizontal Quick Strip (Thu 20 – Wed 26) */}
+        <div className="no-scrollbar flex gap-2 overflow-x-auto pb-1">
+          {DISCOVER_DATES.map((item) => {
+            const isSelected = selectedDate === item.iso;
+            const slotCount = slots[item.iso]?.length ?? 0;
+
+            return (
+              <button
+                key={item.iso}
+                type="button"
+                onClick={() => setSelectedDate(item.iso)}
+                aria-pressed={isSelected}
+                className={`relative flex min-w-[58px] shrink-0 flex-col items-center rounded-2xl border px-2.5 py-2.5 transition active:scale-95 ${
+                  isSelected
+                    ? 'border-ink bg-ink text-ink-foreground shadow-xs'
+                    : slotCount > 0
+                      ? 'border-brand/70 bg-brand/12 text-foreground'
+                      : 'border-border bg-card text-foreground hover:bg-secondary'
+                }`}
+              >
+                <span
+                  className={`text-[10px] font-bold uppercase tracking-wider ${
+                    isSelected ? 'text-white/75' : 'text-muted-foreground'
+                  }`}
+                >
+                  {item.dayShort}
+                </span>
+                <span className="mt-0.5 text-[16px] font-extrabold leading-none">
+                  {item.dayNum}
+                </span>
+                <span
+                  className={`mt-1.5 h-1.5 w-1.5 rounded-full ${
+                    slotCount > 0
+                      ? isSelected
+                        ? 'bg-brand'
+                        : 'bg-brand-foreground'
+                      : 'bg-transparent'
+                  }`}
+                />
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Collapsible Full August 2026 Calendar */}
+        {showFullCalendar && (
+          <div className="mt-3 rounded-3xl border border-border bg-card p-3.5">
+            <div className="grid grid-cols-7 gap-1 text-center">
+              {WEEKDAYS.map((wd) => (
+                <span
+                  key={wd}
+                  className="text-[10px] font-semibold tracking-wider text-muted-foreground"
+                >
+                  {wd}
+                </span>
+              ))}
+            </div>
+
+            <div className="mt-2 grid grid-cols-7 gap-1">
+              {calendarCells.map((cell, idx) => {
+                if (cell.day === null || !cell.iso) {
+                  return <div key={`empty-${idx}`} className="h-9" />;
+                }
+
+                const iso = cell.iso;
+                const count = slots[iso]?.length ?? 0;
+                const isSelected = selectedDate === iso;
+                const isDiscoverDay = discoverIsoSet.has(iso);
+
+                return (
+                  <button
+                    key={iso}
+                    type="button"
+                    onClick={() => setSelectedDate(iso)}
+                    aria-pressed={isSelected}
+                    className={`flex h-9 flex-col items-center justify-center rounded-xl border text-[12px] font-bold transition active:scale-95 ${
+                      isSelected
+                        ? 'border-ink bg-ink text-ink-foreground'
+                        : count > 0
+                          ? 'border-brand/70 bg-brand/15 text-foreground'
+                          : isDiscoverDay
+                            ? 'border-border bg-secondary/70 text-foreground hover:bg-secondary'
+                            : 'border-transparent bg-transparent text-foreground/80 hover:bg-secondary/60'
+                    }`}
+                  >
+                    <span className="leading-none">{cell.day}</span>
+                    {count > 0 && (
+                      <span
+                        className={`mt-0.5 h-1 w-1 rounded-full ${
+                          isSelected ? 'bg-brand' : 'bg-brand-foreground'
+                        }`}
+                      />
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Time Slot Picker for Active Selected Date */}
+      <div className="rounded-3xl border border-border bg-secondary/45 p-3.5">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5 text-[13px] font-bold text-foreground">
+            <Clock size={14} className="text-muted-foreground" />
+            <span>Times for {formatDateShort(selectedDate)}</span>
+          </div>
+          {selectedDateTimes.length > 0 && (
+            <span className="rounded-full bg-brand/25 px-2 py-0.5 text-[10px] font-extrabold text-brand-foreground">
+              {selectedDateTimes.length} active
+            </span>
+          )}
+        </div>
+
+        {/* Preset Time Pills */}
+        <div className="mt-2.5 grid grid-cols-3 gap-2">
+          {PRESET_TIMES.map((time) => {
+            const active = selectedDateTimes.includes(time);
+            return (
+              <button
+                key={time}
+                type="button"
+                onClick={() => toggleTimeForDate(selectedDate, time)}
+                aria-pressed={active}
+                className={`rounded-2xl border py-2.5 text-[13px] font-bold transition active:scale-95 ${
+                  active
+                    ? 'border-ink bg-ink text-ink-foreground shadow-xs'
+                    : 'border-border bg-card text-foreground hover:bg-secondary'
+                }`}
+              >
+                {time}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Custom Time Input */}
+        <div className="mt-3 flex items-center gap-2">
+          <input
+            type="time"
+            value={customTime}
+            onChange={(e) => {
+              setCustomTime(e.target.value);
+              setTimeError(null);
+            }}
+            aria-label="Custom start time"
+            className="flex-1 rounded-2xl border border-border bg-card px-3.5 py-2 text-[13px] font-semibold text-foreground focus:border-ink focus:outline-none"
+          />
+          <button
+            type="button"
+            onClick={handleAddCustomTime}
+            className="inline-flex items-center gap-1 rounded-2xl border border-ink bg-card px-3.5 py-2 text-[12px] font-bold text-foreground transition hover:bg-ink hover:text-ink-foreground active:scale-95"
+          >
+            <Plus size={14} />
+            <span>Add</span>
+          </button>
+        </div>
+
+        {timeError && (
+          <p className="mt-1.5 text-[11px] font-semibold text-destructive">
+            {timeError}
+          </p>
+        )}
+      </div>
+
+      {/* Active Schedule Summary */}
+      <div className="space-y-2">
+        <div className="flex items-center justify-between">
+          <span className="text-[12px] font-bold uppercase tracking-[0.08em] text-muted-foreground">
+            Scheduled sessions
+          </span>
+          <span className="text-[12px] font-bold text-foreground">
+            {totalSessions} {totalSessions === 1 ? 'slot' : 'slots'} across{' '}
+            {activeDateEntries.length}{' '}
+            {activeDateEntries.length === 1 ? 'day' : 'days'}
+          </span>
+        </div>
+
+        {activeDateEntries.length === 0 ? (
+          <div className="rounded-2xl border border-dashed border-border bg-secondary/40 px-4 py-3 text-center text-[12px] text-muted-foreground">
+            Pick a date above and tap at least one start time.
+          </div>
+        ) : (
+          <div className="space-y-2">
+            {activeDateEntries.map(([dateIso, times]) => (
+              <div
+                key={dateIso}
+                className="flex items-center justify-between gap-2 rounded-2xl border border-border bg-card px-3.5 py-2.5"
+              >
+                <div className="min-w-0 flex-1">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedDate(dateIso)}
+                    className="text-left text-[13px] font-bold text-foreground hover:underline"
+                  >
+                    {formatDateShort(dateIso)}
+                  </button>
+                  <div className="mt-1.5 flex flex-wrap gap-1.5">
+                    {times.map((t) => (
+                      <span
+                        key={`${dateIso}-${t}`}
+                        className="inline-flex items-center gap-1 rounded-full bg-secondary px-2.5 py-1 text-[11px] font-bold text-foreground"
+                      >
+                        {t}
+                        <button
+                          type="button"
+                          onClick={() => toggleTimeForDate(dateIso, t)}
+                          aria-label={`Remove ${t} on ${formatDateShort(dateIso)}`}
+                          className="rounded-full p-0.5 text-muted-foreground transition hover:bg-destructive/15 hover:text-destructive"
+                        >
+                          <X size={11} strokeWidth={2.5} />
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => handleRemoveDate(dateIso)}
+                  aria-label={`Clear all slots on ${formatDateShort(dateIso)}`}
+                  className="shrink-0 rounded-full p-1.5 text-muted-foreground transition hover:bg-secondary hover:text-destructive"
+                >
+                  <X size={15} />
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {error && (
+        <p className="text-[12px] font-semibold text-destructive">{error}</p>
+      )}
+    </div>
+  );
+}

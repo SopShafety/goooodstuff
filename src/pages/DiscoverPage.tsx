@@ -15,7 +15,8 @@ import {
   Search,
   X,
 } from 'lucide-react';
-import { ACTIVITIES, formatDateShort } from '../data/activities';
+import { formatDateShort } from '../data/activities';
+import { useAppStore } from '../store/AppStoreContext';
 import { NavDrawer } from '../components/NavDrawer';
 import { BangkokVectorMap } from '../components/discover/BangkokVectorMap';
 import { ActivityCardGrid } from '../components/discover/ActivityCardGrid';
@@ -138,6 +139,7 @@ function sortActivitiesList(
 
 export function DiscoverPage() {
   const navigate = useNavigate();
+  const { allActivities } = useAppStore();
 
   // Shell overlays
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -207,13 +209,13 @@ export function DiscoverPage() {
   // Filtered & sorted activities
   const filteredActivities = useMemo(() => {
     const matching = filterActivitiesList(
-      ACTIVITIES,
+      allActivities,
       search,
       selectedDate,
       sheetFilters
     );
     return sortActivitiesList(matching, sortBy, selectedDate);
-  }, [search, selectedDate, sheetFilters, sortBy]);
+  }, [allActivities, search, selectedDate, sheetFilters, sortBy]);
 
   // Clear selection if selected activity is filtered out
   useEffect(() => {
@@ -227,8 +229,8 @@ export function DiscoverPage() {
 
   const getMatchCountForDraft = useCallback(
     (draft: SheetFilters) =>
-      filterActivitiesList(ACTIVITIES, search, selectedDate, draft).length,
-    [search, selectedDate]
+      filterActivitiesList(allActivities, search, selectedDate, draft).length,
+    [allActivities, search, selectedDate]
   );
 
   const activeFilterCount = useMemo(() => {

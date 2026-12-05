@@ -10,8 +10,8 @@ import { ArrowLeft, Minus, Plus } from 'lucide-react';
 import {
   formatDateShort,
   formatPrice,
-  getActivityBySlug,
 } from '../data/activities';
+import { useAppStore } from '../store/AppStoreContext';
 import { BookingCalendar } from '../components/booking/BookingCalendar';
 import {
   createActivityNavState,
@@ -24,8 +24,9 @@ export default function BookingDatePage() {
   const location = useLocation();
   const navigate = useNavigate();
   const origin = getActivityOrigin(location.state);
+  const { getActivity } = useAppStore();
 
-  const activity = getActivityBySlug(slug);
+  const activity = getActivity(slug);
 
   const availableDateKeys = useMemo(() => {
     if (!activity) return [];

@@ -12,6 +12,9 @@ import BookingPayPage from './pages/BookingPayPage';
 import TicketConfirmationPage from './pages/TicketConfirmationPage';
 import BookingsPage from './pages/BookingsPage';
 import ProfilePage from './pages/ProfilePage';
+import HostDashboardPage from './pages/host/HostDashboardPage';
+import HostWorkshopFormPage from './pages/host/HostWorkshopFormPage';
+import HostGuestsPage from './pages/host/HostGuestsPage';
 
 export default function App() {
   return (
@@ -29,6 +32,10 @@ export default function App() {
             <Route path="/booking/:id/ticket" element={<TicketConfirmationPage />} />
             <Route path="/bookings" element={<BookingsPage />} />
             <Route path="/profile" element={<ProfilePage />} />
+            <Route path="/host" element={<HostDashboardPage />} />
+            <Route path="/host/new" element={<HostWorkshopFormPage />} />
+            <Route path="/host/:slug/edit" element={<HostWorkshopFormPage />} />
+            <Route path="/host/:slug/guests" element={<HostGuestsPage />} />
             <Route path="*" element={<Navigate to="/discover" replace />} />
           </Routes>
           <ToastHost />

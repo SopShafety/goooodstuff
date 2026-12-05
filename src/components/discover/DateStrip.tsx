@@ -1,4 +1,5 @@
-import { ACTIVITIES, DISCOVER_DATES } from '../../data/activities';
+import { DISCOVER_DATES } from '../../data/activities';
+import { useAppStore } from '../../store/AppStoreContext';
 
 interface DateStripProps {
   selectedDate: string | null;
@@ -11,6 +12,8 @@ export function DateStrip({
   onSelectDate,
   onDone,
 }: DateStripProps) {
+  const { allActivities } = useAppStore();
+
   return (
     <div
       className="mx-4 mb-3 rounded-2xl border border-border bg-background p-3 shadow-sm"
@@ -20,7 +23,7 @@ export function DateStrip({
       <div className="no-scrollbar flex gap-1.5 overflow-x-auto pb-1">
         {DISCOVER_DATES.map((item) => {
           const isSelected = selectedDate === item.iso;
-          const count = ACTIVITIES.filter(
+          const count = allActivities.filter(
             (a) => (a.slots[item.iso]?.length ?? 0) > 0
           ).length;
 

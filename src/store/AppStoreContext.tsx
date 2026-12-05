@@ -8,9 +8,18 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import { ACTIVITIES, DISCOVER_DATES } from '../data/activities';
 import type {
+  Activity,
+  ActivityCategory,
+  ActivityImage,
+  AddWalkInGuestInput,
   Booking,
+  BudgetTier,
   CreateBookingInput,
+  CreateHostWorkshopInput,
+  DurationBucket,
+  TimeOfDay,
   UserProfile,
 } from '../types';
 
@@ -20,6 +29,7 @@ interface PersistedState {
   bookings: Booking[];
   savedSlugs: string[];
   profile: UserProfile;
+  hostWorkshops: Activity[];
 }
 
 const DEFAULT_PROFILE: UserProfile = {
@@ -36,7 +46,10 @@ const DEFAULT_STATE: PersistedState = {
   bookings: [],
   savedSlugs: [],
   profile: DEFAULT_PROFILE,
+  hostWorkshops: [],
 };
+
+const WEEKDAYS_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 function loadInitialState(): PersistedState {
   if (typeof window === 'undefined') return DEFAULT_STATE;
@@ -53,6 +66,9 @@ function loadInitialState(): PersistedState {
           ? parsed.profile
           : {}),
       },
+      hostWorkshops: Array.isArray(parsed.hostWorkshops)
+        ? parsed.hostWorkshops
+        : [],
     };
   } catch {
     return DEFAULT_STATE;
@@ -71,17 +87,223 @@ function generateBookingId(): string {
   return `bk_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
 }
 
+function slugifyTitle(title: string): string {
+  const base = title
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 48);
+  return base || 'workshop';
+}
+
+function generateUniqueSlug(
+  title: string,
+  existingWorkshops: Activity[]
+): string {
+  const base = slugifyTitle(title);
+  const taken = new Set<string>([
+    ...ACTIVITIES.map((a) => a.slug),
+    ...existingWorkshops.map((w) => w.slug),
+  ]);
+  if (!taken.has(base)) return base;
+
+  for (let i = 2; i < 100; i++) {
+    const candidate = `${base}-${i}`;
+    if (!taken.has(candidate)) return candidate;
+  }
+  return `${base}-${Date.now().toString(36).slice(-4)}`;
+}
+
+function computeBudgetTier(price: number): BudgetTier {
+  if (price <= 600) return '฿';
+  if (price <= 1050) return '฿฿';
+  return '฿฿฿';
+}
+
+function computeDurationLabel(hours: number): string {
+  if (hours < 1) {
+    return `${Math.max(15, Math.round(hours * 60))} min`;
+  }
+  if (hours === 1) return '1 hr';
+  return `${Number.isInteger(hours) ? hours : Number(hours.toFixed(1))} hrs`;
+}
+
+function computeDurationBucket(hours: number): DurationBucket {
+  if (hours <= 1) return 'Under 1 hr';
+  if (hours <= 2) return '1–2 hr';
+  return '2+ hr';
+}
+
+function computeTimeOfDay(timeStr: string): TimeOfDay {
+  const hour = Number.parseInt(timeStr.split(':')[0] ?? '14', 10);
+  if (Number.isNaN(hour)) return 'Afternoon';
+  if (hour < 12) return 'Morning';
+  if (hour < 17) return 'Afternoon';
+  return 'Evening';
+}
+
+function formatNextSlotLabel(dateIso: string, timeStr: string): string {
+  const parts = dateIso.split('-').map(Number);
+  if (parts.length === 3 && !parts.some((n) => Number.isNaN(n))) {
+    const d = new Date(parts[0], parts[1] - 1, parts[2]);
+    return `${WEEKDAYS_SHORT[d.getDay()]} ${timeStr}`;
+  }
+  return timeStr;
+}
+
+function normalizeSlots(
+  rawSlots: Record<string, string[]>
+): Record<string, string[]> {
+  const cleaned: Record<string, string[]> = {};
+  for (const [dateIso, times] of Object.entries(rawSlots)) {
+    if (!dateIso || !Array.isArray(times)) continue;
+    const validTimes = Array.from(
+      new Set(times.map((t) => t.trim()).filter(Boolean))
+    ).sort();
+    if (validTimes.length > 0) {
+      cleaned[dateIso] = validTimes;
+    }
+  }
+  if (Object.keys(cleaned).length === 0) {
+    const fallbackDate = DISCOVER_DATES[0]?.iso ?? '2026-08-20';
+    cleaned[fallbackDate] = ['14:00'];
+  }
+  return cleaned;
+}
+
+function getFallbackImageForCategory(
+  category: ActivityCategory,
+  title: string
+): ActivityImage {
+  const match =
+    ACTIVITIES.find((a) => a.category === category) ?? ACTIVITIES[0];
+  return {
+    url: match.images[0]?.url ?? '',
+    alt: title || match.title,
+  };
+}
+
+function buildHostWorkshopActivity(
+  slug: string,
+  input: CreateHostWorkshopInput,
+  existing?: Activity
+): Activity {
+  const cleanTitle = input.title.trim() || 'Untitled Workshop';
+  const cleanPrice = Math.max(0, Math.round(input.price));
+  const cleanDuration = Math.max(0.5, input.durationHours || 2);
+  const cleanMaxGroup = Math.max(1, Math.round(input.maxGroupSize || 8));
+  const cleanSlots = normalizeSlots(input.slots);
+  const sortedDates = Object.keys(cleanSlots).sort();
+  const defaultDate = sortedDates[0] ?? DISCOVER_DATES[0]?.iso ?? '2026-08-20';
+  const defaultTime = cleanSlots[defaultDate]?.[0] ?? '14:00';
+
+  const validImages = input.images.filter((img) => img.url && img.url.trim());
+  const images: ActivityImage[] =
+    validImages.length > 0
+      ? validImages
+      : [getFallbackImageForCategory(input.category, cleanTitle)];
+
+  const youthPrice = input.youthAllowed
+    ? Math.round(cleanPrice / 2)
+    : cleanPrice;
+
+  const mapPos = {
+    x: Math.max(5, Math.min(95, input.mapPos?.x ?? 50)),
+    y: Math.max(5, Math.min(95, input.mapPos?.y ?? 50)),
+  };
+
+  // Keep newly created workshops close (0.7–1.3 km) so they naturally rank at
+  // the top of Discover's default "Nearest" sort and match "Near me".
+  const distanceKm = Number(
+    (
+      0.7 +
+      Math.min(0.6, Math.hypot(mapPos.x - 50, mapPos.y - 50) * 0.01)
+    ).toFixed(1)
+  );
+
+  const neighborhood = input.neighborhood.trim() || 'Bangkok';
+  const hostName = input.hostName.trim() || 'Local Host';
+
+  return {
+    slug,
+    title: cleanTitle,
+    tagline: input.tagline.trim() || `Hands-on ${input.category.toLowerCase()} workshop in ${neighborhood}.`,
+    category: input.category,
+    neighborhood,
+    meetingPoint: input.meetingPoint.trim() || neighborhood,
+    meetingNote: input.meetingNote?.trim() || undefined,
+    hostName,
+    hostBio:
+      input.hostBio?.trim() ||
+      `Local ${input.category.toLowerCase()} host sharing hands-on sessions in ${neighborhood}, Bangkok.`,
+    price: cleanPrice,
+    youthPrice,
+    youthAllowed: input.youthAllowed,
+    youthNote:
+      input.youthNote?.trim() ||
+      (input.youthAllowed ? '50% off for ages 8–17' : 'Adults only (18+)'),
+    budgetTier: computeBudgetTier(cleanPrice),
+    durationHours: cleanDuration,
+    durationLabel: computeDurationLabel(cleanDuration),
+    durationBucket: computeDurationBucket(cleanDuration),
+    maxGroupSize: cleanMaxGroup,
+    groupSizeLabel: `Max ${cleanMaxGroup}`,
+    rating: existing?.rating ?? 5.0,
+    reviewCount: existing?.reviewCount ?? 0,
+    distanceKm,
+    timeOfDay: computeTimeOfDay(defaultTime),
+    nextSlotLabel: formatNextSlotLabel(defaultDate, defaultTime),
+    defaultDate,
+    defaultTime,
+    slots: cleanSlots,
+    mapPos,
+    images,
+    about: {
+      intro:
+        input.about.intro.trim() ||
+        input.tagline.trim() ||
+        `Join ${hostName} for a small-group ${cleanTitle} session in ${neighborhood}.`,
+      steps: input.about.steps.filter((s) => s.title.trim() || s.description.trim()),
+      included: input.about.included.map((i) => i.trim()).filter(Boolean),
+      takeHome: input.about.takeHome?.trim() || undefined,
+      goodToKnow: input.about.goodToKnow.map((g) => g.trim()).filter(Boolean),
+    },
+    reviews: existing?.reviews ?? [],
+    cancellationPolicy:
+      input.cancellationPolicy?.trim() ||
+      'Free cancellation up to 24 hours before start time.',
+    level: input.level?.trim() || 'All levels',
+    isHostCreated: true,
+    status: input.status,
+    createdAt: existing?.createdAt ?? new Date().toISOString(),
+  };
+}
+
 export interface AppStoreContextValue {
   bookings: Booking[];
   savedSlugs: string[];
   profile: UserProfile;
+  hostWorkshops: Activity[];
+  publishedHostWorkshops: Activity[];
+  allActivities: Activity[];
   toast: string | null;
+  getActivity: (slug: string | undefined) => Activity | undefined;
   toggleSave: (slug: string) => boolean;
   isSaved: (slug: string) => boolean;
   createBooking: (data: CreateBookingInput) => Booking;
   cancelBooking: (id: string) => void;
   checkInBooking: (id: string) => void;
   getBookingById: (id: string | undefined) => Booking | undefined;
+  getBookingsForActivity: (slug: string) => Booking[];
+  createHostWorkshop: (input: CreateHostWorkshopInput) => Activity;
+  updateHostWorkshop: (
+    slug: string,
+    input: CreateHostWorkshopInput
+  ) => Activity | undefined;
+  toggleHostWorkshopStatus: (slug: string) => void;
+  deleteHostWorkshop: (slug: string) => void;
+  addWalkInGuest: (input: AddWalkInGuestInput) => Booking;
   updateProfile: (patch: Partial<UserProfile>) => void;
   showToast: (msg: string) => void;
   clearToast: () => void;
@@ -91,24 +313,12 @@ const AppStoreContext = createContext<AppStoreContextValue | null>(null);
 
 export function AppStoreProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<PersistedState>(() => loadInitialState());
+  const stateRef = useRef(state);
+  stateRef.current = state;
+
   const [toast, setToast] = useState<string | null>(null);
   const toastTimerRef = useRef<number | null>(null);
-
-  useEffect(() => {
-    try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-    } catch {
-      // Ignore storage quota or private-mode errors cleanly
-    }
-  }, [state]);
-
-  useEffect(() => {
-    return () => {
-      if (toastTimerRef.current !== null) {
-        window.clearTimeout(toastTimerRef.current);
-      }
-    };
-  }, []);
+  const isFirstPersistRef = useRef(true);
 
   const clearToast = useCallback(() => {
     if (toastTimerRef.current !== null) {
@@ -129,6 +339,46 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     }, 2600);
   }, []);
 
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    } catch {
+      if (!isFirstPersistRef.current) {
+        showToast('Storage full — try smaller or fewer photos to save changes');
+      }
+    }
+    isFirstPersistRef.current = false;
+  }, [state, showToast]);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current !== null) {
+        window.clearTimeout(toastTimerRef.current);
+      }
+    };
+  }, []);
+
+  const publishedHostWorkshops = useMemo(
+    () => state.hostWorkshops.filter((w) => w.status !== 'paused'),
+    [state.hostWorkshops]
+  );
+
+  const allActivities = useMemo(
+    () => [...publishedHostWorkshops, ...ACTIVITIES],
+    [publishedHostWorkshops]
+  );
+
+  const getActivity = useCallback(
+    (slug: string | undefined): Activity | undefined => {
+      if (!slug) return undefined;
+      return (
+        state.hostWorkshops.find((w) => w.slug === slug) ??
+        ACTIVITIES.find((a) => a.slug === slug)
+      );
+    },
+    [state.hostWorkshops]
+  );
+
   const toggleSave = useCallback((slug: string): boolean => {
     let added = false;
     setState((prev) => {
@@ -148,8 +398,16 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   );
 
   const createBooking = useCallback((data: CreateBookingInput): Booking => {
+    const fallbackName = stateRef.current.profile.name || 'Guest';
     const newBooking: Booking = {
       ...data,
+      guestName: data.guestName?.trim() || fallbackName,
+      guestContact:
+        data.guestContact?.trim() ||
+        data.guestPhone?.trim() ||
+        data.guestEmail?.trim() ||
+        undefined,
+      isWalkIn: data.isWalkIn ?? false,
       id: generateBookingId(),
       ticketCode: generateTicketCode(),
       status: data.status ?? 'upcoming',
@@ -196,6 +454,157 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     [state.bookings]
   );
 
+  const getBookingsForActivity = useCallback(
+    (slug: string): Booking[] =>
+      state.bookings
+        .filter((b) => b.activitySlug === slug)
+        .sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
+    [state.bookings]
+  );
+
+  const createHostWorkshop = useCallback(
+    (input: CreateHostWorkshopInput): Activity => {
+      const slug = generateUniqueSlug(
+        input.title,
+        stateRef.current.hostWorkshops
+      );
+      const created = buildHostWorkshopActivity(slug, input);
+      setState((prev) => ({
+        ...prev,
+        hostWorkshops: [created, ...prev.hostWorkshops],
+      }));
+      showToast(
+        created.status === 'paused'
+          ? 'Workshop saved as paused'
+          : 'Workshop published to Discover'
+      );
+      return created;
+    },
+    [showToast]
+  );
+
+  const updateHostWorkshop = useCallback(
+    (slug: string, input: CreateHostWorkshopInput): Activity | undefined => {
+      const existing = stateRef.current.hostWorkshops.find(
+        (w) => w.slug === slug
+      );
+      if (!existing) return undefined;
+      const updated = buildHostWorkshopActivity(slug, input, existing);
+      setState((prev) => ({
+        ...prev,
+        hostWorkshops: prev.hostWorkshops.map((w) =>
+          w.slug === slug ? updated : w
+        ),
+      }));
+      showToast('Workshop updated');
+      return updated;
+    },
+    [showToast]
+  );
+
+  const toggleHostWorkshopStatus = useCallback(
+    (slug: string) => {
+      const target = stateRef.current.hostWorkshops.find(
+        (w) => w.slug === slug
+      );
+      if (!target) return;
+      const nextStatus = target.status === 'paused' ? 'published' : 'paused';
+      setState((prev) => ({
+        ...prev,
+        hostWorkshops: prev.hostWorkshops.map((w) =>
+          w.slug === slug ? { ...w, status: nextStatus } : w
+        ),
+      }));
+      showToast(
+        nextStatus === 'published'
+          ? 'Workshop published to Discover'
+          : 'Workshop paused — hidden from Discover'
+      );
+    },
+    [showToast]
+  );
+
+  const deleteHostWorkshop = useCallback(
+    (slug: string) => {
+      setState((prev) => ({
+        ...prev,
+        hostWorkshops: prev.hostWorkshops.filter((w) => w.slug !== slug),
+        savedSlugs: prev.savedSlugs.filter((s) => s !== slug),
+      }));
+      showToast('Workshop deleted');
+    },
+    [showToast]
+  );
+
+  const addWalkInGuest = useCallback(
+    (input: AddWalkInGuestInput): Booking => {
+      const activity =
+        stateRef.current.hostWorkshops.find(
+          (w) => w.slug === input.activitySlug
+        ) ?? ACTIVITIES.find((a) => a.slug === input.activitySlug);
+
+      const rawAdults = Math.max(0, Math.round(input.adults));
+      const rawYouths =
+        activity && !activity.youthAllowed
+          ? 0
+          : Math.max(0, Math.round(input.youth));
+      const adults = rawAdults + rawYouths === 0 ? 1 : rawAdults;
+      const youths = rawYouths;
+
+      const unitAdultPrice = activity?.price ?? 0;
+      const unitYouthPrice = activity?.youthPrice ?? unitAdultPrice;
+      const totalPrice = adults * unitAdultPrice + youths * unitYouthPrice;
+      const guestName = input.guestName.trim() || 'Walk-in Guest';
+      const guestContact = input.guestContact?.trim() || undefined;
+      const guestNote = input.guestNote?.trim() || undefined;
+      const checkedIn = Boolean(input.checkInNow);
+      const nowIso = new Date().toISOString();
+
+      const newBooking: Booking = {
+        id: generateBookingId(),
+        ticketCode: generateTicketCode(),
+        activitySlug: input.activitySlug,
+        activityTitle: activity?.title ?? input.activitySlug,
+        activityImage: activity?.images[0]?.url ?? '',
+        category: activity?.category ?? 'Craft',
+        neighborhood: activity?.neighborhood ?? 'Bangkok',
+        meetingPoint: activity?.meetingPoint ?? 'Studio',
+        hostName: activity?.hostName ?? 'Host',
+        date: input.dateIso,
+        time: input.time,
+        durationLabel: activity?.durationLabel ?? '2 hrs',
+        adults,
+        youths,
+        unitAdultPrice,
+        unitYouthPrice,
+        totalPrice,
+        guestName,
+        guestContact,
+        guestNote,
+        notes: guestNote,
+        isWalkIn: true,
+        paymentMethod: 'promptpay',
+        status: checkedIn ? 'completed' : 'upcoming',
+        checkedIn,
+        checkedInAt: checkedIn ? nowIso : undefined,
+        createdAt: nowIso,
+      };
+
+      setState((prev) => ({
+        ...prev,
+        bookings: [newBooking, ...prev.bookings],
+      }));
+
+      showToast(
+        checkedIn
+          ? `${guestName} added & checked in`
+          : `${guestName} added to guest list`
+      );
+      return newBooking;
+    },
+    [showToast]
+  );
+
   const updateProfile = useCallback((patch: Partial<UserProfile>) => {
     setState((prev) => ({
       ...prev,
@@ -211,13 +620,23 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       bookings: state.bookings,
       savedSlugs: state.savedSlugs,
       profile: state.profile,
+      hostWorkshops: state.hostWorkshops,
+      publishedHostWorkshops,
+      allActivities,
       toast,
+      getActivity,
       toggleSave,
       isSaved,
       createBooking,
       cancelBooking,
       checkInBooking,
       getBookingById,
+      getBookingsForActivity,
+      createHostWorkshop,
+      updateHostWorkshop,
+      toggleHostWorkshopStatus,
+      deleteHostWorkshop,
+      addWalkInGuest,
       updateProfile,
       showToast,
       clearToast,
@@ -226,13 +645,23 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       state.bookings,
       state.savedSlugs,
       state.profile,
+      state.hostWorkshops,
+      publishedHostWorkshops,
+      allActivities,
       toast,
+      getActivity,
       toggleSave,
       isSaved,
       createBooking,
       cancelBooking,
       checkInBooking,
       getBookingById,
+      getBookingsForActivity,
+      createHostWorkshop,
+      updateHostWorkshop,
+      toggleHostWorkshopStatus,
+      deleteHostWorkshop,
+      addWalkInGuest,
       updateProfile,
       showToast,
       clearToast,

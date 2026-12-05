@@ -1,0 +1,1019 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import {
+  ArrowLeft,
+  ChevronDown,
+  ChevronUp,
+  Minus,
+  Plus,
+  Sparkles,
+  Trash2,
+} from 'lucide-react';
+import { useAppStore } from '../../store/AppStoreContext';
+import {
+  ACTIVITIES,
+  ALL_CATEGORIES,
+  formatPrice,
+} from '../../data/activities';
+import { CategoryIcon } from '../../components/CategoryIcon';
+import { CoverPhotoPicker } from '../../components/host/CoverPhotoPicker';
+import { MapPinPicker } from '../../components/host/MapPinPicker';
+import { SlotBuilder } from '../../components/host/SlotBuilder';
+import type {
+  ActivityAboutStep,
+  ActivityCategory,
+  ActivityImage,
+  CreateHostWorkshopInput,
+  WorkshopStatus,
+} from '../../types';
+
+const SKILL_LEVELS = ['Beginner friendly', 'All levels', 'Intermediate'] as const;
+
+const DURATION_OPTIONS = [
+  { hours: 1, label: '1 hr' },
+  { hours: 1.5, label: '1.5 hrs' },
+  { hours: 2, label: '2 hrs' },
+  { hours: 3, label: '3 hrs' },
+  { hours: 4, label: '4 hrs' },
+];
+
+const DEFAULT_SLOTS: Record<string, string[]> = {
+  '2026-08-20': ['14:00'],
+  '2026-08-22': ['10:00'],
+};
+
+const DEFAULT_STEPS: ActivityAboutStep[] = [
+  {
+    title: 'Welcome & intro',
+    description: 'Settle in with iced tea, meet the group, and get an overview of tools and materials.',
+  },
+  {
+    title: 'Hands-on session',
+    description: 'Guided step-by-step practice at your own pace with 1-on-1 tips from your host.',
+  },
+  {
+    title: 'Wrap-up & share',
+    description: 'Finish your creation, snap photos, and take home everything you made.',
+  },
+];
+
+const DEFAULT_INCLUDED = [
+  'All materials, tools & studio apron',
+  'Chilled Thai herbal tea & light snacks',
+  'Step-by-step guidance from your host',
+];
+
+const DEFAULT_GOOD_TO_KNOW = [
+  'Complete beginners welcome — no prior experience needed',
+  'Please arrive 10 minutes before your session starts',
+];
+
+interface FormErrors {
+  images?: string;
+  title?: string;
+  meetingPoint?: string;
+  price?: string;
+  slots?: string;
+}
+
+export default function HostWorkshopFormPage() {
+  const { slug } = useParams<{ slug: string }>();
+  const navigate = useNavigate();
+  const {
+    profile,
+    getActivity,
+    createHostWorkshop,
+    updateHostWorkshop,
+  } = useAppStore();
+
+  const isEditMode = Boolean(slug);
+  const existingWorkshop = useMemo(
+    () => (isEditMode ? getActivity(slug) : undefined),
+    [isEditMode, getActivity, slug]
+  );
+
+  const defaultStudioName = profile.name?.trim()
+    ? `${profile.name.trim()}'s Studio`
+    : 'Panisara Studio';
+
+  const defaultCoverImage = useMemo<ActivityImage>(() => {
+    const first = ACTIVITIES[0]?.images[0];
+    return first
+      ? { url: first.url, alt: first.alt, caption: first.caption }
+      : { url: '', alt: 'Workshop cover' };
+  }, []);
+
+  // Form state
+  const [images, setImages] = useState<ActivityImage[]>(() =>
+    existingWorkshop
+      ? existingWorkshop.images.slice(0, 3)
+      : defaultCoverImage.url
+        ? [defaultCoverImage]
+        : []
+  );
+  const [title, setTitle] = useState(existingWorkshop?.title ?? '');
+  const [category, setCategory] = useState<ActivityCategory>(
+    existingWorkshop?.category ?? 'Craft'
+  );
+  const [hostName, setHostName] = useState(
+    existingWorkshop?.hostName ?? defaultStudioName
+  );
+  const [tagline, setTagline] = useState(existingWorkshop?.tagline ?? '');
+  const [level, setLevel] = useState(
+    existingWorkshop?.level ?? 'Beginner friendly'
+  );
+  const [neighborhood, setNeighborhood] = useState(
+    existingWorkshop?.neighborhood ?? 'Ari'
+  );
+  const [meetingPoint, setMeetingPoint] = useState(
+    existingWorkshop?.meetingPoint ?? ''
+  );
+  const [meetingNote, setMeetingNote] = useState(
+    existingWorkshop?.meetingNote ?? ''
+  );
+  const [mapPos, setMapPos] = useState<{ x: number; y: number }>(
+    existingWorkshop?.mapPos ?? { x: 40, y: 36 }
+  );
+  const [priceStr, setPriceStr] = useState(
+    String(existingWorkshop?.price ?? 850)
+  );
+  const [youthAllowed, setYouthAllowed] = useState(
+    existingWorkshop?.youthAllowed ?? true
+  );
+  const [durationHours, setDurationHours] = useState(
+    existingWorkshop?.durationHours ?? 2
+  );
+  const [maxGroupSize, setMaxGroupSize] = useState(
+    existingWorkshop?.maxGroupSize ?? 8
+  );
+  const [slots, setSlots] = useState<Record<string, string[]>>(() =>
+    existingWorkshop ? { ...existingWorkshop.slots } : { ...DEFAULT_SLOTS }
+  );
+
+  // What Guests Should Know
+  const [showKnowDetails, setShowKnowDetails] = useState(isEditMode);
+  const [steps, setSteps] = useState<ActivityAboutStep[]>(() =>
+    existingWorkshop?.about.steps?.length
+      ? existingWorkshop.about.steps.map((s) => ({ ...s }))
+      : DEFAULT_STEPS.map((s) => ({ ...s }))
+  );
+  const [included, setIncluded] = useState<string[]>(() =>
+    existingWorkshop?.about.included?.length
+      ? [...existingWorkshop.about.included]
+      : [...DEFAULT_INCLUDED]
+  );
+  const [takeHome, setTakeHome] = useState(
+    existingWorkshop?.about.takeHome ?? 'Your finished piece & printed studio guide'
+  );
+  const [goodToKnow, setGoodToKnow] = useState<string[]>(() =>
+    existingWorkshop?.about.goodToKnow?.length
+      ? [...existingWorkshop.about.goodToKnow]
+      : [...DEFAULT_GOOD_TO_KNOW]
+  );
+
+  const [errors, setErrors] = useState<FormErrors>({});
+
+  // Section refs for smooth scroll to first validation error
+  const photosRef = useRef<HTMLElement>(null);
+  const basicsRef = useRef<HTMLElement>(null);
+  const locationRef = useRef<HTMLElement>(null);
+  const pricingRef = useRef<HTMLElement>(null);
+  const scheduleRef = useRef<HTMLElement>(null);
+
+  // Sync state if navigating between /host/new and /host/:slug/edit
+  useEffect(() => {
+    if (isEditMode && existingWorkshop) {
+      setImages(existingWorkshop.images.slice(0, 3));
+      setTitle(existingWorkshop.title);
+      setCategory(existingWorkshop.category);
+      setHostName(existingWorkshop.hostName);
+      setTagline(existingWorkshop.tagline);
+      setLevel(existingWorkshop.level ?? 'Beginner friendly');
+      setNeighborhood(existingWorkshop.neighborhood);
+      setMeetingPoint(existingWorkshop.meetingPoint);
+      setMeetingNote(existingWorkshop.meetingNote ?? '');
+      setMapPos(existingWorkshop.mapPos);
+      setPriceStr(String(existingWorkshop.price));
+      setYouthAllowed(existingWorkshop.youthAllowed);
+      setDurationHours(existingWorkshop.durationHours);
+      setMaxGroupSize(existingWorkshop.maxGroupSize);
+      setSlots({ ...existingWorkshop.slots });
+      setSteps(
+        existingWorkshop.about.steps?.length
+          ? existingWorkshop.about.steps.map((s) => ({ ...s }))
+          : DEFAULT_STEPS.map((s) => ({ ...s }))
+      );
+      setIncluded(
+        existingWorkshop.about.included?.length
+          ? [...existingWorkshop.about.included]
+          : [...DEFAULT_INCLUDED]
+      );
+      setTakeHome(existingWorkshop.about.takeHome ?? '');
+      setGoodToKnow(
+        existingWorkshop.about.goodToKnow?.length
+          ? [...existingWorkshop.about.goodToKnow]
+          : [...DEFAULT_GOOD_TO_KNOW]
+      );
+      setErrors({});
+    }
+  }, [isEditMode, existingWorkshop]);
+
+  // Graceful Not Found state when edit slug is missing or not a host workshop
+  if (isEditMode && (!existingWorkshop || !existingWorkshop.isHostCreated)) {
+    return (
+      <div className="flex flex-1 flex-col items-center justify-center px-8 text-center">
+        <div className="flex h-16 w-16 items-center justify-center rounded-3xl bg-secondary text-foreground">
+          <Sparkles size={24} />
+        </div>
+        <h1 className="gs-title mt-5 text-[30px] text-foreground">
+          Workshop not found
+        </h1>
+        <p className="mt-2 max-w-[270px] text-[14px] leading-relaxed text-muted-foreground">
+          We couldn&apos;t find this workshop in your Host Studio. It may have
+          been deleted.
+        </p>
+        <Link
+          to="/host"
+          className="gs-btn mt-7 w-full max-w-[260px] bg-brand px-6 text-brand-foreground"
+        >
+          BACK TO HOST STUDIO
+        </Link>
+      </div>
+    );
+  }
+
+  const parsedPrice = Number.parseFloat(priceStr);
+  const isPricePositive = !Number.isNaN(parsedPrice) && parsedPrice > 0;
+  const youthPreviewPrice = isPricePositive ? Math.round(parsedPrice / 2) : 0;
+
+  const hasValidSlot = Object.values(slots).some(
+    (times) => Array.isArray(times) && times.length > 0
+  );
+
+  const validate = (): FormErrors => {
+    const next: FormErrors = {};
+    if (images.length === 0) {
+      next.images = 'Add at least 1 cover photo.';
+    }
+    if (!title.trim()) {
+      next.title = 'Enter a workshop title.';
+    }
+    if (!meetingPoint.trim()) {
+      next.meetingPoint = 'Enter a meeting point so guests know where to go.';
+    }
+    if (!isPricePositive) {
+      next.price = 'Enter an adult price greater than ฿0.';
+    }
+    if (!hasValidSlot) {
+      next.slots = 'Add at least 1 date with 1 start time.';
+    }
+    return next;
+  };
+
+  const scrollToFirstError = (nextErrors: FormErrors) => {
+    if (nextErrors.images) {
+      photosRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } else if (nextErrors.title) {
+      basicsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } else if (nextErrors.meetingPoint) {
+      locationRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } else if (nextErrors.price) {
+      pricingRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } else if (nextErrors.slots) {
+      scheduleRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  };
+
+  const handleSubmit = (targetStatus: WorkshopStatus) => {
+    const nextErrors = validate();
+    setErrors(nextErrors);
+
+    if (Object.keys(nextErrors).length > 0) {
+      scrollToFirstError(nextErrors);
+      return;
+    }
+
+    const cleanTagline = tagline.trim();
+    const cleanNeighborhood = neighborhood.trim() || 'Bangkok';
+
+    const payload: CreateHostWorkshopInput = {
+      title: title.trim(),
+      category,
+      hostName: hostName.trim() || defaultStudioName,
+      neighborhood: cleanNeighborhood,
+      meetingPoint: meetingPoint.trim(),
+      meetingNote: meetingNote.trim() || undefined,
+      tagline:
+        cleanTagline ||
+        `Hands-on ${category.toLowerCase()} workshop in ${cleanNeighborhood}.`,
+      level,
+      price: Math.round(parsedPrice),
+      youthAllowed,
+      youthNote: youthAllowed ? '50% off for ages 8–17' : 'Adults only (18+)',
+      durationHours,
+      maxGroupSize,
+      mapPos,
+      images,
+      slots,
+      about: {
+        intro:
+          cleanTagline ||
+          `Join ${hostName.trim() || defaultStudioName} for a small-group ${title.trim()} experience in ${cleanNeighborhood}.`,
+        steps: steps.filter(
+          (s) => s.title.trim().length > 0 || s.description.trim().length > 0
+        ),
+        included: included.map((i) => i.trim()).filter(Boolean),
+        takeHome: takeHome.trim() || undefined,
+        goodToKnow: goodToKnow.map((g) => g.trim()).filter(Boolean),
+      },
+      status: targetStatus,
+    };
+
+    if (isEditMode && slug) {
+      updateHostWorkshop(slug, payload);
+    } else {
+      createHostWorkshop(payload);
+    }
+
+    navigate('/host');
+  };
+
+  // Editable list helpers
+  const updateStep = (
+    idx: number,
+    field: 'title' | 'description',
+    val: string
+  ) => {
+    setSteps((prev) =>
+      prev.map((step, i) => (i === idx ? { ...step, [field]: val } : step))
+    );
+  };
+
+  const addStep = () => {
+    setSteps((prev) => [...prev, { title: '', description: '' }]);
+  };
+
+  const removeStep = (idx: number) => {
+    setSteps((prev) => prev.filter((_, i) => i !== idx));
+  };
+
+  const updateListItem = (
+    setter: React.Dispatch<React.SetStateAction<string[]>>,
+    idx: number,
+    val: string
+  ) => {
+    setter((prev) => prev.map((item, i) => (i === idx ? val : item)));
+  };
+
+  const addListItem = (setter: React.Dispatch<React.SetStateAction<string[]>>) => {
+    setter((prev) => [...prev, '']);
+  };
+
+  const removeListItem = (
+    setter: React.Dispatch<React.SetStateAction<string[]>>,
+    idx: number
+  ) => {
+    setter((prev) => prev.filter((_, i) => i !== idx));
+  };
+
+  const errorCount = Object.keys(errors).length;
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col bg-background">
+      {/* Header */}
+      <header className="flex shrink-0 items-center justify-between border-b border-border/70 bg-background px-5 pb-3 pt-5">
+        <button
+          type="button"
+          onClick={() => navigate('/host')}
+          aria-label="Back to Host Studio"
+          className="flex h-10 w-10 items-center justify-center rounded-full border border-border bg-card text-foreground transition hover:bg-secondary active:scale-95"
+        >
+          <ArrowLeft size={18} />
+        </button>
+
+        <h1 className="gs-title text-[26px] text-foreground">
+          {isEditMode ? 'Edit Workshop' : 'New Workshop'}
+        </h1>
+
+        <span
+          className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${
+            isEditMode
+              ? existingWorkshop?.status === 'paused'
+                ? 'bg-slate-100 text-slate-600'
+                : 'bg-brand/20 text-brand-foreground'
+              : 'bg-secondary text-muted-foreground'
+          }`}
+        >
+          {isEditMode
+            ? existingWorkshop?.status === 'paused'
+              ? 'Paused'
+              : 'Live'
+            : 'Draft'}
+        </span>
+      </header>
+
+      {/* Scrollable Form Body */}
+      <div className="flex-1 space-y-6 overflow-y-auto px-5 pb-8 pt-5">
+        {/* Section 1: Cover Photos */}
+        <section ref={photosRef} className="space-y-3">
+          <div className="flex items-baseline justify-between">
+            <h2 className="gs-title text-[24px] text-foreground">
+              Cover photos
+            </h2>
+            <span className="text-[11px] font-semibold text-muted-foreground">
+              1–3 photos
+            </span>
+          </div>
+          <CoverPhotoPicker
+            images={images}
+            onChange={(next) => {
+              setImages(next);
+              if (next.length > 0 && errors.images) {
+                setErrors((prev) => {
+                  const copy = { ...prev };
+                  delete copy.images;
+                  return copy;
+                });
+              }
+            }}
+            error={errors.images}
+          />
+        </section>
+
+        <div className="h-px bg-border/70" />
+
+        {/* Section 2: Workshop Basics */}
+        <section ref={basicsRef} className="space-y-4">
+          <h2 className="gs-title text-[24px] text-foreground">
+            Workshop basics
+          </h2>
+
+          {/* Title */}
+          <div>
+            <label
+              htmlFor="host-workshop-title"
+              className="block text-[12px] font-bold uppercase tracking-[0.08em] text-muted-foreground"
+            >
+              Title <span className="text-destructive">*</span>
+            </label>
+            <input
+              id="host-workshop-title"
+              type="text"
+              value={title}
+              onChange={(e) => {
+                setTitle(e.target.value);
+                if (e.target.value.trim() && errors.title) {
+                  setErrors((prev) => {
+                    const copy = { ...prev };
+                    delete copy.title;
+                    return copy;
+                  });
+                }
+              }}
+              placeholder="e.g. Matcha Whisking Lab"
+              className={`mt-1.5 w-full rounded-2xl border bg-card px-4 py-3 text-[15px] font-semibold text-foreground placeholder:font-normal placeholder:text-muted-foreground/65 focus:outline-none ${
+                errors.title
+                  ? 'border-destructive focus:border-destructive'
+                  : 'border-border focus:border-ink'
+              }`}
+            />
+            {errors.title && (
+              <p className="mt-1.5 text-[12px] font-semibold text-destructive">
+                {errors.title}
+              </p>
+            )}
+          </div>
+
+          {/* Category Pill Grid */}
+          <div>
+            <span className="block text-[12px] font-bold uppercase tracking-[0.08em] text-muted-foreground">
+              Category
+            </span>
+            <div className="mt-2 grid grid-cols-3 gap-2">
+              {ALL_CATEGORIES.map((cat) => {
+                const active = category === cat;
+                return (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => setCategory(cat)}
+                    aria-pressed={active}
+                    className={`flex items-center justify-center gap-1.5 rounded-2xl border py-2.5 text-[13px] font-bold transition active:scale-95 ${
+                      active
+                        ? 'border-ink bg-ink text-ink-foreground shadow-xs'
+                        : 'border-border bg-card text-foreground hover:bg-secondary'
+                    }`}
+                  >
+                    <CategoryIcon
+                      category={cat}
+                      size={15}
+                      className={active ? 'text-brand' : 'text-muted-foreground'}
+                    />
+                    <span>{cat}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Host / Studio Name */}
+          <div>
+            <label
+              htmlFor="host-studio-name"
+              className="block text-[12px] font-bold uppercase tracking-[0.08em] text-muted-foreground"
+            >
+              Host / Studio name
+            </label>
+            <input
+              id="host-studio-name"
+              type="text"
+              value={hostName}
+              onChange={(e) => setHostName(e.target.value)}
+              placeholder="e.g. Panisara Studio"
+              className="mt-1.5 w-full rounded-2xl border border-border bg-card px-4 py-3 text-[14px] font-medium text-foreground placeholder:text-muted-foreground/65 focus:border-ink focus:outline-none"
+            />
+          </div>
+
+          {/* Tagline / Description */}
+          <div>
+            <label
+              htmlFor="host-tagline"
+              className="block text-[12px] font-bold uppercase tracking-[0.08em] text-muted-foreground"
+            >
+              Short tagline
+            </label>
+            <textarea
+              id="host-tagline"
+              rows={2}
+              value={tagline}
+              onChange={(e) => setTagline(e.target.value)}
+              placeholder="1–2 sentences describing the vibe and what guests will make or taste."
+              className="mt-1.5 w-full resize-none rounded-2xl border border-border bg-card px-4 py-3 text-[14px] leading-relaxed text-foreground placeholder:text-muted-foreground/65 focus:border-ink focus:outline-none"
+            />
+          </div>
+
+          {/* Skill Level */}
+          <div>
+            <span className="block text-[12px] font-bold uppercase tracking-[0.08em] text-muted-foreground">
+              Skill level
+            </span>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {SKILL_LEVELS.map((opt) => {
+                const active = level === opt;
+                return (
+                  <button
+                    key={opt}
+                    type="button"
+                    onClick={() => setLevel(opt)}
+                    aria-pressed={active}
+                    className={`rounded-full border px-3.5 py-2 text-[12px] font-bold transition active:scale-95 ${
+                      active
+                        ? 'border-ink bg-ink text-ink-foreground shadow-xs'
+                        : 'border-border bg-card text-foreground hover:bg-secondary'
+                    }`}
+                  >
+                    {opt}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </section>
+
+        <div className="h-px bg-border/70" />
+
+        {/* Section 3: Location & Map Pin */}
+        <section ref={locationRef} className="space-y-4">
+          <h2 className="gs-title text-[24px] text-foreground">
+            Location &amp; map pin
+          </h2>
+          <MapPinPicker
+            neighborhood={neighborhood}
+            meetingPoint={meetingPoint}
+            meetingNote={meetingNote}
+            mapPos={mapPos}
+            category={category}
+            meetingPointError={errors.meetingPoint}
+            onChangeNeighborhood={setNeighborhood}
+            onChangeMeetingPoint={(val) => {
+              setMeetingPoint(val);
+              if (val.trim() && errors.meetingPoint) {
+                setErrors((prev) => {
+                  const copy = { ...prev };
+                  delete copy.meetingPoint;
+                  return copy;
+                });
+              }
+            }}
+            onChangeMeetingNote={setMeetingNote}
+            onChangeMapPos={setMapPos}
+          />
+        </section>
+
+        <div className="h-px bg-border/70" />
+
+        {/* Section 4: Pricing, Duration & Group Size */}
+        <section ref={pricingRef} className="space-y-4">
+          <h2 className="gs-title text-[24px] text-foreground">
+            Pricing &amp; group size
+          </h2>
+
+          {/* Adult Price */}
+          <div>
+            <label
+              htmlFor="host-price"
+              className="block text-[12px] font-bold uppercase tracking-[0.08em] text-muted-foreground"
+            >
+              Price per adult (THB) <span className="text-destructive">*</span>
+            </label>
+            <div className="relative mt-1.5">
+              <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-[16px] font-extrabold text-foreground">
+                ฿
+              </span>
+              <input
+                id="host-price"
+                type="number"
+                inputMode="numeric"
+                min={1}
+                step={50}
+                value={priceStr}
+                onChange={(e) => {
+                  setPriceStr(e.target.value);
+                  const num = Number.parseFloat(e.target.value);
+                  if (!Number.isNaN(num) && num > 0 && errors.price) {
+                    setErrors((prev) => {
+                      const copy = { ...prev };
+                      delete copy.price;
+                      return copy;
+                    });
+                  }
+                }}
+                placeholder="850"
+                className={`w-full rounded-2xl border bg-card py-3 pl-9 pr-4 text-[16px] font-bold text-foreground focus:outline-none ${
+                  errors.price
+                    ? 'border-destructive focus:border-destructive'
+                    : 'border-border focus:border-ink'
+                }`}
+              />
+            </div>
+            {errors.price && (
+              <p className="mt-1.5 text-[12px] font-semibold text-destructive">
+                {errors.price}
+              </p>
+            )}
+          </div>
+
+          {/* Youth Toggle */}
+          <div className="flex items-center justify-between gap-3 rounded-3xl border border-border bg-secondary/50 px-4 py-3.5">
+            <div className="min-w-0">
+              <p className="text-[13px] font-bold text-foreground">
+                Allow Youth (8–17) at 50% off
+              </p>
+              <p className="mt-0.5 text-[12px] text-muted-foreground">
+                {youthAllowed
+                  ? isPricePositive
+                    ? `Youth ticket: ${formatPrice(youthPreviewPrice)} per guest`
+                    : 'Set an adult price to calculate youth ticket'
+                  : 'Adults only (18+)'}
+              </p>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={youthAllowed}
+              aria-label="Allow Youth ages 8 to 17 at 50 percent off"
+              onClick={() => setYouthAllowed((v) => !v)}
+              className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors ${
+                youthAllowed ? 'bg-brand' : 'bg-border'
+              }`}
+            >
+              <span
+                className={`inline-block h-5 w-5 rounded-full bg-white shadow-sm transition-transform ${
+                  youthAllowed ? 'translate-x-6' : 'translate-x-1'
+                }`}
+              />
+            </button>
+          </div>
+
+          {/* Duration Quick Pills */}
+          <div>
+            <span className="block text-[12px] font-bold uppercase tracking-[0.08em] text-muted-foreground">
+              Duration
+            </span>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {DURATION_OPTIONS.map((opt) => {
+                const active = durationHours === opt.hours;
+                return (
+                  <button
+                    key={opt.hours}
+                    type="button"
+                    onClick={() => setDurationHours(opt.hours)}
+                    aria-pressed={active}
+                    className={`rounded-full border px-3.5 py-2 text-[13px] font-bold transition active:scale-95 ${
+                      active
+                        ? 'border-ink bg-ink text-ink-foreground shadow-xs'
+                        : 'border-border bg-card text-foreground hover:bg-secondary'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Max Group Size Stepper */}
+          <div className="flex items-center justify-between rounded-3xl border border-border bg-card px-4 py-3">
+            <div>
+              <p className="text-[13px] font-bold text-foreground">
+                Max group size
+              </p>
+              <p className="text-[12px] text-muted-foreground">
+                Guests per session (2–30)
+              </p>
+            </div>
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={() => setMaxGroupSize((n) => Math.max(2, n - 1))}
+                disabled={maxGroupSize <= 2}
+                aria-label="Decrease max group size"
+                className="flex h-9 w-9 items-center justify-center rounded-full border border-border bg-secondary text-foreground transition hover:bg-border/70 active:scale-95 disabled:opacity-40"
+              >
+                <Minus size={15} />
+              </button>
+              <span className="min-w-[2rem] text-center text-[16px] font-extrabold text-foreground">
+                {maxGroupSize}
+              </span>
+              <button
+                type="button"
+                onClick={() => setMaxGroupSize((n) => Math.min(30, n + 1))}
+                disabled={maxGroupSize >= 30}
+                aria-label="Increase max group size"
+                className="flex h-9 w-9 items-center justify-center rounded-full border border-ink bg-ink text-ink-foreground transition hover:opacity-90 active:scale-95 disabled:opacity-40"
+              >
+                <Plus size={15} />
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <div className="h-px bg-border/70" />
+
+        {/* Section 5: Schedule & Time Slots */}
+        <section ref={scheduleRef} className="space-y-3">
+          <h2 className="gs-title text-[24px] text-foreground">
+            Schedule &amp; time slots
+          </h2>
+          <SlotBuilder
+            slots={slots}
+            onChange={(next) => {
+              setSlots(next);
+              const valid = Object.values(next).some((t) => t.length > 0);
+              if (valid && errors.slots) {
+                setErrors((prev) => {
+                  const copy = { ...prev };
+                  delete copy.slots;
+                  return copy;
+                });
+              }
+            }}
+            error={errors.slots}
+          />
+        </section>
+
+        <div className="h-px bg-border/70" />
+
+        {/* Section 6: What Guests Should Know (Collapsible, pre-filled) */}
+        <section className="rounded-3xl border border-border bg-secondary/40 p-4">
+          <button
+            type="button"
+            onClick={() => setShowKnowDetails((v) => !v)}
+            aria-expanded={showKnowDetails}
+            className="flex w-full items-center justify-between text-left"
+          >
+            <div>
+              <h2 className="gs-title text-[22px] text-foreground">
+                What guests should know
+              </h2>
+              <p className="mt-0.5 text-[12px] text-muted-foreground">
+                Pre-filled with editable steps, inclusions &amp; tips
+              </p>
+            </div>
+            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-card text-foreground shadow-xs">
+              {showKnowDetails ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+            </span>
+          </button>
+
+          {showKnowDetails && (
+            <div className="mt-4 space-y-5 border-t border-border/70 pt-4">
+              {/* What will I do? */}
+              <div className="space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-[12px] font-bold uppercase tracking-[0.08em] text-muted-foreground">
+                    What will I do?
+                  </span>
+                  <button
+                    type="button"
+                    onClick={addStep}
+                    className="inline-flex items-center gap-1 rounded-full bg-card px-2.5 py-1 text-[11px] font-bold text-foreground shadow-xs hover:bg-secondary"
+                  >
+                    <Plus size={12} />
+                    Add step
+                  </button>
+                </div>
+
+                {steps.map((step, idx) => (
+                  <div
+                    key={`step-${idx}`}
+                    className="space-y-2 rounded-2xl border border-border bg-card p-3"
+                  >
+                    <div className="flex items-center gap-2">
+                      <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-brand/25 text-[11px] font-extrabold text-brand-foreground">
+                        {idx + 1}
+                      </span>
+                      <input
+                        type="text"
+                        value={step.title}
+                        onChange={(e) => updateStep(idx, 'title', e.target.value)}
+                        placeholder="Step title"
+                        className="min-w-0 flex-1 rounded-xl border border-border bg-secondary/40 px-2.5 py-1.5 text-[13px] font-semibold text-foreground focus:border-ink focus:bg-card focus:outline-none"
+                      />
+                      {steps.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={() => removeStep(idx)}
+                          aria-label={`Remove step ${idx + 1}`}
+                          className="p-1 text-muted-foreground hover:text-destructive"
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      )}
+                    </div>
+                    <input
+                      type="text"
+                      value={step.description}
+                      onChange={(e) =>
+                        updateStep(idx, 'description', e.target.value)
+                      }
+                      placeholder="Short description of this step"
+                      className="w-full rounded-xl border border-border bg-secondary/40 px-3 py-1.5 text-[12px] text-foreground focus:border-ink focus:bg-card focus:outline-none"
+                    />
+                  </div>
+                ))}
+              </div>
+
+              {/* What's included? */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-[12px] font-bold uppercase tracking-[0.08em] text-muted-foreground">
+                    What&apos;s included?
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => addListItem(setIncluded)}
+                    className="inline-flex items-center gap-1 rounded-full bg-card px-2.5 py-1 text-[11px] font-bold text-foreground shadow-xs hover:bg-secondary"
+                  >
+                    <Plus size={12} />
+                    Add item
+                  </button>
+                </div>
+                {included.map((item, idx) => (
+                  <div key={`inc-${idx}`} className="flex items-center gap-2">
+                    <input
+                      type="text"
+                      value={item}
+                      onChange={(e) =>
+                        updateListItem(setIncluded, idx, e.target.value)
+                      }
+                      placeholder="Included item"
+                      className="min-w-0 flex-1 rounded-2xl border border-border bg-card px-3.5 py-2 text-[13px] text-foreground focus:border-ink focus:outline-none"
+                    />
+                    {included.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() => removeListItem(setIncluded, idx)}
+                        aria-label={`Remove included item ${idx + 1}`}
+                        className="p-1.5 text-muted-foreground hover:text-destructive"
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+
+              {/* What will I take home? */}
+              <div>
+                <label
+                  htmlFor="host-take-home"
+                  className="block text-[12px] font-bold uppercase tracking-[0.08em] text-muted-foreground"
+                >
+                  What will I take home?
+                </label>
+                <input
+                  id="host-take-home"
+                  type="text"
+                  value={takeHome}
+                  onChange={(e) => setTakeHome(e.target.value)}
+                  placeholder="e.g. Two handmade bowls or printed recipe cards"
+                  className="mt-1.5 w-full rounded-2xl border border-border bg-card px-3.5 py-2.5 text-[13px] text-foreground focus:border-ink focus:outline-none"
+                />
+              </div>
+
+              {/* Good to know */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-[12px] font-bold uppercase tracking-[0.08em] text-muted-foreground">
+                    Good to know
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => addListItem(setGoodToKnow)}
+                    className="inline-flex items-center gap-1 rounded-full bg-card px-2.5 py-1 text-[11px] font-bold text-foreground shadow-xs hover:bg-secondary"
+                  >
+                    <Plus size={12} />
+                    Add tip
+                  </button>
+                </div>
+                {goodToKnow.map((item, idx) => (
+                  <div key={`gtk-${idx}`} className="flex items-center gap-2">
+                    <input
+                      type="text"
+                      value={item}
+                      onChange={(e) =>
+                        updateListItem(setGoodToKnow, idx, e.target.value)
+                      }
+                      placeholder="Helpful note for guests"
+                      className="min-w-0 flex-1 rounded-2xl border border-border bg-card px-3.5 py-2 text-[13px] text-foreground focus:border-ink focus:outline-none"
+                    />
+                    {goodToKnow.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() => removeListItem(setGoodToKnow, idx)}
+                        aria-label={`Remove note ${idx + 1}`}
+                        className="p-1.5 text-muted-foreground hover:text-destructive"
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </section>
+      </div>
+
+      {/* Sticky Footer CTA Bar */}
+      <footer className="shrink-0 border-t border-border bg-background/95 px-5 pb-5 pt-3 backdrop-blur-xs">
+        {errorCount > 0 && (
+          <p className="mb-2.5 text-center text-[12px] font-semibold text-destructive">
+            Please fix {errorCount} highlighted{' '}
+            {errorCount === 1 ? 'field' : 'fields'} above to continue.
+          </p>
+        )}
+
+        <div className="flex items-center gap-2.5">
+          {isEditMode ? (
+            <>
+              <button
+                type="button"
+                onClick={() => navigate('/host')}
+                className="gs-btn flex-[0.85] border border-border bg-background px-4 text-[13px] text-foreground hover:bg-secondary"
+              >
+                CANCEL
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  handleSubmit(existingWorkshop?.status ?? 'published')
+                }
+                className="gs-btn flex-[1.35] bg-brand px-4 text-[13px] text-brand-foreground shadow-sm hover:brightness-[0.98]"
+              >
+                SAVE CHANGES
+              </button>
+            </>
+          ) : (
+            <>
+              <button
+                type="button"
+                onClick={() => handleSubmit('paused')}
+                className="gs-btn flex-[0.9] border border-border bg-background px-3.5 text-[12px] text-foreground hover:bg-secondary"
+              >
+                SAVE PAUSED
+              </button>
+              <button
+                type="button"
+                onClick={() => handleSubmit('published')}
+                className="gs-btn flex-[1.3] bg-brand px-4 text-[13px] text-brand-foreground shadow-sm hover:brightness-[0.98]"
+              >
+                PUBLISH WORKSHOP
+              </button>
+            </>
+          )}
+        </div>
+      </footer>
+    </div>
+  );
+}

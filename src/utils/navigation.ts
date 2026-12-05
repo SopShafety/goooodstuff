@@ -1,4 +1,4 @@
-export type ActivityOrigin = '/discover' | '/profile' | '/bookings';
+export type ActivityOrigin = '/discover' | '/profile' | '/bookings' | '/host';
 
 export interface ActivityNavState {
   from?: ActivityOrigin;
@@ -8,6 +8,7 @@ const VALID_ORIGINS: ReadonlySet<string> = new Set<ActivityOrigin>([
   '/discover',
   '/profile',
   '/bookings',
+  '/host',
 ]);
 
 /**

@@ -10,13 +10,12 @@ import {
 } from 'lucide-react';
 import { useAppStore } from '../store/AppStoreContext';
 import {
-  ACTIVITIES,
   ALL_CATEGORIES,
   formatPrice,
 } from '../data/activities';
 import { NavDrawer } from '../components/NavDrawer';
 import { CategoryIcon } from '../components/CategoryIcon';
-import type { ActivityCategory } from '../types';
+import type { Activity, ActivityCategory } from '../types';
 import { createActivityNavState } from '../utils/navigation';
 
 export default function ProfilePage() {
@@ -24,6 +23,7 @@ export default function ProfilePage() {
     profile,
     bookings,
     savedSlugs,
+    getActivity,
     toggleSave,
     updateProfile,
     showToast,
@@ -42,8 +42,11 @@ export default function ProfilePage() {
   );
 
   const savedActivities = useMemo(
-    () => ACTIVITIES.filter((a) => savedSlugs.includes(a.slug)),
-    [savedSlugs]
+    () =>
+      savedSlugs
+        .map((s) => getActivity(s))
+        .filter((a): a is Activity => Boolean(a)),
+    [savedSlugs, getActivity]
   );
 
   const handleToggleInterest = (category: ActivityCategory) => {

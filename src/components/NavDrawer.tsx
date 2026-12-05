@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Compass, Ticket, User, X } from 'lucide-react';
+import { Compass, Store, Ticket, User, X } from 'lucide-react';
 import { useAppStore } from '../store/AppStoreContext';
 import { GooodStuffLogo } from './Brand';
 
@@ -11,9 +11,11 @@ interface NavDrawerProps {
 
 export function NavDrawer({ open, onClose }: NavDrawerProps) {
   const { pathname } = useLocation();
-  const { bookings } = useAppStore();
+  const { bookings, hostWorkshops } = useAppStore();
 
   const upcomingCount = bookings.filter((b) => b.status === 'upcoming').length;
+  const hostWorkshopCount = hostWorkshops.length;
+  const isHostActive = pathname === '/host' || pathname.startsWith('/host/');
 
   useEffect(() => {
     if (!open) return;
@@ -122,6 +124,51 @@ export function NavDrawer({ open, onClose }: NavDrawerProps) {
                 );
               })}
             </nav>
+
+            {/* For Hosts section */}
+            <div className="mt-6 border-t border-border pt-5">
+              <p className="px-4 text-[11px] font-bold uppercase tracking-[0.12em] text-muted-foreground">
+                For Hosts
+              </p>
+              <nav className="mt-2.5 flex flex-col gap-1.5" aria-label="Host Studio">
+                <Link
+                  to="/host"
+                  onClick={onClose}
+                  className={`flex items-center justify-between rounded-2xl px-4 py-3.5 text-[15px] font-semibold transition active:scale-[0.98] ${
+                    isHostActive
+                      ? 'bg-ink text-ink-foreground'
+                      : 'text-foreground hover:bg-secondary'
+                  }`}
+                >
+                  <span className="flex items-center gap-3">
+                    <Store size={19} strokeWidth={2} />
+                    <span>Host Studio</span>
+                  </span>
+                  <span className="flex items-center gap-1.5">
+                    {hostWorkshopCount > 0 && (
+                      <span
+                        className={`inline-flex min-w-6 items-center justify-center rounded-full px-2 py-0.5 text-xs font-bold ${
+                          isHostActive
+                            ? 'bg-brand text-brand-foreground'
+                            : 'bg-brand/25 text-brand-foreground'
+                        }`}
+                      >
+                        {hostWorkshopCount}
+                      </span>
+                    )}
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
+                        isHostActive
+                          ? 'bg-white/15 text-white'
+                          : 'bg-secondary text-muted-foreground'
+                      }`}
+                    >
+                      CRM
+                    </span>
+                  </span>
+                </Link>
+              </nav>
+            </div>
           </div>
 
           {/* Footer */}

@@ -42,10 +42,15 @@ npm run preview
 | `/booking/:id/ticket` | Notched neon-green e-ticket confirmation with deterministic QR code & check-in/cancel actions |
 | `/bookings` | My Bookings (`Upcoming`, `Completed`, `Cancelled`) with Check-In & Cancel modals |
 | `/profile` | My Profile with persistent interest toggles and Saved Activities list |
+| `/host` | Host Studio CRM dashboard — manage published & paused workshops with live guest counts |
+| `/host/new` | Create a new Bangkok workshop (cover photos, interactive Bangkok map pin, pricing & slots) |
+| `/host/:slug/edit` | Edit an existing host workshop and sync changes live to Discover |
+| `/host/:slug/guests` | Host Guest List — check in guests, add walk-ins, cancel/refund, filter, and copy/export CSV |
 
 ## Key POC Features
 
 - **6 Curated Bangkok Activities**: Wheel-Throwing Pottery (Ari), Market-to-Table Thai Cooking (Phrom Phong), Natural Wine Social (Thonglor), Rooftop Sunset Yoga (Sathorn), Old Town Heritage Walk (Talad Noi), and Bang Krachao Canal Kayak — each with 3 editorial 4:3 photos, reviews, and August 2026 availability slots.
 - **Dual Discover Modes**: Interactive pan/zoom stylized Bangkok vector map with category chips, live search, 7-day date strip, multi-criteria `Filters` bottom sheet, sorting (`Nearest`, `Top rated`, `Price: Low to High`, `Soonest`), plus a full-bleed vertical scroll-snap Swipe deck.
 - **End-to-End Booking & E-Ticket**: 3-step checkout with Adult/Youth pricing validation, notched radial-cutout e-ticket card (`.gs-ticket`), SVG QR code pass, and full `Upcoming -> Completed / Cancelled` lifecycle persisted across reloads.
+- **Host Studio / CRM**: Create, edit, pause/publish, and delete workshops (with preset/URL/upload cover photos, interactive Bangkok map pin picker, and August 2026 slot builder) that sync live to Discover, plus per-workshop Guest List management with walk-in additions, 1-tap check-in, cancellation, and CSV copy/export.
 - **Responsive Mobile Frame**: Edge-to-edge full-screen layout on mobile viewports and centered `448px` (`max-w-md`) mobile frame on desktop.

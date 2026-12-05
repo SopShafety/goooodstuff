@@ -14,6 +14,8 @@ export type DurationBucket = 'Under 1 hr' | '1–2 hr' | '2+ hr';
 
 export type SortOption = 'nearest' | 'top-rated' | 'price-low' | 'soonest';
 
+export type WorkshopStatus = 'published' | 'paused';
+
 export interface ActivityImage {
   url: string;
   alt: string;
@@ -78,6 +80,10 @@ export interface Activity {
   about: ActivityAbout;
   reviews: ActivityReview[];
   cancellationPolicy: string;
+  level?: string;
+  isHostCreated?: boolean;
+  status?: WorkshopStatus;
+  createdAt?: string;
 }
 
 export type BookingStatus = 'upcoming' | 'completed' | 'cancelled';
@@ -105,7 +111,10 @@ export interface Booking {
   guestName: string;
   guestEmail?: string;
   guestPhone?: string;
+  guestContact?: string;
   notes?: string;
+  guestNote?: string;
+  isWalkIn?: boolean;
   paymentMethod: PaymentMethod;
   status: BookingStatus;
   checkedIn?: boolean;
@@ -115,10 +124,46 @@ export interface Booking {
 
 export type CreateBookingInput = Omit<
   Booking,
-  'id' | 'ticketCode' | 'status' | 'createdAt' | 'checkedIn' | 'checkedInAt'
+  'id' | 'ticketCode' | 'status' | 'createdAt' | 'checkedIn' | 'checkedInAt' | 'guestName'
 > & {
+  guestName?: string;
   status?: BookingStatus;
 };
+
+export interface CreateHostWorkshopInput {
+  title: string;
+  category: ActivityCategory;
+  hostName: string;
+  hostBio?: string;
+  neighborhood: string;
+  meetingPoint: string;
+  meetingNote?: string;
+  tagline: string;
+  level?: string;
+  price: number;
+  youthAllowed: boolean;
+  youthNote?: string;
+  durationHours: number;
+  maxGroupSize: number;
+  mapPos: { x: number; y: number };
+  images: ActivityImage[];
+  slots: Record<string, string[]>;
+  about: ActivityAbout;
+  cancellationPolicy?: string;
+  status: WorkshopStatus;
+}
+
+export interface AddWalkInGuestInput {
+  activitySlug: string;
+  guestName: string;
+  guestContact?: string;
+  guestNote?: string;
+  dateIso: string;
+  time: string;
+  adults: number;
+  youth: number;
+  checkInNow?: boolean;
+}
 
 export interface FilterState {
   search: string;

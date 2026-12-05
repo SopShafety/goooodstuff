@@ -8,7 +8,7 @@ import {
   Star,
   Users,
 } from 'lucide-react';
-import { formatPrice, getActivityBySlug } from '../data/activities';
+import { formatPrice } from '../data/activities';
 import { useAppStore } from '../store/AppStoreContext';
 import { PhotoCarousel } from '../components/activity/PhotoCarousel';
 import { AboutActivitySheet } from '../components/activity/AboutActivitySheet';
@@ -25,13 +25,13 @@ export default function ActivityDetailPage() {
   const { slug } = useParams<{ slug: string }>();
   const location = useLocation();
   const navigate = useNavigate();
-  const { isSaved, toggleSave, showToast } = useAppStore();
+  const { getActivity, isSaved, toggleSave, showToast } = useAppStore();
   const origin = getActivityOrigin(location.state);
 
   const [activeTab, setActiveTab] = useState<DetailTab>('detail');
   const [aboutOpen, setAboutOpen] = useState(false);
 
-  const activity = getActivityBySlug(slug);
+  const activity = getActivity(slug);
 
   if (!activity) {
     return (
@@ -158,7 +158,7 @@ export default function ActivityDetailPage() {
                     <span aria-hidden="true">·</span>
                     <span>{activity.durationLabel}</span>
                     <span aria-hidden="true">·</span>
-                    <span>All levels</span>
+                    <span>{activity.level ?? 'All levels'}</span>
                   </div>
                 </div>
 
