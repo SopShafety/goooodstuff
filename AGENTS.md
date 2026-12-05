@@ -10,7 +10,7 @@ These rules protect the app and the deploy. Follow them on every change.
 2. **Treat `main` as production.** Each push to `main` deploys to GitHub Pages. Work on a branch. Merge only after the quality gate passes.
 3. **Never hard-code a root path.** The deploy builds with `VITE_BASE_PATH=/goooodstuff/`. Use router links for routes and `import.meta.env.BASE_URL` for assets. Keep `BrowserRouter basename={import.meta.env.BASE_URL}` in `src/App.tsx`.
 4. **Do not break saved state.** The `localStorage` key is `goooodstuff_poc_v1` (`src/store/AppStoreContext.tsx`). If the stored state shape changes, read old values safely (see `src/utils/payment.ts`) or change the key to `goooodstuff_poc_v2`.
-5. **Use `src/utils/navigation.ts` for back navigation.** Pass `createActivityNavState(...)` when you open an activity, and read it with `getActivityOrigin(...)`. Do not use `navigate(-1)` in the activity or booking flow. It caused a history loop (fixed in `e78382d`).
+5. **Use `src/utils/navigation.ts` for back navigation.** Pass `createActivityNavState(...)` when you open an activity, and read it with `getActivityOrigin(...)`. Do not use `navigate(-1)` in the activity or booking flow, because it can loop between the activity and booking steps in the browser history.
 6. **No backend, no secrets, no real payments.** The PromptPay QR and Card payments are mock flows. Every `VITE_*` value is public in the bundle.
 
 ## Conventions
