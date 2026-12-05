@@ -1,0 +1,27 @@
+name: Quality gate
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: quality-gate-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Build (type check + build)
+        run: npm run build
+      - name: Build with GitHub Pages base path
+        run: VITE_BASE_PATH=/goooodstuff/ npm run build

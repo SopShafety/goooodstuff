@@ -1,0 +1,22 @@
+#!/bin/sh
+
+types='feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert|assets'
+
+# Detached HEAD (for example, during a rebase): nothing to check.
+branch=$(git symbolic-ref --short -q HEAD) || exit 0
+
+if [ "$branch" = "main" ]; then
+  echo "pre-commit: do not commit on main. Every push to main deploys to GitHub Pages." >&2
+  echo "  Create a branch first: git switch -c <type>/<description>" >&2
+  exit 1
+fi
+
+if ! echo "$branch" | grep -Eq "^($types)/[a-z0-9]+(-[a-z0-9]+)*$"; then
+  echo "pre-commit: the branch name does not follow the convention." >&2
+  echo "  Got:      $branch" >&2
+  echo "  Expected: <type>/<kebab-case-description>" >&2
+  echo "  Types:    $(echo "$types" | tr '|' ' ')" >&2
+  echo "  Example:  feat/booking-time-slots" >&2
+  echo "  Rename:   git branch -m <new-name>" >&2
+  exit 1
+fi
