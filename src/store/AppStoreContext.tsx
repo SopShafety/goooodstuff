@@ -242,8 +242,7 @@ function buildHostWorkshopActivity(
     y: Math.max(5, Math.min(95, input.mapPos?.y ?? 50)),
   };
 
-  // Keep newly created workshops close (0.7–1.3 km) so they naturally rank at
-  // the top of Discover's default "Nearest" sort and match "Near me".
+  // Keep newly created workshops close (0.7–1.3 km) so they match "Near me".
   const distanceKm = Number(
     (
       0.7 +

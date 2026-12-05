@@ -3,7 +3,6 @@ import { Check, ChevronDown } from 'lucide-react';
 import type { SortOption } from '../../types';
 
 export const SORT_OPTIONS: { value: SortOption; label: string }[] = [
-  { value: 'nearest', label: 'Nearest' },
   { value: 'top-rated', label: 'Top rated' },
   { value: 'price-low', label: 'Price: Low to High' },
   { value: 'soonest', label: 'Soonest' },
@@ -24,7 +23,7 @@ export function SortDropdown({
   const containerRef = useRef<HTMLDivElement>(null);
 
   const currentLabel =
-    SORT_OPTIONS.find((opt) => opt.value === value)?.label ?? 'Nearest';
+    SORT_OPTIONS.find((opt) => opt.value === value)?.label ?? 'Top rated';
 
   useEffect(() => {
     if (!open) return;

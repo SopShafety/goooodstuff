@@ -12,7 +12,7 @@ export type BudgetTier = '฿' | '฿฿' | '฿฿฿';
 
 export type DurationBucket = 'Under 1 hr' | '1–2 hr' | '2+ hr';
 
-export type SortOption = 'nearest' | 'top-rated' | 'price-low' | 'soonest';
+export type SortOption = 'top-rated' | 'price-low' | 'soonest';
 
 export type WorkshopStatus = 'published' | 'paused';
 

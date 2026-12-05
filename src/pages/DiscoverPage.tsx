@@ -106,8 +106,6 @@ function sortActivitiesList(
 ): Activity[] {
   const copy = [...list];
   switch (sortBy) {
-    case 'nearest':
-      return copy.sort((a, b) => a.distanceKm - b.distanceKm);
     case 'top-rated':
       return copy.sort(
         (a, b) => b.rating - a.rating || b.reviewCount - a.reviewCount
@@ -136,7 +134,7 @@ export function DiscoverPage() {
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const [sheetFilters, setSheetFilters] =
     useState<SheetFilters>(EMPTY_SHEET_FILTERS);
-  const [sortBy, setSortBy] = useState<SortOption>('nearest');
+  const [sortBy, setSortBy] = useState<SortOption>('top-rated');
 
   // Filtered & sorted activities
   const filteredActivities = useMemo(() => {
