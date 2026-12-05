@@ -1,0 +1,39 @@
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { AppStoreProvider } from './store/AppStoreContext';
+import { MobileShell } from './components/MobileShell';
+import { ToastHost } from './components/ToastHost';
+import WelcomePage from './pages/WelcomePage';
+import OnboardingPage from './pages/OnboardingPage';
+import DiscoverPage from './pages/DiscoverPage';
+import ActivityDetailPage from './pages/ActivityDetailPage';
+import BookingDatePage from './pages/BookingDatePage';
+import BookingReviewPage from './pages/BookingReviewPage';
+import BookingPayPage from './pages/BookingPayPage';
+import TicketConfirmationPage from './pages/TicketConfirmationPage';
+import BookingsPage from './pages/BookingsPage';
+import ProfilePage from './pages/ProfilePage';
+
+export default function App() {
+  return (
+    <AppStoreProvider>
+      <BrowserRouter>
+        <MobileShell>
+          <Routes>
+            <Route path="/" element={<WelcomePage />} />
+            <Route path="/onboarding" element={<OnboardingPage />} />
+            <Route path="/discover" element={<DiscoverPage />} />
+            <Route path="/activity/:slug" element={<ActivityDetailPage />} />
+            <Route path="/activity/:slug/book" element={<BookingDatePage />} />
+            <Route path="/activity/:slug/review" element={<BookingReviewPage />} />
+            <Route path="/activity/:slug/pay" element={<BookingPayPage />} />
+            <Route path="/booking/:id/ticket" element={<TicketConfirmationPage />} />
+            <Route path="/bookings" element={<BookingsPage />} />
+            <Route path="/profile" element={<ProfilePage />} />
+            <Route path="*" element={<Navigate to="/discover" replace />} />
+          </Routes>
+          <ToastHost />
+        </MobileShell>
+      </BrowserRouter>
+    </AppStoreProvider>
+  );
+}

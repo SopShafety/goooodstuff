@@ -1,0 +1,202 @@
+@import "tailwindcss";
+
+:root {
+  --font-display: "Instrument Serif", Georgia, serif;
+  --font-sans: "DM Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-logo: "Caveat", cursive;
+
+  --brand: #3ef048;
+  --brand-foreground: #0c170e;
+  --ink: #121318;
+  --ink-foreground: #fcfcfc;
+
+  --background: #ffffff;
+  --card: #ffffff;
+  --foreground: #0f172a;
+  --secondary: #f5f6f8;
+  --muted: #f5f6f8;
+  --muted-foreground: #6b7280;
+  --border: #e5e7eb;
+  --input: #e5e7eb;
+  --destructive: #dc2626;
+}
+
+@supports (color: oklch(81.42% 0.2579 144.76)) {
+  :root {
+    --brand: oklch(81.42% 0.2579 144.76);
+    --brand-foreground: oklch(16% 0.02 150);
+    --ink: oklch(18% 0.01 260);
+    --ink-foreground: oklch(99% 0 0);
+
+    --background: oklch(100% 0 0);
+    --card: oklch(100% 0 0);
+    --foreground: oklch(12.9% 0.042 264.695);
+    --secondary: oklch(96.8% 0.007 247.896);
+    --muted: oklch(96.8% 0.007 247.896);
+    --muted-foreground: oklch(55.4% 0.046 257.417);
+    --border: oklch(92.9% 0.013 255.508);
+    --input: oklch(92.9% 0.013 255.508);
+    --destructive: oklch(57.7% 0.245 27.325);
+  }
+}
+
+@theme inline {
+  --font-display: var(--font-display);
+  --font-sans: var(--font-sans);
+  --font-logo: var(--font-logo);
+
+  --color-brand: var(--brand);
+  --color-brand-foreground: var(--brand-foreground);
+  --color-ink: var(--ink);
+  --color-ink-foreground: var(--ink-foreground);
+
+  --color-background: var(--background);
+  --color-card: var(--card);
+  --color-foreground: var(--foreground);
+  --color-secondary: var(--secondary);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-destructive: var(--destructive);
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+
+  body {
+    margin: 0;
+    background-color: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  * {
+    border-color: var(--border);
+  }
+}
+
+/* Goooodstuff Design System Utilities */
+
+.gs-title {
+  font-family: var(--font-display);
+  font-weight: 400;
+  letter-spacing: -0.01em;
+  line-height: 1.02;
+}
+
+.gs-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 3.5rem;
+  border-radius: 1.5rem;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+  user-select: none;
+  transition: transform 120ms ease, opacity 120ms ease;
+}
+
+.gs-btn:active {
+  transform: scale(0.975);
+}
+
+.gs-btn:disabled {
+  opacity: 0.45;
+  pointer-events: none;
+}
+
+/* Notched e-ticket card with clean semicircular side cutouts at ~74% height */
+.gs-ticket {
+  --ticket-notch-y: 74%;
+  --ticket-notch-r: 14px;
+  position: relative;
+  -webkit-mask-image:
+    radial-gradient(
+      circle var(--ticket-notch-r) at 0 var(--ticket-notch-y),
+      transparent 98%,
+      #000 100%
+    ),
+    radial-gradient(
+      circle var(--ticket-notch-r) at 100% var(--ticket-notch-y),
+      transparent 98%,
+      #000 100%
+    );
+  -webkit-mask-size: 100% 100%;
+  -webkit-mask-repeat: no-repeat;
+  -webkit-mask-composite: destination-in;
+
+  mask-image:
+    radial-gradient(
+      circle var(--ticket-notch-r) at 0 var(--ticket-notch-y),
+      transparent 98%,
+      #000 100%
+    ),
+    radial-gradient(
+      circle var(--ticket-notch-r) at 100% var(--ticket-notch-y),
+      transparent 98%,
+      #000 100%
+    );
+  mask-size: 100% 100%;
+  mask-repeat: no-repeat;
+  mask-composite: intersect;
+}
+
+.gs-ticket-bg {
+  background: linear-gradient(180deg, #27f44a 0%, #b6fccb 42%, #ffffff 100%);
+}
+
+/* Keyframes */
+@keyframes hill-breathe {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+@keyframes flag-wave {
+  0%,
+  100% {
+    transform: rotate(0deg) skewY(0deg);
+  }
+  35% {
+    transform: rotate(-4deg) skewY(2.5deg);
+  }
+  70% {
+    transform: rotate(2.5deg) skewY(-1.5deg);
+  }
+}
+
+.animate-hill-breathe {
+  animation: hill-breathe 3.4s ease-in-out infinite;
+}
+
+.animate-flag-wave {
+  transform-box: fill-box;
+  transform-origin: 0% 50%;
+  animation: flag-wave 2.4s ease-in-out infinite;
+}
+
+/* Scrollbar utility for horizontal strips */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}

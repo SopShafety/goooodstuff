@@ -1,0 +1,149 @@
+export type ActivityCategory =
+  | 'Craft'
+  | 'Food'
+  | 'Culture'
+  | 'Wellness'
+  | 'Outdoor'
+  | 'Social';
+
+export type TimeOfDay = 'Morning' | 'Afternoon' | 'Evening';
+
+export type BudgetTier = '฿' | '฿฿' | '฿฿฿';
+
+export type DurationBucket = 'Under 1 hr' | '1–2 hr' | '2+ hr';
+
+export type SortOption = 'nearest' | 'top-rated' | 'price-low' | 'soonest';
+
+export interface ActivityImage {
+  url: string;
+  alt: string;
+  caption?: string;
+}
+
+export interface ActivityReview {
+  id: string;
+  author: string;
+  initials: string;
+  rating: number;
+  date: string;
+  text: string;
+}
+
+export interface ActivityAboutStep {
+  title: string;
+  description: string;
+}
+
+export interface ActivityAbout {
+  intro: string;
+  steps: ActivityAboutStep[];
+  included: string[];
+  takeHome?: string;
+  goodToKnow: string[];
+}
+
+export interface Activity {
+  slug: string;
+  title: string;
+  tagline: string;
+  category: ActivityCategory;
+  neighborhood: string;
+  meetingPoint: string;
+  meetingNote?: string;
+  hostName: string;
+  hostBio: string;
+  price: number;
+  youthPrice: number;
+  youthAllowed: boolean;
+  youthNote?: string;
+  budgetTier: BudgetTier;
+  durationHours: number;
+  durationLabel: string;
+  durationBucket: DurationBucket;
+  maxGroupSize: number;
+  groupSizeLabel: string;
+  rating: number;
+  reviewCount: number;
+  distanceKm: number;
+  featuredSpan?: boolean;
+  timeOfDay: TimeOfDay;
+  nextSlotLabel: string;
+  defaultDate: string;
+  defaultTime: string;
+  /** Map of ISO date (YYYY-MM-DD) -> list of start times (HH:mm) */
+  slots: Record<string, string[]>;
+  /** Relative map coordinates in percent (0–100) for Bangkok map view */
+  mapPos: { x: number; y: number };
+  images: ActivityImage[];
+  about: ActivityAbout;
+  reviews: ActivityReview[];
+  cancellationPolicy: string;
+}
+
+export type BookingStatus = 'upcoming' | 'completed' | 'cancelled';
+
+export type PaymentMethod = 'promptpay' | 'card' | 'apple-pay';
+
+export interface Booking {
+  id: string;
+  ticketCode: string;
+  activitySlug: string;
+  activityTitle: string;
+  activityImage: string;
+  category: ActivityCategory;
+  neighborhood: string;
+  meetingPoint: string;
+  hostName: string;
+  date: string; // ISO YYYY-MM-DD
+  time: string; // HH:mm
+  durationLabel: string;
+  adults: number;
+  youths: number;
+  unitAdultPrice: number;
+  unitYouthPrice: number;
+  totalPrice: number;
+  guestName: string;
+  guestEmail?: string;
+  guestPhone?: string;
+  notes?: string;
+  paymentMethod: PaymentMethod;
+  status: BookingStatus;
+  checkedIn?: boolean;
+  checkedInAt?: string;
+  createdAt: string;
+}
+
+export type CreateBookingInput = Omit<
+  Booking,
+  'id' | 'ticketCode' | 'status' | 'createdAt' | 'checkedIn' | 'checkedInAt'
+> & {
+  status?: BookingStatus;
+};
+
+export interface FilterState {
+  search: string;
+  selectedDate: string | null;
+  categories: ActivityCategory[];
+  timeOfDay: TimeOfDay[];
+  budgetTiers: BudgetTier[];
+  durationBuckets: DurationBucket[];
+  sortBy: SortOption;
+}
+
+export interface UserProfile {
+  name: string;
+  tagline: string;
+  email: string;
+  phone: string;
+  interests: ActivityCategory[];
+  savedAreas: string[];
+  onboardingCompleted: boolean;
+}
+
+export interface DiscoverDateItem {
+  iso: string;
+  dayShort: string;
+  dayNum: string;
+  monthShort: string;
+  label: string;
+}

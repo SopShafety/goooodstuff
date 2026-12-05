@@ -1,0 +1,140 @@
+import { useEffect } from 'react';
+import { Link, useLocation } from 'react-router-dom';
+import { Compass, Ticket, User, X } from 'lucide-react';
+import { useAppStore } from '../store/AppStoreContext';
+import { GooodStuffLogo } from './Brand';
+
+interface NavDrawerProps {
+  open: boolean;
+  onClose: () => void;
+}
+
+export function NavDrawer({ open, onClose }: NavDrawerProps) {
+  const { pathname } = useLocation();
+  const { bookings } = useAppStore();
+
+  const upcomingCount = bookings.filter((b) => b.status === 'upcoming').length;
+
+  useEffect(() => {
+    if (!open) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [open, onClose]);
+
+  if (!open) return null;
+
+  const navItems = [
+    {
+      to: '/discover',
+      label: 'Discover',
+      icon: Compass,
+      badge: null as number | null,
+    },
+    {
+      to: '/bookings',
+      label: 'My Bookings',
+      icon: Ticket,
+      badge: upcomingCount > 0 ? upcomingCount : null,
+    },
+    {
+      to: '/profile',
+      label: 'My Profile',
+      icon: User,
+      badge: null as number | null,
+    },
+  ];
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex justify-center"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Navigation menu"
+    >
+      <div className="relative flex h-full w-full max-w-md overflow-hidden">
+        {/* Scrim */}
+        <button
+          type="button"
+          aria-label="Close navigation menu"
+          onClick={onClose}
+          className="absolute inset-0 bg-ink/45 backdrop-blur-[2px] transition-opacity"
+        />
+
+        {/* Slide-over panel */}
+        <aside className="relative z-10 flex h-full w-[78%] max-w-[310px] flex-col justify-between bg-background px-6 pb-8 pt-6 shadow-2xl">
+          <div>
+            {/* Top bar */}
+            <div className="flex items-start justify-between">
+              <Link
+                to="/discover"
+                onClick={onClose}
+                className="focus:outline-none"
+              >
+                <GooodStuffLogo color="brand" size="sm" />
+              </Link>
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="Close menu"
+                className="flex h-10 w-10 items-center justify-center rounded-full bg-secondary text-foreground transition hover:bg-border/70 active:scale-95"
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            {/* Links */}
+            <nav className="mt-8 flex flex-col gap-2" aria-label="Main">
+              {navItems.map(({ to, label, icon: Icon, badge }) => {
+                const isActive =
+                  pathname === to ||
+                  (to === '/discover' && pathname.startsWith('/activity/'));
+
+                return (
+                  <Link
+                    key={to}
+                    to={to}
+                    onClick={onClose}
+                    className={`flex items-center justify-between rounded-2xl px-4 py-3.5 text-[15px] font-semibold transition active:scale-[0.98] ${
+                      isActive
+                        ? 'bg-ink text-ink-foreground'
+                        : 'text-foreground hover:bg-secondary'
+                    }`}
+                  >
+                    <span className="flex items-center gap-3">
+                      <Icon size={19} strokeWidth={2} />
+                      <span>{label}</span>
+                    </span>
+                    {badge !== null && (
+                      <span
+                        className={`inline-flex min-w-6 items-center justify-center rounded-full px-2 py-0.5 text-xs font-bold ${
+                          isActive
+                            ? 'bg-brand text-brand-foreground'
+                            : 'bg-brand/25 text-brand-foreground'
+                        }`}
+                      >
+                        {badge}
+                      </span>
+                    )}
+                  </Link>
+                );
+              })}
+            </nav>
+          </div>
+
+          {/* Footer */}
+          <div className="border-t border-border pt-5">
+            <p className="gs-title text-2xl text-foreground">
+              Go out. Find out.
+            </p>
+            <p className="mt-1 text-xs font-medium text-muted-foreground">
+              Curated local experiences in Bangkok
+            </p>
+          </div>
+        </aside>
+      </div>
+    </div>
+  );
+}
