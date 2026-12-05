@@ -1,24 +1,15 @@
-import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type PointerEvent as ReactPointerEvent,
-} from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useCallback, useMemo, useState } from 'react';
 import {
   Calendar,
-  Layers,
-  Map as MapIcon,
   Menu,
   Search,
+  SlidersHorizontal,
   X,
 } from 'lucide-react';
-import { formatDateShort } from '../data/activities';
+import { ALL_CATEGORIES, formatDateShort } from '../data/activities';
 import { useAppStore } from '../store/AppStoreContext';
+import { CategoryIcon } from '../components/CategoryIcon';
 import { NavDrawer } from '../components/NavDrawer';
-import { BangkokVectorMap } from '../components/discover/BangkokVectorMap';
 import { ActivityCardGrid } from '../components/discover/ActivityCardGrid';
 import { DateStrip } from '../components/discover/DateStrip';
 import {
@@ -27,12 +18,7 @@ import {
   type SheetFilters,
 } from '../components/discover/FiltersSheet';
 import { SortDropdown } from '../components/discover/SortDropdown';
-import { SwipeDeck } from '../components/discover/SwipeDeck';
 import type { Activity, ActivityCategory, SortOption } from '../types';
-import { createActivityNavState } from '../utils/navigation';
-
-type ViewMode = 'map' | 'swipe';
-type SheetSnap = 'collapsed' | 'default' | 'expanded';
 
 const NEAR_ME_MAX_KM = 3.0;
 
@@ -138,7 +124,6 @@ function sortActivitiesList(
 }
 
 export function DiscoverPage() {
-  const navigate = useNavigate();
   const { allActivities } = useAppStore();
 
   // Shell overlays
@@ -147,64 +132,11 @@ export function DiscoverPage() {
   const [dateOpen, setDateOpen] = useState(false);
 
   // Discover state
-  const [viewMode, setViewMode] = useState<ViewMode>('map');
   const [search, setSearch] = useState('');
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const [sheetFilters, setSheetFilters] =
     useState<SheetFilters>(EMPTY_SHEET_FILTERS);
   const [sortBy, setSortBy] = useState<SortOption>('nearest');
-  const [selectedSlug, setSelectedSlug] = useState<string | null>(null);
-
-  // Bottom sheet resize / drag state
-  const workspaceRef = useRef<HTMLDivElement>(null);
-  const [workspaceHeight, setWorkspaceHeight] = useState(620);
-  const [sheetSnap, setSheetSnap] = useState<SheetSnap>('default');
-  const [dragHeightPx, setDragHeightPx] = useState<number | null>(null);
-
-  const sheetDragRef = useRef<{
-    active: boolean;
-    pointerId: number;
-    startY: number;
-    startHeight: number;
-    moved: boolean;
-  }>({
-    active: false,
-    pointerId: -1,
-    startY: 0,
-    startHeight: 0,
-    moved: false,
-  });
-
-  useEffect(() => {
-    const el = workspaceRef.current;
-    if (!el) return;
-
-    const updateHeight = () => {
-      const h = el.clientHeight;
-      if (h > 0) setWorkspaceHeight(h);
-    };
-
-    updateHeight();
-
-    if (typeof ResizeObserver !== 'undefined') {
-      const observer = new ResizeObserver(updateHeight);
-      observer.observe(el);
-      return () => observer.disconnect();
-    }
-
-    window.addEventListener('resize', updateHeight);
-    return () => window.removeEventListener('resize', updateHeight);
-  }, [viewMode]);
-
-  const snapHeights = useMemo(() => {
-    const collapsed = 128;
-    const defaultH = Math.max(205, Math.min(260, Math.round(workspaceHeight * 0.34)));
-    const expanded = Math.max(defaultH + 120, workspaceHeight);
-    return { collapsed, default: defaultH, expanded };
-  }, [workspaceHeight]);
-
-  const activeSheetHeightPx =
-    dragHeightPx !== null ? dragHeightPx : snapHeights[sheetSnap];
 
   // Filtered & sorted activities
   const filteredActivities = useMemo(() => {
@@ -216,16 +148,6 @@ export function DiscoverPage() {
     );
     return sortActivitiesList(matching, sortBy, selectedDate);
   }, [allActivities, search, selectedDate, sheetFilters, sortBy]);
-
-  // Clear selection if selected activity is filtered out
-  useEffect(() => {
-    if (
-      selectedSlug &&
-      !filteredActivities.some((a) => a.slug === selectedSlug)
-    ) {
-      setSelectedSlug(null);
-    }
-  }, [filteredActivities, selectedSlug]);
 
   const getMatchCountForDraft = useCallback(
     (draft: SheetFilters) =>
@@ -242,6 +164,8 @@ export function DiscoverPage() {
       sheetFilters.durationBuckets.length
     );
   }, [sheetFilters]);
+
+  const allCategoriesActive = sheetFilters.categories.length === 0;
 
   const handleToggleCategory = (category: ActivityCategory) => {
     setSheetFilters((prev) => {
@@ -263,92 +187,6 @@ export function DiscoverPage() {
     setSearch('');
     setSelectedDate(null);
     setSheetFilters(EMPTY_SHEET_FILTERS);
-    setSelectedSlug(null);
-  };
-
-  const handleSelectMapPin = (slug: string | null) => {
-    setSelectedSlug(slug);
-    if (slug && sheetSnap === 'collapsed') {
-      setSheetSnap('default');
-    }
-  };
-
-  const handleCardPinClick = (slug: string) => {
-    setSelectedSlug(slug);
-    if (sheetSnap === 'expanded') {
-      setSheetSnap('default');
-    }
-  };
-
-  // Drag handle pointer handlers
-  const handleSheetHandlePointerDown = (
-    e: ReactPointerEvent<HTMLButtonElement>
-  ) => {
-    sheetDragRef.current = {
-      active: true,
-      pointerId: e.pointerId,
-      startY: e.clientY,
-      startHeight: snapHeights[sheetSnap],
-      moved: false,
-    };
-    e.currentTarget.setPointerCapture(e.pointerId);
-  };
-
-  const handleSheetHandlePointerMove = (
-    e: ReactPointerEvent<HTMLButtonElement>
-  ) => {
-    const drag = sheetDragRef.current;
-    if (!drag.active || drag.pointerId !== e.pointerId) return;
-
-    const deltaY = drag.startY - e.clientY; // positive when dragging up
-    if (Math.abs(deltaY) > 4) {
-      drag.moved = true;
-    }
-
-    const clamped = Math.max(
-      snapHeights.collapsed,
-      Math.min(snapHeights.expanded, drag.startHeight + deltaY)
-    );
-    setDragHeightPx(clamped);
-  };
-
-  const handleSheetHandlePointerUp = (
-    e: ReactPointerEvent<HTMLButtonElement>
-  ) => {
-    const drag = sheetDragRef.current;
-    if (!drag.active || drag.pointerId !== e.pointerId) return;
-
-    const wasClick = !drag.moved;
-    const currentH = dragHeightPx ?? drag.startHeight;
-    drag.active = false;
-    setDragHeightPx(null);
-
-    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
-      e.currentTarget.releasePointerCapture(e.pointerId);
-    }
-
-    if (wasClick) {
-      setSheetSnap((prev) =>
-        prev === 'expanded'
-          ? 'default'
-          : prev === 'collapsed'
-            ? 'default'
-            : 'expanded'
-      );
-      return;
-    }
-
-    // Snap to nearest threshold
-    const lowMid = (snapHeights.collapsed + snapHeights.default) / 2;
-    const highMid = (snapHeights.default + snapHeights.expanded) / 2;
-
-    if (currentH < lowMid) {
-      setSheetSnap('collapsed');
-    } else if (currentH > highMid) {
-      setSheetSnap('expanded');
-    } else {
-      setSheetSnap('default');
-    }
   };
 
   // Summary strings
@@ -375,39 +213,27 @@ export function DiscoverPage() {
 
         <h1 className="gs-title text-[27px] text-foreground">Discover</h1>
 
-        {/* Segmented Mode Toggle: Map + listings vs Swipe */}
-        <div
-          role="group"
-          aria-label="Switch discover view"
-          className="inline-flex items-center rounded-full border border-border bg-secondary/75 p-0.5"
+        <button
+          type="button"
+          onClick={() => setFiltersOpen(true)}
+          aria-label={
+            activeFilterCount > 0
+              ? `Open filters (${activeFilterCount} active)`
+              : 'Open filters'
+          }
+          className={`relative flex h-10 w-10 items-center justify-center rounded-full border transition active:scale-95 ${
+            activeFilterCount > 0
+              ? 'border-[var(--ink)] bg-[var(--ink)] text-white shadow-xs'
+              : 'border-border bg-background text-foreground hover:bg-secondary'
+          }`}
         >
-          <button
-            type="button"
-            onClick={() => setViewMode('map')}
-            aria-label="Map and list view"
-            aria-pressed={viewMode === 'map'}
-            className={`flex h-8 w-8 items-center justify-center rounded-full transition-all ${
-              viewMode === 'map'
-                ? 'bg-[var(--ink)] text-[var(--ink-foreground)] shadow-xs'
-                : 'text-muted-foreground hover:text-foreground'
-            }`}
-          >
-            <MapIcon size={15} strokeWidth={2} />
-          </button>
-          <button
-            type="button"
-            onClick={() => setViewMode('swipe')}
-            aria-label="Swipe deck view"
-            aria-pressed={viewMode === 'swipe'}
-            className={`flex h-8 w-8 items-center justify-center rounded-full transition-all ${
-              viewMode === 'swipe'
-                ? 'bg-[var(--ink)] text-[var(--ink-foreground)] shadow-xs'
-                : 'text-muted-foreground hover:text-foreground'
-            }`}
-          >
-            <Layers size={15} strokeWidth={2} />
-          </button>
-        </div>
+          <SlidersHorizontal size={17} strokeWidth={2} />
+          {activeFilterCount > 0 && (
+            <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-[var(--brand)] px-1 text-[10px] font-extrabold text-[var(--brand-foreground)] shadow-sm">
+              {activeFilterCount}
+            </span>
+          )}
+        </button>
       </header>
 
       {/* Search & Date Row */}
@@ -471,110 +297,79 @@ export function DiscoverPage() {
         />
       )}
 
-      {/* Main Content Workspace */}
-      {viewMode === 'map' ? (
-        <div
-          ref={workspaceRef}
-          className="relative flex-1 overflow-hidden"
-        >
-          {/* Bangkok Vector Map */}
-          <BangkokVectorMap
-            activities={filteredActivities}
-            selectedSlug={selectedSlug}
-            selectedCategories={sheetFilters.categories}
-            activeFilterCount={activeFilterCount}
-            sheetHeightPx={
-              sheetSnap === 'expanded' ? snapHeights.default : activeSheetHeightPx
-            }
-            onSelectActivity={handleSelectMapPin}
-            onOpenActivity={(slug) =>
-              navigate(`/activity/${slug}`, {
-                state: createActivityNavState('/discover'),
-              })
-            }
-            onToggleCategory={handleToggleCategory}
-            onClearCategories={handleClearCategories}
-            onOpenFilters={() => setFiltersOpen(true)}
-          />
-
-          {/* Draggable / Expandable Bottom Sheet */}
-          <section
-            aria-label="Activity list"
-            style={{ height: `${activeSheetHeightPx}px` }}
-            className={`absolute inset-x-0 bottom-0 z-30 flex flex-col bg-white ${
-              sheetSnap === 'expanded' && dragHeightPx === null
-                ? 'rounded-t-none shadow-none'
-                : 'rounded-t-[28px] shadow-[0_-10px_32px_rgba(15,23,42,0.12)]'
-            } ${
-              dragHeightPx !== null
-                ? ''
-                : 'transition-[height,border-radius] duration-300 ease-out'
+      {/* Category Filter Strip */}
+      <div
+        role="region"
+        aria-label="Filter by category"
+        className="shrink-0 border-b border-border/60 pb-3"
+      >
+        <div className="no-scrollbar flex items-center gap-2 overflow-x-auto px-4">
+          <button
+            type="button"
+            onClick={handleClearCategories}
+            aria-pressed={allCategoriesActive}
+            className={`h-9 shrink-0 rounded-full border px-4 text-xs font-bold transition active:scale-95 ${
+              allCategoriesActive
+                ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--ink-foreground)] shadow-xs'
+                : 'border-border bg-white text-foreground hover:border-slate-300 hover:bg-secondary/60'
             }`}
           >
-            {/* Tactile Drag Handle */}
-            <button
-              type="button"
-              aria-label="Drag to resize the activity list"
-              onPointerDown={handleSheetHandlePointerDown}
-              onPointerMove={handleSheetHandlePointerMove}
-              onPointerUp={handleSheetHandlePointerUp}
-              onPointerCancel={handleSheetHandlePointerUp}
-              className="flex w-full shrink-0 cursor-ns-resize touch-none items-center justify-center pb-2 pt-3 focus:outline-none"
-            >
-              <span className="h-1 w-10 rounded-full bg-slate-300 transition-colors hover:bg-slate-400" />
-            </button>
+            All
+          </button>
 
-            {/* Sort Control */}
-            <div className="shrink-0 px-4 pb-2">
-              <SortDropdown value={sortBy} onChange={setSortBy} />
-            </div>
-
-            {/* Summary Row */}
-            <div className="flex shrink-0 items-end justify-between gap-2 px-4 pb-3">
-              <div className="min-w-0">
-                <h2 className="gs-title text-[22px] leading-tight text-foreground">
-                  {dateHeading}
-                </h2>
-                <p className="mt-0.5 truncate text-xs font-medium text-muted-foreground">
-                  {categorySummary} · {filteredActivities.length}{' '}
-                  {filteredActivities.length === 1 ? 'activity' : 'activities'}
-                </p>
-              </div>
-
+          {ALL_CATEGORIES.map((category) => {
+            const active = sheetFilters.categories.includes(category);
+            return (
               <button
+                key={category}
                 type="button"
-                onClick={() =>
-                  setSheetSnap((prev) =>
-                    prev === 'expanded' ? 'default' : 'expanded'
-                  )
-                }
-                className="shrink-0 text-[13.5px] font-bold text-[#18c83a] transition hover:text-[#12a62f] active:scale-95"
+                onClick={() => handleToggleCategory(category)}
+                aria-pressed={active}
+                className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-xs font-semibold transition active:scale-95 ${
+                  active
+                    ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--ink-foreground)] shadow-xs'
+                    : 'border-border bg-white text-foreground hover:border-slate-300 hover:bg-secondary/60'
+                }`}
               >
-                {sheetSnap === 'expanded' ? 'Show map' : 'See all'}
+                <CategoryIcon
+                  category={category}
+                  size={14}
+                  strokeWidth={2}
+                  className={active ? 'text-[var(--brand)]' : 'text-slate-600'}
+                />
+                <span>{category}</span>
               </button>
-            </div>
-
-            {/* Scrollable Activity Cards */}
-            <div className="flex-1 overflow-y-auto px-4 pb-6">
-              <ActivityCardGrid
-                activities={filteredActivities}
-                selectedSlug={selectedSlug}
-                selectedDate={selectedDate}
-                onPinClick={handleCardPinClick}
-                onResetFilters={handleResetAllFilters}
-              />
-            </div>
-          </section>
+            );
+          })}
         </div>
-      ) : (
-        <SwipeDeck
+      </div>
+
+      {/* Scrollable Grid Workspace */}
+      <main className="flex-1 overflow-y-auto px-4 pb-8 pt-3.5">
+        {/* Summary & Sort Row */}
+        <div className="mb-3.5 flex items-end justify-between gap-3">
+          <div className="min-w-0">
+            <h2 className="gs-title text-[22px] leading-tight text-foreground">
+              {dateHeading}
+            </h2>
+            <p className="mt-0.5 truncate text-xs font-medium text-muted-foreground">
+              {categorySummary} · {filteredActivities.length}{' '}
+              {filteredActivities.length === 1 ? 'activity' : 'activities'}
+            </p>
+          </div>
+
+          <div className="shrink-0">
+            <SortDropdown value={sortBy} onChange={setSortBy} align="right" />
+          </div>
+        </div>
+
+        {/* 2-Column Activity Grid */}
+        <ActivityCardGrid
           activities={filteredActivities}
           selectedDate={selectedDate}
-          activeFilterCount={activeFilterCount}
-          onOpenFilters={() => setFiltersOpen(true)}
           onResetFilters={handleResetAllFilters}
         />
-      )}
+      </main>
 
       {/* Navigation Drawer */}
       <NavDrawer open={drawerOpen} onClose={() => setDrawerOpen(false)} />

@@ -12,9 +12,14 @@ export const SORT_OPTIONS: { value: SortOption; label: string }[] = [
 interface SortDropdownProps {
   value: SortOption;
   onChange: (next: SortOption) => void;
+  align?: 'left' | 'right';
 }
 
-export function SortDropdown({ value, onChange }: SortDropdownProps) {
+export function SortDropdown({
+  value,
+  onChange,
+  align = 'right',
+}: SortDropdownProps) {
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -70,7 +75,9 @@ export function SortDropdown({ value, onChange }: SortDropdownProps) {
         <div
           role="listbox"
           aria-label="Sort by"
-          className="absolute left-0 top-full z-30 mt-1.5 min-w-[196px] rounded-2xl border border-border bg-white p-1.5 shadow-[0_12px_32px_-8px_rgba(15,23,42,0.18)]"
+          className={`absolute top-full z-30 mt-1.5 min-w-[196px] rounded-2xl border border-border bg-white p-1.5 shadow-[0_12px_32px_-8px_rgba(15,23,42,0.18)] ${
+            align === 'right' ? 'right-0' : 'left-0'
+          }`}
         >
           {SORT_OPTIONS.map((option) => {
             const selected = option.value === value;
