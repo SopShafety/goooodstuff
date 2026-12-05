@@ -16,9 +16,19 @@ Infer the repo from `git remote -v`; `gh` does this automatically when run insid
 
 ## Project board
 
-Work is tracked on the GitHub project board **Goooodstuff**: https://github.com/users/apisak-w/projects/3 (owner `apisak-w`, project number `3`).
+The project board must be owned by the `SopShafety` account, the same account that owns this repo. GitHub links a project to a repo only when both have the same owner. A board under any other account does not show on the repo's Projects tab, and its auto-add workflow does not work for this repo.
 
-The board is owned by `apisak-w`, not by the repo owner `SopShafety`. GitHub does not link a project to a repo with a different owner, so the board does not show on the repo's Projects tab, and auto-add does not work. Add each new issue and pull request by hand.
+**Current state: temporary board.** The board **Goooodstuff** is at https://github.com/users/apisak-w/projects/3 (owner `apisak-w`, project number `3`). It is under the wrong account, because only `SopShafety` can create a project under `SopShafety`. Until it moves, add each new issue and pull request by hand.
+
+To move the board to `SopShafety`:
+
+1. Log in to GitHub as `SopShafety` and create a project named **Goooodstuff**. GitHub cannot transfer a project between personal accounts.
+2. Link it to this repo: `gh project link <number> --owner SopShafety --repo SopShafety/goooodstuff`.
+3. Create the fields and Status options in [Fields](#fields), then add the open items from the temporary board.
+4. Turn on the auto-add workflow for this repo, and change the board to the Board layout grouped by Status.
+5. Close the temporary board, and replace `apisak-w` and `3` in this file with `SopShafety` and the new number.
+
+Commands for the temporary board:
 
 - **Add an item**: `gh project item-add 3 --owner apisak-w --url <issue-or-pr-url>`.
 - **List items**: `gh project item-list 3 --owner apisak-w --format json`.
