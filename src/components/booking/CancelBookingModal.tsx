@@ -1,29 +1,36 @@
 import { useEffect } from 'react';
-import { AlertTriangle, X } from 'lucide-react';
+import { AlertCircle, AlertTriangle, Loader2, X } from 'lucide-react';
 import type { Booking } from '../../types';
+import type { LiveBooking } from '../../services/bookingsService';
 import { formatDateShort, formatPrice } from '../../data/activities';
 
 interface CancelBookingModalProps {
-  booking: Booking | null;
+  booking: Booking | LiveBooking | null;
+  isSubmitting?: boolean;
+  errorMessage?: string | null;
   onClose: () => void;
-  onConfirm: (bookingId: string) => void;
+  onConfirm: (bookingId: string) => void | Promise<void>;
 }
 
 export function CancelBookingModal({
   booking,
+  isSubmitting = false,
+  errorMessage = null,
   onClose,
   onConfirm,
 }: CancelBookingModalProps) {
   useEffect(() => {
     if (!booking) return;
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape' && !isSubmitting) onClose();
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [booking, onClose]);
+  }, [booking, isSubmitting, onClose]);
 
   if (!booking) return null;
+
+  const isPaidBooking = booking.totalPrice > 0;
 
   return (
     <div
@@ -37,6 +44,7 @@ export function CancelBookingModal({
         <button
           type="button"
           aria-label="Close modal"
+          disabled={isSubmitting}
           onClick={onClose}
           className="absolute inset-0 bg-ink/50 backdrop-blur-[2px]"
         />
@@ -45,9 +53,10 @@ export function CancelBookingModal({
         <div className="relative z-10 w-full rounded-[28px] bg-background p-6 shadow-2xl">
           <button
             type="button"
+            disabled={isSubmitting}
             onClick={onClose}
             aria-label="Close"
-            className="absolute right-4 top-4 flex h-9 w-9 items-center justify-center rounded-full bg-secondary text-foreground transition hover:bg-border/70 active:scale-95"
+            className="absolute right-4 top-4 flex h-9 w-9 items-center justify-center rounded-full bg-secondary text-foreground transition hover:bg-border/70 active:scale-95 disabled:opacity-50"
           >
             <X size={17} />
           </button>
@@ -60,7 +69,7 @@ export function CancelBookingModal({
             Cancel this booking?
           </h2>
           <p className="mt-2 text-[14px] leading-relaxed text-muted-foreground">
-            Your pass{' '}
+            Your Ticket{' '}
             <span className="font-mono font-semibold text-foreground">
               {booking.ticketCode}
             </span>{' '}
@@ -69,27 +78,58 @@ export function CancelBookingModal({
               {booking.activityTitle}
             </span>{' '}
             on {formatDateShort(booking.date)} at {booking.time} will be
-            cancelled.
+            cancelled and your seats released.
           </p>
 
-          <div className="mt-4 rounded-2xl bg-secondary px-4 py-3 text-[13px] text-foreground/85">
-            Free cancellation applies —{' '}
-            <span className="font-bold">{formatPrice(booking.totalPrice)}</span>{' '}
-            will be refunded to your original payment method.
+          <div className="mt-4 rounded-2xl bg-secondary px-4 py-3 text-[13px] leading-relaxed text-foreground/85">
+            {isPaidBooking ? (
+              <>
+                Free cancellation applies — the Host will be notified to
+                transfer your{' '}
+                <span className="font-bold">
+                  {formatPrice(booking.totalPrice)}
+                </span>{' '}
+                PromptPay refund directly.
+              </>
+            ) : (
+              <>
+                Free booking (฿0) — your seats will be released back to the
+                Session immediately.
+              </>
+            )}
           </div>
+
+          {errorMessage && (
+            <div
+              role="alert"
+              className="mt-3 flex items-start gap-2 rounded-2xl border border-destructive/25 bg-destructive/6 px-3.5 py-2.5 text-[12px] font-semibold text-destructive"
+            >
+              <AlertCircle
+                size={14}
+                className="mt-0.5 shrink-0"
+                aria-hidden="true"
+              />
+              <span>{errorMessage}</span>
+            </div>
+          )}
 
           <div className="mt-6 flex flex-col gap-2.5">
             <button
               type="button"
-              onClick={() => onConfirm(booking.id)}
-              className="gs-btn w-full bg-destructive text-white hover:brightness-95"
+              disabled={isSubmitting}
+              onClick={() => void onConfirm(booking.id)}
+              className="gs-btn w-full gap-2 bg-destructive text-white hover:brightness-95 disabled:opacity-60"
             >
-              YES, CANCEL BOOKING
+              {isSubmitting && (
+                <Loader2 size={15} className="animate-spin" aria-hidden="true" />
+              )}
+              {isSubmitting ? 'CANCELLING…' : 'YES, CANCEL BOOKING'}
             </button>
             <button
               type="button"
+              disabled={isSubmitting}
               onClick={onClose}
-              className="gs-btn w-full border border-border bg-background text-foreground hover:bg-secondary"
+              className="gs-btn w-full border border-border bg-background text-foreground hover:bg-secondary disabled:opacity-60"
             >
               KEEP BOOKING
             </button>

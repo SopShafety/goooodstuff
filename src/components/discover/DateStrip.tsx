@@ -1,4 +1,8 @@
-import { DISCOVER_DATES } from '../../data/activities';
+import { useMemo } from 'react';
+import {
+  DISCOVER_DATES,
+  createDiscoverDateItem,
+} from '../../data/activities';
 import { useAppStore } from '../../store/AppStoreContext';
 
 interface DateStripProps {
@@ -14,6 +18,20 @@ export function DateStrip({
 }: DateStripProps) {
   const { allActivities } = useAppStore();
 
+  const dateItems = useMemo(() => {
+    const byIso = new Map(DISCOVER_DATES.map((item) => [item.iso, item]));
+    for (const activity of allActivities) {
+      for (const dateIso of Object.keys(activity.slots)) {
+        if ((activity.slots[dateIso]?.length ?? 0) > 0 && !byIso.has(dateIso)) {
+          byIso.set(dateIso, createDiscoverDateItem(dateIso));
+        }
+      }
+    }
+    return Array.from(byIso.values())
+      .sort((a, b) => a.iso.localeCompare(b.iso))
+      .slice(0, 14);
+  }, [allActivities]);
+
   return (
     <div
       className="mx-4 mb-3 rounded-2xl border border-border bg-background p-3 shadow-sm"
@@ -21,7 +39,7 @@ export function DateStrip({
       aria-label="Date picker"
     >
       <div className="no-scrollbar flex gap-1.5 overflow-x-auto pb-1">
-        {DISCOVER_DATES.map((item) => {
+        {dateItems.map((item) => {
           const isSelected = selectedDate === item.iso;
           const count = allActivities.filter(
             (a) => (a.slots[item.iso]?.length ?? 0) > 0
@@ -33,11 +51,11 @@ export function DateStrip({
               type="button"
               onClick={() => onSelectDate(isSelected ? null : item.iso)}
               aria-pressed={isSelected}
-              aria-label={`${item.label}, ${count} activities`}
+              aria-label={`${item.label}, ${count} listings`}
               className={`flex min-w-[54px] flex-1 flex-col items-center justify-center rounded-xl border px-2 py-2 transition active:scale-95 ${
                 isSelected
-                  ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--ink-foreground)] shadow-sm'
-                  : 'border-border/70 bg-secondary/60 text-foreground hover:border-ink/30 hover:bg-secondary'
+                  ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--ink-foreground)] shadow-xs'
+                  : 'border-border bg-white text-foreground hover:border-[var(--ink)]/40'
               }`}
             >
               <span
