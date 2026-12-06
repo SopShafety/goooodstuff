@@ -338,9 +338,9 @@ export function TicketCard({ booking }: TicketCardProps) {
               <p className="mt-0.5 font-mono text-[18px] font-bold tracking-wider text-ink/80">
                 {booking.ticketCode}
               </p>
-              <p className="mt-1 text-[12px] leading-snug text-ink/70">
+              <p className="mt-1 text-[12px] leading-snug text-ink/75">
                 {live?.dbStatus === 'pending_verification'
-                  ? 'Your seats are held while the Host verifies your Transfer Slip.'
+                  ? 'Your seats are held! Your e-ticket unlocks as soon as the host verifies your transfer slip.'
                   : live?.dbStatus === 'cancelled_refund_pending'
                     ? 'Booking cancelled — awaiting refund confirmation from the Host.'
                     : live?.dbStatus === 'refunded'

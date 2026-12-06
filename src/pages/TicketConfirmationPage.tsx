@@ -29,7 +29,7 @@ function resolveHeaderTitle(booking: Booking | LiveBooking): string {
       case 'checked_in':
         return 'Checked-In Ticket';
       case 'pending_verification':
-        return 'Awaiting Verification';
+        return 'Pending Host Verification';
       case 'rejected':
         return 'Booking Rejected';
       case 'cancelled_refund_pending':

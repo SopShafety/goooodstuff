@@ -1,6 +1,12 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
 import {
+  createEdgeFunctionNotifier,
+  createTransportNotifier,
+  type BookingNotifier,
+} from '../lib/bookingNotifications';
+import type { EmailTransport } from '../lib/emailTransport';
+import {
   ALL_CATEGORIES,
   extractBangkokDateAndTime,
   getPresetPhotoForCategory,
@@ -107,6 +113,46 @@ export interface CreateFreeBookingParams {
   guestContact: string;
   guestNote?: string | null;
 }
+
+export interface CreatePaidBookingParams {
+  sessionId: string;
+  adults: number;
+  youths: number;
+  guestName: string;
+  guestContact: string;
+  transferSlipPath: string;
+  guestNote?: string | null;
+}
+
+export interface CreatePaidBookingOptions {
+  client?: SupabaseClient | null;
+  notifier?: BookingNotifier | null;
+  emailTransport?: EmailTransport | null;
+  notificationContext?: {
+    hostEmail: string;
+    listingTitle: string;
+  };
+}
+
+export interface CreatePaidBookingResult {
+  booking: DbBookingRow | null;
+  error: string | null;
+  notificationDispatched: boolean;
+  notificationError: string | null;
+}
+
+export interface UploadTransferSlipResult {
+  path: string | null;
+  error: string | null;
+}
+
+export const TRANSFER_SLIPS_BUCKET = 'transfer-slips';
+export const TRANSFER_SLIP_MAX_BYTES = 5 * 1024 * 1024;
+const ALLOWED_TRANSFER_SLIP_MIMES = new Set([
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+]);
 
 export interface BookingStatusDisplay {
   code: DbBookingStatus | BookingStatus;
@@ -230,8 +276,8 @@ export function getBookingStatusDisplay(
       case 'pending_verification':
         return {
           code: 'pending_verification',
-          label: 'Awaiting Host Verification',
-          shortLabel: 'Pending verification',
+          label: 'Pending Host Verification',
+          shortLabel: 'Pending Verification',
           tone: 'pending',
           isTicketIssued: false,
         };
@@ -462,6 +508,266 @@ export async function createFreeBooking(
   return {
     booking: data as unknown as DbBookingRow,
     error: null,
+  };
+}
+
+function randomShortHex(bytes = 6): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+    const arr = new Uint8Array(bytes);
+    crypto.getRandomValues(arr);
+    return Array.from(arr, (b) => b.toString(16).padStart(2, '0')).join('');
+  }
+  return Math.random().toString(16).slice(2, 2 + bytes * 2).padEnd(bytes * 2, '0');
+}
+
+function slipDataUrlToBlob(dataUrl: string): { blob: Blob; mimeType: string } {
+  const match = dataUrl.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/);
+  if (!match) {
+    throw new Error('Invalid Transfer Slip image data.');
+  }
+  const rawMime = match[1].toLowerCase();
+  const mimeType = rawMime === 'image/jpg' ? 'image/jpeg' : rawMime;
+  const base64 = match[2];
+  const binary = atob(base64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i += 1) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return {
+    blob: new Blob([bytes], { type: mimeType }),
+    mimeType,
+  };
+}
+
+function extensionForSlipMime(mimeType: string): string {
+  switch (mimeType.toLowerCase()) {
+    case 'image/png':
+      return '.png';
+    case 'image/webp':
+      return '.webp';
+    case 'image/jpeg':
+    case 'image/jpg':
+      return '.jpg';
+    default:
+      return '';
+  }
+}
+
+function sanitizeSlipFilename(filename: string, mimeType: string): string {
+  const baseOnly = filename.split(/[\\/]/).pop() ?? 'transfer-slip';
+  const dotIdx = baseOnly.lastIndexOf('.');
+  const rawStem = dotIdx > 0 ? baseOnly.slice(0, dotIdx) : baseOnly;
+  const safeStem =
+    rawStem
+      .toLowerCase()
+      .replace(/[^a-z0-9_-]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 40) || 'transfer-slip';
+  const safeExt = extensionForSlipMime(mimeType) || '.jpg';
+  return `${safeStem}${safeExt}`;
+}
+
+function formatTransferSlipError(raw: string): string {
+  const lower = raw.toLowerCase();
+  if (lower.includes('mime') || lower.includes('invalid type')) {
+    return 'Please upload a JPG, PNG, or WebP image of your Transfer Slip.';
+  }
+  if (lower.includes('size') || lower.includes('payload too large') || lower.includes('413')) {
+    return 'Transfer Slip image must be 5 MB or smaller.';
+  }
+  return raw;
+}
+
+export async function uploadTransferSlip(
+  fileOrBlob: File | Blob | string,
+  filename: string,
+  client: SupabaseClient | null = supabase
+): Promise<UploadTransferSlipResult> {
+  if (!client) {
+    return { path: null, error: 'Supabase is not configured.' };
+  }
+
+  const {
+    data: { user },
+    error: authError,
+  } = await client.auth.getUser();
+
+  if (authError || !user) {
+    return {
+      path: null,
+      error: authError?.message || 'Please sign in before uploading a Transfer Slip.',
+    };
+  }
+
+  let uploadBlob: Blob;
+  let contentType: string;
+
+  try {
+    if (typeof fileOrBlob === 'string') {
+      const parsed = slipDataUrlToBlob(fileOrBlob.trim());
+      uploadBlob = parsed.blob;
+      contentType = parsed.mimeType;
+    } else {
+      uploadBlob = fileOrBlob;
+      const rawMime = (fileOrBlob.type || 'image/jpeg').toLowerCase();
+      contentType = rawMime === 'image/jpg' ? 'image/jpeg' : rawMime;
+    }
+  } catch (err) {
+    return {
+      path: null,
+      error: err instanceof Error ? err.message : 'Invalid Transfer Slip image.',
+    };
+  }
+
+  if (!ALLOWED_TRANSFER_SLIP_MIMES.has(contentType)) {
+    return {
+      path: null,
+      error: 'Please upload a JPG, PNG, or WebP image of your Transfer Slip.',
+    };
+  }
+
+  if (uploadBlob.size <= 0) {
+    return {
+      path: null,
+      error: 'Transfer Slip file appears to be empty.',
+    };
+  }
+
+  if (uploadBlob.size > TRANSFER_SLIP_MAX_BYTES) {
+    return {
+      path: null,
+      error: 'Transfer Slip image must be 5 MB or smaller.',
+    };
+  }
+
+  const safeName = sanitizeSlipFilename(filename, contentType);
+  const objectPath = `${user.id}/${Date.now()}-${randomShortHex(6)}-${safeName}`;
+
+  const { error: uploadError } = await client.storage
+    .from(TRANSFER_SLIPS_BUCKET)
+    .upload(objectPath, uploadBlob, {
+      contentType,
+      upsert: false,
+      cacheControl: '3600',
+    });
+
+  if (uploadError) {
+    return {
+      path: null,
+      error: formatTransferSlipError(uploadError.message),
+    };
+  }
+
+  return {
+    path: objectPath,
+    error: null,
+  };
+}
+
+export async function createTransferSlipSignedUrl(
+  slipPath: string,
+  expiresInSeconds = 300,
+  client: SupabaseClient | null = supabase
+): Promise<{ signedUrl: string | null; error: string | null }> {
+  const cleanPath = slipPath.trim();
+  if (!client || !cleanPath) {
+    return { signedUrl: null, error: 'Missing Supabase client or slip path.' };
+  }
+
+  const { data, error } = await client.storage
+    .from(TRANSFER_SLIPS_BUCKET)
+    .createSignedUrl(cleanPath, expiresInSeconds);
+
+  if (error || !data?.signedUrl) {
+    return {
+      signedUrl: null,
+      error: error?.message ?? 'Unable to generate signed URL for Transfer Slip.',
+    };
+  }
+
+  return { signedUrl: data.signedUrl, error: null };
+}
+
+export async function createPaidBooking(
+  params: CreatePaidBookingParams,
+  options?: CreatePaidBookingOptions
+): Promise<CreatePaidBookingResult> {
+  const client = options?.client !== undefined ? options.client : supabase;
+  if (!client) {
+    return {
+      booking: null,
+      error: 'Supabase is not configured.',
+      notificationDispatched: false,
+      notificationError: null,
+    };
+  }
+
+  const { data, error } = await client.rpc('create_paid_booking', {
+    p_session_id: params.sessionId,
+    p_adults: params.adults,
+    p_youths: params.youths,
+    p_guest_name: params.guestName.trim(),
+    p_guest_contact: params.guestContact.trim(),
+    p_transfer_slip_path: params.transferSlipPath.trim(),
+    p_guest_note: params.guestNote?.trim() || null,
+  });
+
+  if (error) {
+    return {
+      booking: null,
+      error: error.message,
+      notificationDispatched: false,
+      notificationError: null,
+    };
+  }
+
+  if (!data) {
+    return {
+      booking: null,
+      error: 'Unable to submit your booking right now. Please try again.',
+      notificationDispatched: false,
+      notificationError: null,
+    };
+  }
+
+  const booking = data as unknown as DbBookingRow;
+
+  // Dispatch Host email alert via injected notifier/emailTransport (tests) or Edge Function (runtime)
+  let notificationDispatched = false;
+  let notificationError: string | null = null;
+
+  const notifier: BookingNotifier | null =
+    options?.notifier !== undefined
+      ? options.notifier
+      : options?.emailTransport && options?.notificationContext
+        ? createTransportNotifier(
+            options.emailTransport,
+            async () => options.notificationContext!
+          )
+        : createEdgeFunctionNotifier(client);
+
+  if (notifier) {
+    try {
+      await notifier('slip_uploaded', {
+        id: booking.id,
+        ticket_code: booking.ticket_code,
+        guest_name: booking.guest_name,
+        adults: booking.adults,
+        youths: booking.youths,
+        total: booking.total,
+      });
+      notificationDispatched = true;
+    } catch (err) {
+      notificationError =
+        err instanceof Error ? err.message : 'Host notification failed';
+    }
+  }
+
+  return {
+    booking,
+    error: null,
+    notificationDispatched,
+    notificationError,
   };
 }
 
