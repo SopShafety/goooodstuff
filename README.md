@@ -133,8 +133,8 @@ Set these **Environment Variables** in Cloudflare Pages or Vercel (never expose 
 Read [`AGENTS.md`](AGENTS.md) before you change anything. It applies to people and AI agents, and covers:
 
 - The quality gate: the checks that must pass before a change is done.
-- Branch names (`<type>/<kebab-case-description>`) and Conventional Commits messages.
-- The git hooks in `.githooks/`. `npm install` turns them on. If they do not run, run `npm run prepare`.
+- The workflow from issue to pull request, branch names (`<type>/<issue-number>-<description>`) and Conventional Commits messages.
+- The git hooks in `.githooks/`. `bun install` turns them on. If they do not run, run `bun run prepare`.
 - The pull request template and the evidence that each change needs.
 
 `main` deploys on every push, so work on a branch and open a pull request.
