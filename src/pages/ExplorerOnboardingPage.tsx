@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowLeft, Compass } from 'lucide-react';
 import {
@@ -6,6 +6,8 @@ import {
   parseCustomCategories,
   useAppStore,
 } from '../store/AppStoreContext';
+import { useAuth } from '../store/AuthContext';
+import { ALL_CATEGORIES } from '../data/activities';
 import type { ActivityCategory } from '../types';
 import { AccountStep } from '../components/onboarding/AccountStep';
 import { InterestsStep } from '../components/onboarding/InterestsStep';
@@ -17,6 +19,8 @@ type ExplorerStep = 1 | 2 | 3 | 4;
 export function ExplorerOnboardingPage() {
   const navigate = useNavigate();
   const { completeSignUpOnboarding, clearToast, showToast } = useAppStore();
+  const { dbProfile } = useAuth();
+  const hydratedFromDbRef = useRef(false);
 
   const [step, setStep] = useState<ExplorerStep>(1);
   const [name, setName] = useState('');
@@ -25,6 +29,31 @@ export function ExplorerOnboardingPage() {
   const [otherInterestSelected, setOtherInterestSelected] = useState(false);
   const [customInterestText, setCustomInterestText] = useState('');
   const [savedAreas, setSavedAreas] = useState<string[]>([]);
+
+  useEffect(() => {
+    if (!dbProfile || hydratedFromDbRef.current) return;
+    hydratedFromDbRef.current = true;
+    if (dbProfile.display_name.trim()) {
+      setName(dbProfile.display_name.trim());
+    }
+    if (dbProfile.contact_phone_or_line?.trim()) {
+      setContact(dbProfile.contact_phone_or_line.trim());
+    }
+    const valid = new Set<string>(ALL_CATEGORIES);
+    const dbInterests = (dbProfile.interests ?? []).filter(
+      (c): c is ActivityCategory => valid.has(c)
+    );
+    if (dbInterests.length > 0) {
+      setInterests(dbInterests);
+    }
+    if (dbProfile.custom_categories?.length > 0) {
+      setOtherInterestSelected(true);
+      setCustomInterestText(dbProfile.custom_categories.join(', '));
+    }
+    if (dbProfile.favorite_neighborhoods?.length > 0) {
+      setSavedAreas(dbProfile.favorite_neighborhoods);
+    }
+  }, [dbProfile]);
 
   const handleBack = () => {
     if (step === 1) {

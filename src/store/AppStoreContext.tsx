@@ -8,7 +8,8 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { ACTIVITIES, DISCOVER_DATES } from '../data/activities';
+import { ACTIVITIES, ALL_CATEGORIES, DISCOVER_DATES } from '../data/activities';
+import { useAuth, type ProfileDbPatch } from './AuthContext';
 import type {
   Activity,
   ActivityCategory,
@@ -493,6 +494,17 @@ export interface AppStoreContextValue {
 const AppStoreContext = createContext<AppStoreContextValue | null>(null);
 
 export function AppStoreProvider({ children }: { children: ReactNode }) {
+  const {
+    isSupabaseConfigured,
+    authLoading,
+    user,
+    dbProfile,
+    dbStudio,
+    saveProfileToDb,
+    saveStudioToDb,
+    signOutAuth,
+  } = useAuth();
+
   const [state, setState] = useState<PersistedState>(() => loadInitialState());
   const stateRef = useRef(state);
   stateRef.current = state;
@@ -519,6 +531,75 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       toastTimerRef.current = null;
     }, 2600);
   }, []);
+
+  // Hydrate AppStore profile from Supabase Auth + public.profiles / public.studios
+  useEffect(() => {
+    if (!isSupabaseConfigured || authLoading) return;
+
+    if (!user) {
+      setState((prev) => {
+        if (!prev.profile.id) return prev;
+        return {
+          ...prev,
+          profile: {
+            ...prev.profile,
+            id: undefined,
+            isAdmin: false,
+            studioId: undefined,
+            studioVerificationStatus: undefined,
+            studioRejectionNote: undefined,
+            isAuthenticated: false,
+          },
+        };
+      });
+      return;
+    }
+
+    if (!dbProfile) return;
+
+    const validCategories = new Set<string>(ALL_CATEGORIES);
+    const hydratedInterests = (dbProfile.interests ?? []).filter(
+      (item): item is ActivityCategory => validCategories.has(item)
+    );
+    const hydratedCustom = sanitizeCustomCategories(dbProfile.custom_categories);
+    const hydratedAreas = Array.isArray(dbProfile.favorite_neighborhoods)
+      ? dbProfile.favorite_neighborhoods
+      : [];
+    const dbContact = dbProfile.contact_phone_or_line?.trim() || undefined;
+    const dbEmail = dbProfile.email?.trim() || user.email || '';
+    const displayName =
+      dbProfile.display_name.trim() ||
+      dbEmail.split('@')[0] ||
+      DEFAULT_PROFILE.name;
+
+    setState((prev) => ({
+      ...prev,
+      profile: {
+        ...prev.profile,
+        id: user.id,
+        name: displayName,
+        email: dbEmail || prev.profile.email,
+        phone:
+          dbContact && /^[+\d]/.test(dbContact) ? dbContact : prev.profile.phone,
+        contact: dbContact ?? (dbEmail || undefined),
+        isAdmin: Boolean(dbProfile.is_admin),
+        role: dbStudio ? 'host' : 'explorer',
+        studioId: dbStudio?.id,
+        studioName: dbStudio?.name,
+        hostBio: dbStudio?.bio || undefined,
+        studioVerificationStatus: dbStudio?.verification_status,
+        studioRejectionNote: dbStudio?.rejection_note ?? null,
+        tagline: dbStudio
+          ? `${dbStudio.name} · Bangkok host`
+          : 'Bangkok · Curious explorer',
+        interests: hydratedInterests,
+        customCategories: hydratedCustom,
+        savedAreas: hydratedAreas,
+        isAuthenticated: true,
+        onboardingCompleted: Boolean(dbProfile.onboarding_completed),
+      },
+    }));
+  }, [isSupabaseConfigured, authLoading, user, dbProfile, dbStudio]);
 
   useEffect(() => {
     try {
@@ -811,15 +892,47 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     [showToast]
   );
 
-  const updateProfile = useCallback((patch: Partial<UserProfile>) => {
-    setState((prev) => ({
-      ...prev,
-      profile: {
-        ...prev.profile,
-        ...patch,
-      },
-    }));
-  }, []);
+  const updateProfile = useCallback(
+    (patch: Partial<UserProfile>) => {
+      setState((prev) => ({
+        ...prev,
+        profile: {
+          ...prev.profile,
+          ...patch,
+        },
+      }));
+
+      if (isSupabaseConfigured && user) {
+        const dbPatch: ProfileDbPatch = {};
+        if (patch.name !== undefined) {
+          dbPatch.display_name = patch.name.trim();
+        }
+        if (patch.contact !== undefined) {
+          dbPatch.contact_phone_or_line = patch.contact.trim() || null;
+        }
+        if (patch.interests !== undefined) {
+          dbPatch.interests = patch.interests;
+        }
+        if ('customCategories' in patch) {
+          dbPatch.custom_categories = patch.customCategories ?? [];
+        }
+        if (patch.savedAreas !== undefined) {
+          dbPatch.favorite_neighborhoods = patch.savedAreas;
+        }
+        if (patch.onboardingCompleted !== undefined) {
+          dbPatch.onboarding_completed = patch.onboardingCompleted;
+        }
+        if (Object.keys(dbPatch).length > 0) {
+          void saveProfileToDb(dbPatch).then(({ error }) => {
+            if (error) {
+              showToast('Could not sync profile changes — please retry');
+            }
+          });
+        }
+      }
+    },
+    [isSupabaseConfigured, user, saveProfileToDb, showToast]
+  );
 
   const completeSignUpOnboarding = useCallback(
     (input: SignUpOnboardingInput) => {
@@ -858,15 +971,30 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
           interests,
           customCategories,
           savedAreas,
-          isAuthenticated: true,
+          isAuthenticated: isSupabaseConfigured ? Boolean(user) : true,
           onboardingCompleted: true,
         },
       }));
 
+      if (isSupabaseConfigured && user) {
+        void saveProfileToDb({
+          display_name: cleanName,
+          contact_phone_or_line: cleanContact || null,
+          interests,
+          custom_categories: customCategories ?? [],
+          favorite_neighborhoods: savedAreas,
+          onboarding_completed: true,
+        }).then(({ error }) => {
+          if (error) {
+            showToast('Could not save onboarding profile to Supabase');
+          }
+        });
+      }
+
       const firstName = cleanName.split(/\s+/)[0] || cleanName;
       showToast(`Welcome to GOOOODSTUFF, ${firstName}!`);
     },
-    [showToast]
+    [isSupabaseConfigured, user, saveProfileToDb, showToast]
   );
 
   const completeHostOnboarding = useCallback(
@@ -901,18 +1029,37 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
           role: 'host',
           studioName: cleanStudioName,
           hostBio: cleanHostBio,
+          studioVerificationStatus: prev.profile.studioVerificationStatus ?? 'pending',
           savedAreas: [cleanPrimaryArea],
           interests: teachingCategories,
           customCategories,
           tagline: `${cleanStudioName} · Bangkok host`,
-          isAuthenticated: true,
+          isAuthenticated: isSupabaseConfigured ? Boolean(user) : true,
           onboardingCompleted: true,
         },
       }));
 
+      if (isSupabaseConfigured && user) {
+        void saveProfileToDb({
+          display_name: cleanName,
+          contact_phone_or_line: cleanContact || null,
+          interests: teachingCategories,
+          custom_categories: customCategories ?? [],
+          favorite_neighborhoods: [cleanPrimaryArea],
+          onboarding_completed: true,
+        });
+        void saveStudioToDb({
+          name: cleanStudioName,
+          bio: cleanHostBio ?? '',
+          primary_neighborhood: cleanPrimaryArea,
+          teaching_categories: teachingCategories,
+          custom_categories: customCategories ?? [],
+        });
+      }
+
       clearToast();
     },
-    [clearToast]
+    [isSupabaseConfigured, user, saveProfileToDb, saveStudioToDb, clearToast]
   );
 
   const loginUser = useCallback(
@@ -964,16 +1111,24 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   );
 
   const signOut = useCallback(() => {
+    if (isSupabaseConfigured && user) {
+      void signOutAuth();
+    }
     setState((prev) => ({
       ...prev,
       profile: {
         ...prev.profile,
+        id: undefined,
+        isAdmin: false,
+        studioId: undefined,
+        studioVerificationStatus: undefined,
+        studioRejectionNote: undefined,
         isAuthenticated: false,
         onboardingCompleted: false,
       },
     }));
     showToast('Signed out');
-  }, [showToast]);
+  }, [isSupabaseConfigured, user, signOutAuth, showToast]);
 
   const value = useMemo<AppStoreContextValue>(
     () => ({

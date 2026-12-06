@@ -209,15 +209,22 @@ export interface HostOnboardingInput {
   customCategories?: string[];
 }
 
+export type StudioVerificationStatus = 'pending' | 'approved' | 'rejected';
+
 export interface UserProfile {
+  id?: string;
   name: string;
   tagline: string;
   email: string;
   phone: string;
   contact?: string;
   role?: UserRole;
+  isAdmin?: boolean;
+  studioId?: string;
   studioName?: string;
   hostBio?: string;
+  studioVerificationStatus?: StudioVerificationStatus;
+  studioRejectionNote?: string | null;
   isAuthenticated?: boolean;
   interests: ActivityCategory[];
   customCategories?: string[];

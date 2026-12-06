@@ -1,7 +1,8 @@
 import { useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Compass, LogOut, Store, Ticket, User, X } from 'lucide-react';
+import { Compass, LogIn, LogOut, Store, Ticket, User, X } from 'lucide-react';
 import { useAppStore } from '../store/AppStoreContext';
+import { useAuth } from '../store/AuthContext';
 import { GooodStuffLogo } from './Brand';
 
 interface NavDrawerProps {
@@ -12,6 +13,7 @@ interface NavDrawerProps {
 export function NavDrawer({ open, onClose }: NavDrawerProps) {
   const { pathname } = useLocation();
   const { bookings, hostWorkshops, profile, signOut } = useAppStore();
+  const { isSupabaseConfigured, user } = useAuth();
 
   const upcomingCount = bookings.filter((b) => b.status === 'upcoming').length;
   const hostWorkshopCount = hostWorkshops.length;
@@ -173,19 +175,32 @@ export function NavDrawer({ open, onClose }: NavDrawerProps) {
 
           {/* Footer */}
           <div className="border-t border-border pt-4">
-            <Link
-              to="/"
-              onClick={() => {
-                if (profile.isAuthenticated) {
-                  signOut();
-                }
-                onClose();
-              }}
-              className="mb-3.5 inline-flex items-center gap-1.5 rounded-full bg-secondary/70 px-3 py-1.5 text-xs font-semibold text-muted-foreground transition hover:bg-secondary hover:text-foreground active:scale-95"
-            >
-              <LogOut size={13} strokeWidth={2.1} aria-hidden="true" />
-              <span>Welcome / Sign Out</span>
-            </Link>
+            {isSupabaseConfigured && !user ? (
+              <Link
+                to="/login"
+                onClick={onClose}
+                className="mb-3.5 inline-flex items-center gap-1.5 rounded-full bg-[var(--brand)] px-3.5 py-1.5 text-xs font-bold text-[var(--brand-foreground)] transition hover:opacity-90 active:scale-95"
+              >
+                <LogIn size={13} strokeWidth={2.2} aria-hidden="true" />
+                <span>Sign In / Create Account</span>
+              </Link>
+            ) : (
+              <Link
+                to="/"
+                onClick={() => {
+                  if (profile.isAuthenticated || user) {
+                    signOut();
+                  }
+                  onClose();
+                }}
+                className="mb-3.5 inline-flex items-center gap-1.5 rounded-full bg-secondary/70 px-3 py-1.5 text-xs font-semibold text-muted-foreground transition hover:bg-secondary hover:text-foreground active:scale-95"
+              >
+                <LogOut size={13} strokeWidth={2.1} aria-hidden="true" />
+                <span>
+                  {user ? `Sign Out (${user.email ?? 'Account'})` : 'Welcome / Sign Out'}
+                </span>
+              </Link>
+            )}
             <p className="gs-title text-2xl text-foreground">
               Go out. Find out.
             </p>

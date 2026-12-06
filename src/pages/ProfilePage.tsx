@@ -1,12 +1,16 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
+  Check,
   ChevronRight,
   Compass,
   Heart,
+  LogIn,
   LogOut,
   MapPin,
   Menu,
+  Phone,
+  ShieldCheck,
   Sparkles,
   Star,
   Store,
@@ -16,6 +20,7 @@ import {
   FAVORITE_NEIGHBORHOODS,
   useAppStore,
 } from '../store/AppStoreContext';
+import { useAuth } from '../store/AuthContext';
 import {
   ALL_CATEGORIES,
   formatPrice,
@@ -38,7 +43,32 @@ export default function ProfilePage() {
     showToast,
   } = useAppStore();
 
+  const { isSupabaseConfigured, user } = useAuth();
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [displayNameDraft, setDisplayNameDraft] = useState(profile.name);
+  const [contactDraft, setContactDraft] = useState(profile.contact ?? '');
+  const [contactSaved, setContactSaved] = useState(false);
+
+  useEffect(() => {
+    setDisplayNameDraft(profile.name);
+    setContactDraft(profile.contact ?? '');
+  }, [profile.name, profile.contact]);
+
+  const handleSaveContactDetails = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const cleanName = displayNameDraft.trim() || profile.name;
+    const cleanContact = contactDraft.trim();
+    updateProfile({
+      name: cleanName,
+      contact: cleanContact || undefined,
+      ...(cleanContact && /^[+\d]/.test(cleanContact)
+        ? { phone: cleanContact }
+        : {}),
+    });
+    setContactSaved(true);
+    window.setTimeout(() => setContactSaved(false), 1800);
+    showToast('Profile details saved');
+  };
 
   const isHost = profile.role === 'host';
   const roleLabel = isHost ? 'Workshop Host' : 'Explorer';
@@ -153,6 +183,27 @@ export default function ProfilePage() {
               {profile.contact}
             </p>
           )}
+          {profile.studioVerificationStatus && (
+            <div className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1 text-[11px] font-bold text-foreground">
+              <ShieldCheck
+                size={12}
+                strokeWidth={2.2}
+                className={
+                  profile.studioVerificationStatus === 'approved'
+                    ? 'text-[#16a34a]'
+                    : 'text-amber-600'
+                }
+                aria-hidden="true"
+              />
+              <span>
+                {profile.studioVerificationStatus === 'approved'
+                  ? 'Verified Studio'
+                  : profile.studioVerificationStatus === 'rejected'
+                    ? 'Studio Verification Needs Update'
+                    : 'Studio Pending Verification'}
+              </span>
+            </div>
+          )}
 
           {/* Compact stats */}
           <div className="mt-5 grid w-full grid-cols-3 gap-2.5">
@@ -189,6 +240,99 @@ export default function ProfilePage() {
               </p>
             </Link>
           </div>
+        </section>
+
+        {/* Contact & Account Details */}
+        <section aria-label="Contact Details">
+          <div className="flex items-baseline justify-between">
+            <h3 className="text-[15px] font-bold text-foreground">
+              Contact & Display Name
+            </h3>
+            <span className="text-xs font-medium text-muted-foreground">
+              Shared with Hosts on booking
+            </span>
+          </div>
+
+          {isSupabaseConfigured && !user ? (
+            <div className="mt-3 flex items-center justify-between gap-3 rounded-3xl border border-border bg-card p-4">
+              <div className="min-w-0">
+                <p className="text-[14px] font-bold text-foreground">
+                  Sign in to sync your profile
+                </p>
+                <p className="mt-0.5 text-[12px] text-muted-foreground">
+                  Save your Thai phone / LINE ID and interests across devices.
+                </p>
+              </div>
+              <Link
+                to="/login"
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[var(--brand)] px-4 py-2 text-xs font-bold text-[var(--brand-foreground)] transition hover:opacity-90"
+              >
+                <LogIn size={13} strokeWidth={2.3} aria-hidden="true" />
+                <span>Sign In</span>
+              </Link>
+            </div>
+          ) : (
+            <form
+              onSubmit={handleSaveContactDetails}
+              className="mt-3 space-y-3 rounded-3xl border border-border bg-card p-4"
+            >
+              <div>
+                <label
+                  htmlFor="profile-display-name"
+                  className="mb-1.5 block text-[12px] font-bold text-foreground"
+                >
+                  Display name
+                </label>
+                <input
+                  id="profile-display-name"
+                  type="text"
+                  value={displayNameDraft}
+                  onChange={(e) => setDisplayNameDraft(e.target.value)}
+                  placeholder="Your name"
+                  className="h-11 w-full rounded-xl border border-border bg-white px-3.5 text-[14px] font-medium text-foreground placeholder:text-muted-foreground/75 focus:border-[var(--ink)] focus:outline-none focus:ring-2 focus:ring-[var(--ink)]/10"
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="profile-contact-phone-line"
+                  className="mb-1.5 block text-[12px] font-bold text-foreground"
+                >
+                  Thai phone number or LINE ID
+                </label>
+                <div className="relative">
+                  <Phone
+                    size={15}
+                    strokeWidth={2}
+                    aria-hidden="true"
+                    className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground"
+                  />
+                  <input
+                    id="profile-contact-phone-line"
+                    type="text"
+                    value={contactDraft}
+                    onChange={(e) => setContactDraft(e.target.value)}
+                    placeholder="081-234-5678 or @yourlineid"
+                    className="h-11 w-full rounded-xl border border-border bg-white pl-10 pr-3.5 text-[14px] font-medium text-foreground placeholder:text-muted-foreground/75 focus:border-[var(--ink)] focus:outline-none focus:ring-2 focus:ring-[var(--ink)]/10"
+                  />
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                className="inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-xl bg-[var(--ink)] px-4 text-[13px] font-bold text-[var(--ink-foreground)] transition hover:opacity-90 active:scale-[0.99]"
+              >
+                {contactSaved ? (
+                  <>
+                    <Check size={14} strokeWidth={2.5} aria-hidden="true" />
+                    <span>Saved</span>
+                  </>
+                ) : (
+                  <span>Save contact details</span>
+                )}
+              </button>
+            </form>
+          )}
         </section>
 
         {/* Your Interests */}
