@@ -101,9 +101,9 @@ Write an architecture decision record (ADR) in `docs/adr/` only when all three o
 2. **Surprising without context:** a future reader would ask "why did they do it this way?"
 3. **A real trade-off:** there were real alternatives, and one was chosen for specific reasons.
 
-Examples for this project: adding a backend, replacing `localStorage` as the data store, or changing the hosting target from GitHub Pages. Most new libraries do not need an ADR.
+Examples for this project: the Supabase backend (`docs/adr/0002-supabase-backend-with-vite-spa.md`), replacing Supabase or `localStorage` as a data store, or changing the hosting target. Most new libraries do not need an ADR.
 
-Name the file `docs/adr/NNNN-slug.md`, numbered in sequence, for example `docs/adr/0001-add-backend.md`. One paragraph is enough: the context, the decision and the reason.
+Name the file `docs/adr/NNNN-slug.md`, numbered in sequence, for example `docs/adr/0004-replace-seat-hold-rule.md`. One paragraph is enough: the context, the decision and the reason.
 
 If your change contradicts an existing ADR, say so in the pull request, and write a new ADR that replaces it.
 
