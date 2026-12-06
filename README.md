@@ -23,6 +23,12 @@ cp .env.example .env.local
 npm run dev
 ```
 
+Lint the code (ESLint with the React hooks rules):
+
+```bash
+npm run lint
+```
+
 Build for production and preview locally:
 
 ```bash

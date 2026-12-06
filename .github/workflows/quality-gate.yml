@@ -21,6 +21,8 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - name: Lint
+        run: npm run lint
       - name: Build (type check + build)
         run: npm run build
       - name: Build with GitHub Pages base path

@@ -37,14 +37,15 @@ A change is done only when all of these pass.
 
 ### Automated checks
 
-Run both commands. Both must exit with code 0.
+Run these commands. Each must exit with code 0.
 
 ```bash
+npm run lint                                   # ESLint, including the React hooks rules
 npm run build                                  # type check (strict, no unused locals or parameters) + build
 VITE_BASE_PATH=/goooodstuff/ npm run build     # same build as the GitHub Pages deploy
 ```
 
-The project has no linter and no tests yet, so these builds are the only automated check. The `Quality gate` workflow (`.github/workflows/quality-gate.yml`) runs both builds on every pull request to `main`.
+The project has no tests yet. The `Quality gate` workflow (`.github/workflows/quality-gate.yml`) runs `npm run lint` and both builds on every pull request to `main`.
 
 ### Git hooks
 
