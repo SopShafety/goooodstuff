@@ -545,8 +545,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     setListingsLoading(false);
   }, [isSupabaseConfigured]);
 
-  // Load published Listings & upcoming Sessions directly from Postgres on mount
-  // (works publicly via anon key without logging in)
+  // Public Discover works without login through the anon key
   useEffect(() => {
     if (!isSupabaseConfigured) {
       setListingsLoading(false);
@@ -574,7 +573,6 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     }, 2600);
   }, []);
 
-  // Hydrate AppStore profile from Supabase Auth + public.profiles / public.studios
   useEffect(() => {
     if (!isSupabaseConfigured || authLoading) return;
 

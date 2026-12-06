@@ -83,7 +83,6 @@
   }
 }
 
-/* Goooodstuff Design System Utilities */
 
 .gs-title {
   font-family: var(--font-display);
@@ -117,7 +116,6 @@
   pointer-events: none;
 }
 
-/* Notched e-ticket card with clean semicircular side cutouts at ~74% height */
 .gs-ticket {
   --ticket-notch-y: 74%;
   --ticket-notch-r: 14px;
@@ -157,7 +155,6 @@
   background: linear-gradient(180deg, #27f44a 0%, #b6fccb 42%, #ffffff 100%);
 }
 
-/* Keyframes */
 @keyframes hill-breathe {
   0%,
   100% {
@@ -191,7 +188,6 @@
   animation: flag-wave 2.4s ease-in-out infinite;
 }
 
-/* Scrollbar utility for horizontal strips */
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }

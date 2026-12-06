@@ -5,12 +5,7 @@ import {
   type EmailTransport,
 } from './emailTransport';
 
-/**
- * Booking lifecycle notifications (T6 #44 & T7 #45). In the app they go through the
- * `notify-booking-lifecycle` Edge Function, which resolves recipients server-side
- * (Guests can never see the Host's email address). Tests and tooling can inject a
- * transport-backed notifier instead.
- */
+// Recipients resolve server-side in the Edge Function, so Guests never see the Host's email
 export type BookingLifecycleEvent =
   | 'slip_uploaded'
   | 'booking_approved'
@@ -346,7 +341,6 @@ export function buildBookingRefundedGuestEmail(
   };
 }
 
-/** Notifier that sends lifecycle emails directly through an EmailTransport (tests / local tooling). */
 export function createTransportNotifier(
   transport: EmailTransport,
   resolveContext: (

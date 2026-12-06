@@ -194,7 +194,6 @@ export default function BookingReviewPage() {
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  // Hydrate name & contact once auth profile loads if user hasn't typed yet
   useEffect(() => {
     const dbName = dbProfile?.display_name?.trim() || profile.name?.trim() || '';
     if (!guestName && dbName) {
@@ -231,7 +230,6 @@ export default function BookingReviewPage() {
     return Math.max(1, activity.maxGroupSize);
   }, [activity, selectedSession]);
 
-  // Clamp counts when live session remaining seats is smaller than initial URL params
   useEffect(() => {
     if (maxGuests < 1) return;
     const total = adults + youths;
@@ -434,7 +432,6 @@ export default function BookingReviewPage() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col bg-background">
-      {/* Centered header */}
       <header className="relative flex shrink-0 items-center justify-center px-5 pb-3 pt-5">
         <button
           type="button"
@@ -452,7 +449,6 @@ export default function BookingReviewPage() {
         <h1 className="gs-title text-[26px] text-foreground">Review Booking</h1>
       </header>
 
-      {/* Scrollable content */}
       <div className="flex-1 space-y-5 overflow-y-auto px-5 pb-8 pt-2">
         {requiresSignIn && (
           <div className="flex items-start gap-3 rounded-2xl border border-border bg-card px-4 py-3.5 shadow-2xs">
@@ -470,7 +466,6 @@ export default function BookingReviewPage() {
           </div>
         )}
 
-        {/* Listing summary card */}
         <section className="rounded-3xl border border-border bg-card p-4">
           <div className="flex items-center gap-3.5">
             <img
@@ -529,7 +524,6 @@ export default function BookingReviewPage() {
           </div>
         </section>
 
-        {/* Guests breakdown */}
         <section aria-label="Guests">
           <div className="flex items-baseline justify-between">
             <h2 className="text-[15px] font-bold text-foreground">Guests</h2>
@@ -539,7 +533,6 @@ export default function BookingReviewPage() {
           </div>
 
           <div className="mt-3 space-y-4 rounded-3xl border border-border bg-card px-4 py-4">
-            {/* Adult row */}
             <div className="flex items-center justify-between gap-3">
               <div>
                 <p className="text-[15px] font-bold text-foreground">
@@ -582,7 +575,6 @@ export default function BookingReviewPage() {
               </div>
             </div>
 
-            {/* Youth row */}
             <div className="flex items-center justify-between gap-3">
               <div>
                 <p className="text-[15px] font-bold text-foreground">
@@ -640,7 +632,6 @@ export default function BookingReviewPage() {
           </div>
         </section>
 
-        {/* Guest contact details & note */}
         <section aria-label="Guest details" className="space-y-3">
           <h2 className="text-[15px] font-bold text-foreground">
             Your contact details
@@ -738,7 +729,6 @@ export default function BookingReviewPage() {
           </div>
         </section>
 
-        {/* Price summary card */}
         <section className="rounded-3xl border border-border bg-card px-4 py-4">
           <div className="space-y-2 text-[14px]">
             {youths > 0 && (
@@ -783,7 +773,6 @@ export default function BookingReviewPage() {
           )}
         </section>
 
-        {/* Cancellation Policy banner */}
         <div
           className={`flex items-start gap-3 rounded-2xl px-4 py-3.5 ${
             isNonRefundable
@@ -825,7 +814,6 @@ export default function BookingReviewPage() {
         )}
       </div>
 
-      {/* Sticky bottom CTA */}
       <div className="shrink-0 border-t border-border bg-background/95 px-5 py-3.5 backdrop-blur-md">
         <button
           type="button"

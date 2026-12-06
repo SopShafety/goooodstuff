@@ -27,7 +27,7 @@ These rules protect the app and the deploy. Follow them on every change.
 | Layout | Mobile-first. Check each screen at about 390 px wide. |
 | Locale | Bangkok context. Prices in THB. Thai phone number formats. |
 | Commits | Conventional Commits: `<type>(<optional-scope>): <description>`, first line at most 100 characters. Example: `feat(booking): add time slot picker`. |
-| Branches | `<type>/<kebab-case-description>`. Example: `feat/booking-time-slots`. Never commit on `main`. |
+| Branches | `<type>/<issue-number>-<kebab-case-description>`. Example: `feat/12-booking-time-slots`. Never commit on `main`. |
 | Types | `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`, `ci`, `chore`, `revert`, `assets`. The same list applies to commits and branches. |
 | Docs | When you add or change a route, update the routes table in `README.md`. |
 
@@ -40,25 +40,25 @@ A change is done only when all of these pass.
 Run all three commands. All must exit with code 0.
 
 ```bash
-npm test                                       # unit tests in tests/unit/ (Vitest)
-npm run build                                  # type check (strict, no unused locals or parameters) + build
-VITE_BASE_PATH=/goooodstuff/ npm run build     # same build as the GitHub Pages deploy
+bun run test                                   # unit tests in tests/unit/ (Vitest)
+bun run build                                  # type check (strict, no unused locals or parameters) + build
+VITE_BASE_PATH=/goooodstuff/ bun run build     # same build as the GitHub Pages deploy
 ```
 
-The project has no linter yet. `npm test` runs only the unit tests. It does not run the integration tests in `tests/integration/`, because they need a live Supabase. The `Quality gate` workflow (`.github/workflows/quality-gate.yml`) runs the unit tests and both builds on every pull request to `main`.
+The project has no linter yet. `bun run test` runs only the unit tests. It does not run the integration tests in `tests/integration/`, because they need a live Supabase. The `Quality gate` workflow (`.github/workflows/quality-gate.yml`) runs the unit tests and both builds on every pull request to `main`.
 
 ### Git hooks
 
-`npm install` sets `core.hooksPath` to `.githooks/`, which turns on two hooks:
+`bun install` sets `core.hooksPath` to `.githooks/`, which turns on two hooks:
 
 - **`pre-commit`** rejects commits on `main` and on branches that do not match `<type>/<kebab-case-description>`.
 - **`commit-msg`** rejects messages that do not follow Conventional Commits. Messages that start with `Merge`, `Revert "`, `fixup!` or `squash!` are allowed.
 
-If the hooks do not run, run `npm run prepare`. Do not bypass them with `--no-verify`.
+If the hooks do not run, run `bun run prepare`. Do not bypass them with `--no-verify`.
 
 ### Manual checks
 
-Run `npm run dev` and check the changed screens:
+Run `bun run dev` and check the changed screens:
 
 - [ ] The screen works at about 390 px wide, with no horizontal scroll.
 - [ ] The browser console shows no errors or React warnings.
@@ -74,6 +74,39 @@ Every pull request uses `.github/pull_request_template.md`. Give evidence for ea
 - [ ] The branch name and commit messages follow the conventions (the git hooks check both).
 - [ ] `README.md` is up to date if routes or setup changed.
 - [ ] `git status` shows no stray files (`dist/`, `.env*`, screenshots).
+
+## Workflow
+
+1. Every change starts from an issue. Agents pick up only issues labelled `ready-for-agent`.
+2. Read the issue, `AGENTS.md`, `GLOSSARY.md` (if it exists), and the ADRs in `docs/adr/` for the area you change.
+3. Name the branch `<type>/<issue-number>-<description>`, for example `feat/12-booking-time-slots`.
+4. Build the change, then pass the [quality gate](#quality-gate).
+5. Open the pull request with a linked issue, as [Link an issue in every pull request](#link-an-issue-in-every-pull-request) says.
+
+### Link an issue in every pull request
+
+Every pull request links at least one issue in its description:
+
+- `Closes #<issue-number>` when the pull request finishes the issue. GitHub then closes the issue on merge.
+- `Refs #<issue-number>` when the pull request is only part of the work.
+
+If no issue exists for the work, create one before you open the pull request. Use the Feature or Bug template (`.github/ISSUE_TEMPLATE/`), and give it acceptance criteria. Then link it.
+
+This rule applies to agents and to people. The `PR issue link` workflow (`.github/workflows/pr-issue-link.yml`) fails a pull request whose description has no issue reference.
+
+### When to write an ADR
+
+Write an architecture decision record (ADR) in `docs/adr/` only when all three of these are true. These are the same criteria that `docs/agents/domain.md` and the `domain-modeling` skill use.
+
+1. **Hard to reverse:** changing the decision later costs real effort.
+2. **Surprising without context:** a future reader would ask "why did they do it this way?"
+3. **A real trade-off:** there were real alternatives, and one was chosen for specific reasons.
+
+Examples for this project: the Supabase backend (`docs/adr/0002-supabase-backend-with-vite-spa.md`), replacing Supabase or `localStorage` as a data store, or changing the hosting target. Most new libraries do not need an ADR.
+
+Name the file `docs/adr/NNNN-slug.md`, numbered in sequence, for example `docs/adr/0004-replace-seat-hold-rule.md`. One paragraph is enough: the context, the decision and the reason.
+
+If your change contradicts an existing ADR, say so in the pull request, and write a new ADR that replaces it.
 
 ## Agent skills
 

@@ -49,7 +49,6 @@ export function PhotoCarousel({
 
   return (
     <div className="relative h-[300px] w-full shrink-0 overflow-hidden bg-ink">
-      {/* Horizontal scroll-snap track */}
       <div
         ref={scrollerRef}
         onScroll={handleScroll}
@@ -73,7 +72,6 @@ export function PhotoCarousel({
         ))}
       </div>
 
-      {/* Top overlay controls */}
       <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex items-center justify-between px-4 pt-4">
         <button
           type="button"
@@ -118,7 +116,6 @@ export function PhotoCarousel({
         </div>
       </div>
 
-      {/* Prev / Next tap controls */}
       {count > 1 && activeIndex > 0 && (
         <button
           type="button"
@@ -140,7 +137,6 @@ export function PhotoCarousel({
         </button>
       )}
 
-      {/* Bottom pagination dots (positioned above rounded sheet overlap) */}
       {count > 1 && (
         <div
           className="absolute inset-x-0 bottom-7 z-10 flex items-center justify-center gap-1.5"

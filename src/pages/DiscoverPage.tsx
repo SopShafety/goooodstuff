@@ -172,12 +172,10 @@ export function DiscoverPage() {
     [hasOtherCategoryActivities]
   );
 
-  // Shell overlays
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [dateOpen, setDateOpen] = useState(false);
 
-  // Discover state
   const [search, setSearch] = useState('');
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const [sheetFilters, setSheetFilters] =
@@ -186,7 +184,6 @@ export function DiscoverPage() {
     hasPersonalizationPrefs ? 'for-you' : 'top-rated'
   );
 
-  // Filtered & sorted listings
   const filteredActivities = useMemo(() => {
     const matching = filterActivitiesList(
       allActivities,
@@ -257,7 +254,6 @@ export function DiscoverPage() {
     setSheetFilters(EMPTY_SHEET_FILTERS);
   };
 
-  // Summary strings
   const dateHeading = selectedDate ? formatDateShort(selectedDate) : 'Any date';
   const categorySummary =
     sheetFilters.categories.length === 0
@@ -268,7 +264,6 @@ export function DiscoverPage() {
 
   return (
     <div className="relative flex flex-1 flex-col overflow-hidden bg-background">
-      {/* Header Bar */}
       <header className="flex shrink-0 items-center justify-between px-4 pb-2.5 pt-3.5">
         <button
           type="button"
@@ -304,7 +299,6 @@ export function DiscoverPage() {
         </button>
       </header>
 
-      {/* Search & Date Row */}
       <div className="flex shrink-0 items-center gap-2.5 px-4 pb-3">
         <div className="relative flex-1">
           <Search
@@ -356,7 +350,6 @@ export function DiscoverPage() {
         </button>
       </div>
 
-      {/* Collapsible Inline Date Strip */}
       {dateOpen && (
         <DateStrip
           selectedDate={selectedDate}
@@ -365,7 +358,6 @@ export function DiscoverPage() {
         />
       )}
 
-      {/* Category Filter Strip */}
       <div
         role="region"
         aria-label="Filter by category"
@@ -414,9 +406,7 @@ export function DiscoverPage() {
         </div>
       </div>
 
-      {/* Scrollable Grid Workspace */}
       <main className="flex-1 overflow-y-auto px-4 pb-8 pt-3.5">
-        {/* Summary & Sort Row */}
         <div className="mb-3.5 flex items-end justify-between gap-3">
           <div className="min-w-0">
             <h2 className="gs-title text-[22px] leading-tight text-foreground">
@@ -445,7 +435,6 @@ export function DiscoverPage() {
           </div>
         </div>
 
-        {/* Loading, Error, or Live 2-Column Grid */}
         {listingsLoading ? (
           <div
             className="grid grid-cols-2 gap-3.5"
@@ -497,10 +486,8 @@ export function DiscoverPage() {
         )}
       </main>
 
-      {/* Navigation Drawer */}
       <NavDrawer open={drawerOpen} onClose={() => setDrawerOpen(false)} />
 
-      {/* Filters Bottom Sheet */}
       <FiltersSheet
         open={filtersOpen}
         filters={sheetFilters}

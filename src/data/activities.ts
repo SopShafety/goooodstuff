@@ -23,10 +23,7 @@ export const ALL_CATEGORIES: ActivityCategory[] = [
   'Social',
 ];
 
-/**
- * Curated Bangkok photography presets for the Host CoverPhotoPicker gallery.
- * Live public Listings on Discover are loaded from Postgres (never hardcoded here).
- */
+// Discover Listings load from Postgres; these presets only feed the CoverPhotoPicker gallery
 export const PRESET_COVER_PHOTOS: PresetCoverPhoto[] = [
   {
     key: 'pottery-0',
@@ -267,7 +264,6 @@ export function createDiscoverDateItem(iso: string): DiscoverDateItem {
   };
 }
 
-/** Builds a rolling strip of upcoming Bangkok dates starting today */
 export function buildDiscoverDates(
   days = 7,
   baseDate: Date = new Date()
@@ -302,14 +298,12 @@ export function formatCancellationPolicyLabel(
   return policy;
 }
 
-/** Formats '2026-08-21' -> 'Fri, 21 Aug' */
 export function formatDateShort(iso: string): string {
   const d = parseIsoDate(iso);
   if (!d) return iso;
   return `${WEEKDAYS_SHORT[d.getDay()]}, ${d.getDate()} ${MONTHS_SHORT[d.getMonth()]}`;
 }
 
-/** Formats '2026-08-21' -> 'Friday, 21 August 2026' */
 export function formatDateLong(iso: string): string {
   const d = parseIsoDate(iso);
   if (!d) return iso;
@@ -325,7 +319,6 @@ export function formatDateLong(iso: string): string {
   return `${weekdaysLong[d.getDay()]}, ${d.getDate()} ${MONTHS_LONG[d.getMonth()]} ${d.getFullYear()}`;
 }
 
-/** Formats '2026-12-08' + '14:00' -> 'Tue 14:00' */
 export function formatSessionBadge(dateIso: string, time: string): string {
   const d = parseIsoDate(dateIso);
   if (!d) return time;

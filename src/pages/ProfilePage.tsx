@@ -144,7 +144,6 @@ export default function ProfilePage() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col bg-background">
-      {/* Header */}
       <header className="relative flex shrink-0 items-center justify-center px-5 pb-3 pt-5">
         <button
           type="button"
@@ -157,9 +156,7 @@ export default function ProfilePage() {
         <h1 className="gs-title text-[26px] text-foreground">My Profile</h1>
       </header>
 
-      {/* Scrollable body */}
       <div className="flex-1 space-y-6 overflow-y-auto px-5 pb-10 pt-3">
-        {/* Identity block matching prototype */}
         <section className="flex flex-col items-center text-center">
           <div className="flex h-20 w-20 items-center justify-center rounded-full bg-secondary text-foreground">
             <User size={30} strokeWidth={1.9} />
@@ -205,7 +202,6 @@ export default function ProfilePage() {
             </div>
           )}
 
-          {/* Compact stats */}
           <div className="mt-5 grid w-full grid-cols-3 gap-2.5">
             <Link
               to="/bookings"
@@ -242,7 +238,6 @@ export default function ProfilePage() {
           </div>
         </section>
 
-        {/* Contact & Account Details */}
         <section aria-label="Contact Details">
           <div className="flex items-baseline justify-between">
             <h3 className="text-[15px] font-bold text-foreground">
@@ -335,7 +330,6 @@ export default function ProfilePage() {
           )}
         </section>
 
-        {/* Your Interests */}
         <section aria-label="Your Interests">
           <div className="flex items-baseline justify-between">
             <h3 className="text-[15px] font-bold text-foreground">
@@ -394,7 +388,6 @@ export default function ProfilePage() {
           </div>
         </section>
 
-        {/* Favorite Neighborhoods */}
         <section aria-label="Favorite Neighborhoods">
           <div className="flex items-baseline justify-between">
             <h3 className="text-[15px] font-bold text-foreground">
@@ -454,7 +447,6 @@ export default function ProfilePage() {
           </div>
         </section>
 
-        {/* Saved Activities */}
         <section aria-label="Saved Activities">
           <div className="flex items-baseline justify-between">
             <h3 className="text-[15px] font-bold text-foreground">
@@ -555,7 +547,6 @@ export default function ProfilePage() {
           )}
         </section>
 
-        {/* Sign out / Re-try auth shortcut */}
         <section className="border-t border-border pt-5">
           <button
             type="button"

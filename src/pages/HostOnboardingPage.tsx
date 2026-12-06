@@ -106,7 +106,6 @@ export function HostOnboardingPage() {
   const [otherCategorySelected, setOtherCategorySelected] = useState(false);
   const [customCategoryText, setCustomCategoryText] = useState('');
 
-  // Inline Email OTP auth state when Supabase is configured and user is not signed in
   const [authEmail, setAuthEmail] = useState('');
   const [otpCode, setOtpCode] = useState('');
   const [otpSent, setOtpSent] = useState(false);
@@ -115,13 +114,11 @@ export function HostOnboardingPage() {
   const [authError, setAuthError] = useState<string | null>(null);
   const [authInfo, setAuthInfo] = useState<string | null>(null);
 
-  // Submission state for persisting profile + Studio application
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submittedStatus, setSubmittedStatus] =
     useState<StudioVerificationStatus>('pending');
 
-  // Pre-fill Host fields from Supabase profile when authenticated
   useEffect(() => {
     if (!dbProfile || hydratedProfileRef.current) return;
     hydratedProfileRef.current = true;
@@ -133,7 +130,6 @@ export function HostOnboardingPage() {
     }
   }, [dbProfile]);
 
-  // Pre-fill existing Studio details (supports editing/resubmitting after rejection)
   useEffect(() => {
     if (!dbStudio || hydratedStudioRef.current) return;
     hydratedStudioRef.current = true;
@@ -360,12 +356,10 @@ export function HostOnboardingPage() {
 
     return (
       <main className="flex min-h-0 flex-1 flex-col items-center justify-between overflow-y-auto bg-[var(--brand)] px-6 pb-8 pt-8 text-[var(--brand-foreground)]">
-        {/* Top white brand logo */}
         <div className="mt-1 flex shrink-0 flex-col items-center">
           <GooodStuffLogo color="white" size="md" showTagline />
         </div>
 
-        {/* Hero illustration + Host Verification confirmation */}
         <div className="my-auto flex flex-col items-center py-2">
           <CatOnHillIllustration className="h-auto w-[224px] max-w-full" />
 
@@ -394,7 +388,6 @@ export function HostOnboardingPage() {
               : 'Your Studio is submitted for one-time Host Verification. You can draft your first workshop right away — it will be ready to publish once approved!'}
           </p>
 
-          {/* Compact dark-tinted studio summary pills */}
           {visiblePills.length > 0 && (
             <div
               aria-label="Your studio summary"
@@ -429,7 +422,6 @@ export function HostOnboardingPage() {
           )}
         </div>
 
-        {/* Bottom CTAs */}
         <div className="flex w-full shrink-0 flex-col items-center gap-3 pt-4">
           <button
             type="button"
@@ -466,7 +458,6 @@ export function HostOnboardingPage() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col bg-background">
-      {/* Host Flow Top Bar (Steps 1–3) */}
       <header className="shrink-0 px-5 pb-3 pt-5">
         <div className="flex items-center justify-between gap-3">
           <button
@@ -503,7 +494,6 @@ export function HostOnboardingPage() {
           )}
         </div>
 
-        {/* Slim animated neon-green progress bar */}
         <div
           role="progressbar"
           aria-label="Host sign up progress"
@@ -519,7 +509,6 @@ export function HostOnboardingPage() {
         </div>
       </header>
 
-      {/* Optional rejection note banner when updating a previously rejected Studio */}
       {step === 2 &&
         dbStudio?.verification_status === 'rejected' &&
         dbStudio.rejection_note && (
@@ -540,7 +529,6 @@ export function HostOnboardingPage() {
           </div>
         )}
 
-      {/* Submission error banner */}
       {submitError && (
         <div
           role="alert"
@@ -551,7 +539,6 @@ export function HostOnboardingPage() {
         </div>
       )}
 
-      {/* Active Step Body */}
       {step === 1 &&
         (authLoading && isSupabaseConfigured ? (
           <div className="flex flex-1 flex-col items-center justify-center px-6 py-10 text-center">

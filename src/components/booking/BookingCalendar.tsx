@@ -6,7 +6,6 @@ import type { Session } from '../../types';
 interface BookingCalendarProps {
   /** Map of ISO date (YYYY-MM-DD) -> available time slots */
   slots: Record<string, string[]>;
-  /** Optional real Postgres Sessions for live open/full day indicators */
   sessions?: Session[];
   selectedDate: string;
   onSelectDate: (isoDate: string) => void;
@@ -163,7 +162,6 @@ export function BookingCalendar({
         </div>
       </div>
 
-      {/* Weekday header */}
       <div className="mt-3 grid grid-cols-7 gap-1.5 text-center">
         {WEEKDAYS.map((dayLabel) => (
           <span
@@ -175,7 +173,6 @@ export function BookingCalendar({
         ))}
       </div>
 
-      {/* Day cells */}
       <div className="mt-2 grid grid-cols-7 gap-1.5">
         {cells.map((cell, idx) => {
           if (cell.day === null || !cell.iso) {
