@@ -1,21 +1,33 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
+  AlertCircle,
   ArrowRight,
   CheckCircle2,
+  Clock,
   ExternalLink,
+  Loader2,
   Menu,
   Pause,
   Pencil,
   Play,
   Plus,
   QrCode,
+  ShieldAlert,
   Sparkles,
   Store,
   Trash2,
   Users,
+  X,
 } from 'lucide-react';
 import { useAppStore } from '../../store/AppStoreContext';
+import { useAuth } from '../../store/AuthContext';
+import { isSupabaseConfigured, type StudioRow } from '../../lib/supabase';
+import {
+  deleteListing,
+  fetchMyStudioListings,
+  toggleListingStatus,
+} from '../../services/hostListingsService';
 import { formatPrice } from '../../data/activities';
 import { NavDrawer } from '../../components/NavDrawer';
 import {
@@ -24,21 +36,77 @@ import {
 } from '../../components/CategoryIcon';
 import { DeleteWorkshopModal } from '../../components/host/DeleteWorkshopModal';
 import { createActivityNavState } from '../../utils/navigation';
-import type { Activity } from '../../types';
+import type { Activity, Listing } from '../../types';
 
 type StatusFilter = 'all' | 'published' | 'paused';
 
+function getCancellationChipLabel(workshop: Activity): string {
+  if (
+    workshop.cancellationPolicyCode === 'non_refundable' ||
+    /non-refundable/i.test(workshop.cancellationPolicy)
+  ) {
+    return 'Non-refundable';
+  }
+  return '24h free cancel';
+}
+
 export default function HostDashboardPage() {
   const {
-    hostWorkshops,
+    hostWorkshops: localHostWorkshops,
     getBookingsForActivity,
-    toggleHostWorkshopStatus,
-    deleteHostWorkshop,
+    toggleHostWorkshopStatus: toggleLocalWorkshopStatus,
+    deleteHostWorkshop: deleteLocalWorkshop,
+    refreshPublicListings,
+    showToast,
   } = useAppStore();
+  const { user, dbStudio, authLoading } = useAuth();
 
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [filter, setFilter] = useState<StatusFilter>('all');
   const [workshopToDelete, setWorkshopToDelete] = useState<Activity | null>(null);
+
+  const [dbListings, setDbListings] = useState<Listing[]>([]);
+  const [studio, setStudio] = useState<StudioRow | null>(dbStudio);
+  const [loading, setLoading] = useState<boolean>(isSupabaseConfigured);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [busyListingId, setBusyListingId] = useState<string | null>(null);
+
+  const loadHostStudio = useCallback(async () => {
+    if (!isSupabaseConfigured) {
+      setLoading(false);
+      return;
+    }
+    if (authLoading) return;
+    if (!user) {
+      setStudio(null);
+      setDbListings([]);
+      setLoading(false);
+      return;
+    }
+
+    setLoading(true);
+    const result = await fetchMyStudioListings();
+    if (result.error) {
+      setActionError(result.error);
+    } else {
+      setStudio(result.studio);
+      setDbListings(result.listings);
+    }
+    setLoading(false);
+  }, [authLoading, user]);
+
+  useEffect(() => {
+    void loadHostStudio();
+  }, [loadHostStudio]);
+
+  // Keep studio synced with AuthContext if updated during onboarding
+  useEffect(() => {
+    if (dbStudio && !studio) {
+      setStudio(dbStudio);
+    }
+  }, [dbStudio, studio]);
+
+  const hostWorkshops = isSupabaseConfigured ? dbListings : localHostWorkshops;
 
   const counts = useMemo(() => {
     const published = hostWorkshops.filter((w) => w.status !== 'paused').length;
@@ -58,8 +126,16 @@ export default function HostDashboardPage() {
     return hostWorkshops.filter((w) => w.status === 'paused');
   }, [hostWorkshops, filter]);
 
-  const getGuestMetrics = (slug: string) => {
-    const activityBookings = getBookingsForActivity(slug);
+  const getGuestMetrics = (workshop: Activity) => {
+    if (isSupabaseConfigured && Array.isArray(workshop.sessions)) {
+      const bookedGuests = workshop.sessions.reduce(
+        (sum, s) => sum + (s.bookedSeats || 0),
+        0
+      );
+      return { bookedGuests, checkedInGuests: 0 };
+    }
+
+    const activityBookings = getBookingsForActivity(workshop.slug);
     let bookedGuests = 0;
     let checkedInGuests = 0;
 
@@ -76,12 +152,66 @@ export default function HostDashboardPage() {
   };
 
   const deleteModalGuestCount = workshopToDelete
-    ? getGuestMetrics(workshopToDelete.slug).bookedGuests
+    ? getGuestMetrics(workshopToDelete).bookedGuests
     : 0;
 
-  const handleConfirmDelete = (slug: string) => {
-    deleteHostWorkshop(slug);
+  const handleToggleStatus = async (workshop: Activity) => {
+    setActionError(null);
+    if (!isSupabaseConfigured) {
+      toggleLocalWorkshopStatus(workshop.slug);
+      return;
+    }
+
+    if (!workshop.id) return;
+    const nextStatus = workshop.status === 'paused' ? 'published' : 'paused';
+    setBusyListingId(workshop.id);
+
+    const { listing, error } = await toggleListingStatus(workshop.id, nextStatus);
+    setBusyListingId(null);
+
+    if (error || !listing) {
+      const msg = error || 'Unable to update listing status.';
+      setActionError(msg);
+      showToast(msg);
+      return;
+    }
+
+    setDbListings((prev) =>
+      prev.map((item) => (item.id === listing.id ? listing : item))
+    );
+    await refreshPublicListings();
+    showToast(
+      nextStatus === 'published'
+        ? 'Workshop published to Discover'
+        : 'Workshop paused'
+    );
+  };
+
+  const handleConfirmDelete = async (slug: string) => {
+    setActionError(null);
+    if (!isSupabaseConfigured) {
+      deleteLocalWorkshop(slug);
+      setWorkshopToDelete(null);
+      return;
+    }
+
+    const target = dbListings.find((w) => w.slug === slug);
     setWorkshopToDelete(null);
+    if (!target?.id) return;
+
+    setBusyListingId(target.id);
+    const { error } = await deleteListing(target.id);
+    setBusyListingId(null);
+
+    if (error) {
+      setActionError(error);
+      showToast(error);
+      return;
+    }
+
+    setDbListings((prev) => prev.filter((item) => item.id !== target.id));
+    await refreshPublicListings();
+    showToast('Workshop deleted');
   };
 
   const filterTabs: Array<{ id: StatusFilter; label: string; count: number }> = [
@@ -89,6 +219,11 @@ export default function HostDashboardPage() {
     { id: 'published', label: 'Published', count: counts.published },
     { id: 'paused', label: 'Paused', count: counts.paused },
   ];
+
+  const verificationStatus = studio?.verification_status;
+  const needsAuth = isSupabaseConfigured && !authLoading && !user;
+  const needsStudioOnboarding =
+    isSupabaseConfigured && !authLoading && !loading && Boolean(user) && !studio;
 
   return (
     <div className="flex min-h-0 flex-1 flex-col bg-background">
@@ -106,7 +241,7 @@ export default function HostDashboardPage() {
         <h1 className="gs-title text-[26px] text-foreground">Host Studio</h1>
 
         <Link
-          to="/host/new"
+          to={needsStudioOnboarding ? '/onboarding/host' : '/host/new'}
           className="inline-flex h-10 items-center gap-1 rounded-full bg-brand px-3.5 text-[12px] font-extrabold uppercase tracking-wider text-brand-foreground shadow-xs transition hover:brightness-95 active:scale-95"
         >
           <Plus size={15} strokeWidth={2.75} />
@@ -114,8 +249,125 @@ export default function HostDashboardPage() {
         </Link>
       </header>
 
+      {/* Studio Verification Status Banner */}
+      {isSupabaseConfigured && verificationStatus === 'pending' && (
+        <div className="shrink-0 px-5 pb-2.5">
+          <div
+            role="status"
+            className="flex items-start gap-2.5 rounded-2xl border border-amber-300/80 bg-amber-50 px-3.5 py-3 text-[12px] leading-relaxed text-amber-950"
+          >
+            <Clock size={16} className="mt-0.5 shrink-0 text-amber-700" />
+            <p className="font-semibold">
+              Host Verification pending — you can draft workshops now and
+              publish once approved
+            </p>
+          </div>
+        </div>
+      )}
+
+      {isSupabaseConfigured && verificationStatus === 'rejected' && (
+        <div className="shrink-0 px-5 pb-2.5">
+          <div
+            role="alert"
+            className="rounded-2xl border border-destructive/30 bg-destructive/5 px-3.5 py-3 text-[12px] leading-relaxed text-foreground"
+          >
+            <div className="flex items-start gap-2.5">
+              <ShieldAlert
+                size={16}
+                className="mt-0.5 shrink-0 text-destructive"
+              />
+              <div className="min-w-0 flex-1">
+                <p className="font-bold text-destructive">
+                  Host Verification needs updates
+                </p>
+                {studio?.rejection_note && (
+                  <p className="mt-1 text-foreground/85">
+                    {studio.rejection_note}
+                  </p>
+                )}
+                <Link
+                  to="/onboarding/host"
+                  className="mt-2 inline-flex items-center gap-1 font-bold text-ink underline underline-offset-2 hover:opacity-80"
+                >
+                  <span>Update Studio in Host Onboarding</span>
+                  <ArrowRight size={12} />
+                </Link>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Action / Mutation Error Banner */}
+      {actionError && (
+        <div className="shrink-0 px-5 pb-2.5">
+          <div
+            role="alert"
+            className="flex items-start gap-2.5 rounded-2xl border border-destructive/30 bg-destructive/5 px-3.5 py-2.5 text-[12px] font-semibold text-destructive"
+          >
+            <AlertCircle size={15} className="mt-0.5 shrink-0" />
+            <p className="flex-1">{actionError}</p>
+            <button
+              type="button"
+              onClick={() => setActionError(null)}
+              aria-label="Dismiss error"
+              className="shrink-0 rounded-full p-0.5 hover:bg-destructive/10"
+            >
+              <X size={14} />
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Main Content */}
-      {hostWorkshops.length === 0 ? (
+      {loading || (isSupabaseConfigured && authLoading) ? (
+        <div className="flex flex-1 flex-col items-center justify-center px-5 pb-10 text-center">
+          <Loader2 size={28} className="animate-spin text-muted-foreground" />
+          <p className="mt-3 text-[13px] font-semibold text-muted-foreground">
+            Loading your Host Studio...
+          </p>
+        </div>
+      ) : needsAuth ? (
+        <div className="flex flex-1 flex-col items-center justify-center overflow-y-auto px-5 pb-10 pt-2">
+          <div className="w-full rounded-[32px] border border-border bg-secondary/45 px-6 py-9 text-center">
+            <h2 className="gs-title text-[30px] leading-[1.06] text-foreground">
+              Sign in to manage your Studio
+            </h2>
+            <p className="mx-auto mt-3 max-w-[280px] text-[14px] leading-relaxed text-muted-foreground">
+              Sign in to draft workshops, manage sessions, and track guest
+              bookings in Bangkok.
+            </p>
+            <Link
+              to="/login"
+              className="gs-btn mt-7 w-full bg-brand px-6 text-brand-foreground shadow-sm hover:brightness-[0.98]"
+            >
+              SIGN IN
+            </Link>
+          </div>
+        </div>
+      ) : needsStudioOnboarding ? (
+        <div className="flex flex-1 flex-col items-center justify-center overflow-y-auto px-5 pb-10 pt-2">
+          <div className="w-full rounded-[32px] border border-border bg-secondary/45 px-6 py-9 text-center">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-brand/25 px-3 py-1 text-[11px] font-extrabold uppercase tracking-[0.12em] text-brand-foreground">
+              <Sparkles size={12} />
+              HOST ONBOARDING
+            </span>
+            <h2 className="gs-title mt-5 text-[30px] leading-[1.06] text-foreground">
+              Set up your Studio first
+            </h2>
+            <p className="mx-auto mt-3 max-w-[285px] text-[14px] leading-relaxed text-muted-foreground">
+              Tell us your Studio name and Bangkok neighborhood to start
+              drafting workshops.
+            </p>
+            <Link
+              to="/onboarding/host"
+              className="gs-btn mt-7 w-full bg-brand px-6 text-brand-foreground shadow-sm hover:brightness-[0.98]"
+            >
+              START HOST ONBOARDING
+            </Link>
+          </div>
+        </div>
+      ) : hostWorkshops.length === 0 ? (
         /* Empty State */
         <div className="flex flex-1 flex-col items-center justify-center overflow-y-auto px-5 pb-10 pt-2">
           <div className="w-full rounded-[32px] border border-border bg-secondary/45 px-6 py-9 text-center">
@@ -224,14 +476,18 @@ export default function HostDashboardPage() {
               <div className="space-y-4">
                 {filteredWorkshops.map((workshop) => {
                   const isPaused = workshop.status === 'paused';
-                  const { bookedGuests, checkedInGuests } = getGuestMetrics(
-                    workshop.slug
+                  const isFree = workshop.price === 0;
+                  const isBusy = Boolean(
+                    workshop.id && busyListingId === workshop.id
                   );
+                  const { bookedGuests, checkedInGuests } =
+                    getGuestMetrics(workshop);
                   const coverUrl = workshop.images[0]?.url ?? '';
+                  const policyChip = getCancellationChipLabel(workshop);
 
                   return (
                     <article
-                      key={workshop.slug}
+                      key={workshop.id ?? workshop.slug}
                       className="rounded-3xl border border-border bg-white p-4 shadow-xs"
                     >
                       {/* Top row */}
@@ -276,6 +532,16 @@ export default function HostDashboardPage() {
                                 Published
                               </span>
                             )}
+
+                            {isFree && (
+                              <span className="inline-flex items-center rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-extrabold text-emerald-700">
+                                Free
+                              </span>
+                            )}
+
+                            <span className="inline-flex items-center rounded-full border border-border bg-secondary/50 px-2 py-0.5 text-[10px] font-bold text-muted-foreground">
+                              {policyChip}
+                            </span>
 
                             {Boolean(workshop.promptPayQr?.qrImageUrl) && (
                               <span className="inline-flex items-center gap-1 rounded-full bg-[#113566]/10 px-2 py-0.5 text-[11px] font-bold text-[#113566]">
@@ -344,19 +610,26 @@ export default function HostDashboardPage() {
 
                         <button
                           type="button"
-                          onClick={() => toggleHostWorkshopStatus(workshop.slug)}
+                          disabled={isBusy}
+                          onClick={() => void handleToggleStatus(workshop)}
                           aria-label={
                             isPaused
                               ? `Publish ${workshop.title}`
                               : `Pause ${workshop.title}`
                           }
-                          className={`inline-flex h-10 items-center justify-center gap-1 rounded-full border px-3 text-[12px] font-bold transition active:scale-95 ${
+                          className={`inline-flex h-10 items-center justify-center gap-1 rounded-full border px-3 text-[12px] font-bold transition active:scale-95 disabled:opacity-50 ${
                             isPaused
                               ? 'border-brand/60 bg-brand/20 text-brand-foreground hover:bg-brand/30'
                               : 'border-border bg-card text-foreground hover:bg-secondary'
                           }`}
                         >
-                          {isPaused ? <Play size={12} /> : <Pause size={12} />}
+                          {isBusy ? (
+                            <Loader2 size={12} className="animate-spin" />
+                          ) : isPaused ? (
+                            <Play size={12} />
+                          ) : (
+                            <Pause size={12} />
+                          )}
                           <span>{isPaused ? 'Publish' : 'Pause'}</span>
                         </button>
                       </div>
@@ -374,9 +647,10 @@ export default function HostDashboardPage() {
 
                         <button
                           type="button"
+                          disabled={isBusy}
                           onClick={() => setWorkshopToDelete(workshop)}
                           aria-label={`Delete ${workshop.title}`}
-                          className="inline-flex items-center gap-1 rounded-full px-2 py-1 text-[12px] font-semibold text-muted-foreground transition hover:bg-destructive/10 hover:text-destructive"
+                          className="inline-flex items-center gap-1 rounded-full px-2 py-1 text-[12px] font-semibold text-muted-foreground transition hover:bg-destructive/10 hover:text-destructive disabled:opacity-50"
                         >
                           <Trash2 size={13} />
                           <span>Delete</span>
@@ -399,7 +673,7 @@ export default function HostDashboardPage() {
         workshop={workshopToDelete}
         activeGuestCount={deleteModalGuestCount}
         onClose={() => setWorkshopToDelete(null)}
-        onConfirm={handleConfirmDelete}
+        onConfirm={(s) => void handleConfirmDelete(s)}
       />
     </div>
   );

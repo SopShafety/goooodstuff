@@ -9,6 +9,8 @@ import {
   X,
 } from 'lucide-react';
 import { PRESET_COVER_PHOTOS } from '../../data/activities';
+import { isSupabaseConfigured } from '../../lib/supabase';
+import { uploadListingAsset } from '../../services/hostListingsService';
 import type { ActivityImage } from '../../types';
 
 type PickerTab = 'preset' | 'url' | 'upload';
@@ -202,11 +204,26 @@ export function CoverPhotoPicker({
     setIsUploading(true);
     try {
       const dataUrl = await compressImageToDataUrl(file);
+      let finalUrl = dataUrl;
+      if (isSupabaseConfigured) {
+        const uploaded = await uploadListingAsset(
+          'listing-covers',
+          dataUrl,
+          file.name
+        );
+        if (uploaded.error || !uploaded.url) {
+          setUploadError(
+            uploaded.error || 'Failed to upload cover photo to storage.'
+          );
+          return;
+        }
+        finalUrl = uploaded.url;
+      }
       const cleanName = file.name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ');
       onChange([
         ...images,
         {
-          url: dataUrl,
+          url: finalUrl,
           alt: cleanName || 'Uploaded workshop photo',
         },
       ]);
@@ -452,7 +469,9 @@ export function CoverPhotoPicker({
               </div>
               <p className="mt-2.5 text-[13px] font-bold text-foreground">
                 {isUploading
-                  ? 'Optimizing photo...'
+                  ? isSupabaseConfigured
+                    ? 'Uploading photo...'
+                    : 'Optimizing photo...'
                   : canAddMore
                     ? 'Tap to choose a photo from device'
                     : `Maximum ${MAX_PHOTOS} photos added`}

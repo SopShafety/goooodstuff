@@ -1,18 +1,32 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
+  AlertCircle,
   ArrowLeft,
   ChevronDown,
   ChevronUp,
+  Clock,
+  Loader2,
   Minus,
   Plus,
+  ShieldCheck,
   Sparkles,
   Trash2,
 } from 'lucide-react';
 import { useAppStore } from '../../store/AppStoreContext';
+import { useAuth } from '../../store/AuthContext';
+import { isSupabaseConfigured, type StudioRow } from '../../lib/supabase';
+import { fetchMyStudio } from '../../services/studioService';
+import {
+  createListingWithSessions,
+  fetchMyListingBySlug,
+  updateListingWithSessions,
+} from '../../services/hostListingsService';
 import {
   ALL_CATEGORIES,
+  DISCOVER_DATES,
   PRESET_COVER_PHOTOS,
+  formatCancellationPolicyLabel,
   formatPrice,
 } from '../../data/activities';
 import { CategoryIcon } from '../../components/CategoryIcon';
@@ -26,9 +40,11 @@ import {
 import { PromptPayQrUploader } from '../../components/host/PromptPayQrUploader';
 import { SlotBuilder } from '../../components/host/SlotBuilder';
 import type {
+  Activity,
   ActivityAboutStep,
   ActivityCategory,
   ActivityImage,
+  CancellationPolicy,
   CreateHostWorkshopInput,
   PromptPayQrConfig,
   WorkshopStatus,
@@ -44,23 +60,85 @@ const DURATION_OPTIONS = [
   { hours: 4, label: '4 hrs' },
 ];
 
-const DEFAULT_SLOTS: Record<string, string[]> = {
-  '2026-08-20': ['14:00'],
-  '2026-08-22': ['10:00'],
-};
+const CANCELLATION_OPTIONS: Array<{
+  value: CancellationPolicy;
+  label: string;
+  helper: string;
+}> = [
+  {
+    value: 'free_24h',
+    label: '24h Free Cancellation',
+    helper: 'Guests can self-cancel up to 24 hours before session start.',
+  },
+  {
+    value: 'non_refundable',
+    label: 'Non-refundable',
+    helper: 'Bookings are final once confirmed — no self-cancellation refunds.',
+  },
+];
+
+function buildDefaultSlots(): Record<string, string[]> {
+  const firstDate = DISCOVER_DATES[1]?.iso ?? DISCOVER_DATES[0]?.iso ?? '2026-12-07';
+  const secondDate = DISCOVER_DATES[3]?.iso ?? DISCOVER_DATES[2]?.iso ?? firstDate;
+  if (secondDate === firstDate) {
+    return { [firstDate]: ['10:00', '14:00'] };
+  }
+  return {
+    [firstDate]: ['14:00'],
+    [secondDate]: ['10:00'],
+  };
+}
+
+function extractEditableSlots(workshop: Activity): Record<string, string[]> {
+  if (Array.isArray(workshop.sessions) && workshop.sessions.length > 0) {
+    const derived: Record<string, string[]> = {};
+    for (const session of workshop.sessions) {
+      if (session.status === 'cancelled') continue;
+      if (!derived[session.dateIso]) {
+        derived[session.dateIso] = [];
+      }
+      if (!derived[session.dateIso].includes(session.startTime)) {
+        derived[session.dateIso].push(session.startTime);
+      }
+    }
+    for (const key of Object.keys(derived)) {
+      derived[key].sort();
+    }
+    if (Object.keys(derived).length > 0) {
+      return derived;
+    }
+  }
+  return { ...workshop.slots };
+}
+
+function resolveInitialCancellationPolicy(
+  workshop?: Activity
+): CancellationPolicy {
+  if (!workshop) return 'free_24h';
+  if (workshop.cancellationPolicyCode === 'non_refundable') {
+    return 'non_refundable';
+  }
+  if (/non-refundable/i.test(workshop.cancellationPolicy)) {
+    return 'non_refundable';
+  }
+  return 'free_24h';
+}
 
 const DEFAULT_STEPS: ActivityAboutStep[] = [
   {
     title: 'Welcome & intro',
-    description: 'Settle in with iced tea, meet the group, and get an overview of tools and materials.',
+    description:
+      'Settle in with iced tea, meet the group, and get an overview of tools and materials.',
   },
   {
     title: 'Hands-on session',
-    description: 'Guided step-by-step practice at your own pace with 1-on-1 tips from your host.',
+    description:
+      'Guided step-by-step practice at your own pace with 1-on-1 tips from your host.',
   },
   {
     title: 'Wrap-up & share',
-    description: 'Finish your creation, snap photos, and take home everything you made.',
+    description:
+      'Finish your creation, snap photos, and take home everything you made.',
   },
 ];
 
@@ -83,6 +161,7 @@ interface FormErrors {
   meetingPoint?: string;
   price?: string;
   slots?: string;
+  promptPayQr?: string;
 }
 
 export default function HostWorkshopFormPage() {
@@ -93,19 +172,79 @@ export default function HostWorkshopFormPage() {
     getActivity,
     createHostWorkshop,
     updateHostWorkshop,
+    refreshPublicListings,
+    showToast,
   } = useAppStore();
+  const { user, dbStudio, authLoading } = useAuth();
 
   const isEditMode = Boolean(slug);
-  const existingWorkshop = useMemo(
-    () => (isEditMode ? getActivity(slug) : undefined),
+
+  const [dbStudioState, setDbStudioState] = useState<StudioRow | null>(dbStudio);
+  const [dbListing, setDbListing] = useState<Activity | null>(null);
+  const [loadingInitial, setLoadingInitial] = useState<boolean>(
+    isSupabaseConfigured
+  );
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  // Load live Studio (and existing Listing in edit mode) from Postgres when Supabase is configured
+  useEffect(() => {
+    if (!isSupabaseConfigured) {
+      setLoadingInitial(false);
+      return;
+    }
+    if (authLoading) return;
+    if (!user) {
+      setLoadingInitial(false);
+      return;
+    }
+
+    let cancelled = false;
+    setLoadingInitial(true);
+
+    const run = async () => {
+      if (isEditMode && slug) {
+        const res = await fetchMyListingBySlug(slug);
+        if (cancelled) return;
+        setDbStudioState(res.studio ?? dbStudio);
+        setDbListing(res.listing);
+      } else {
+        const res = await fetchMyStudio();
+        if (cancelled) return;
+        setDbStudioState(res.studio ?? dbStudio);
+      }
+      if (!cancelled) {
+        setLoadingInitial(false);
+      }
+    };
+
+    void run();
+    return () => {
+      cancelled = true;
+    };
+  }, [isEditMode, slug, user, authLoading, dbStudio]);
+
+  const localWorkshop = useMemo(
+    () => (isEditMode && !isSupabaseConfigured ? getActivity(slug) : undefined),
     [isEditMode, getActivity, slug]
   );
 
+  const existingWorkshop = isSupabaseConfigured
+    ? (dbListing ?? undefined)
+    : localWorkshop;
+
+  const activeStudio = dbStudioState ?? dbStudio;
+  const studioVerificationStatus =
+    activeStudio?.verification_status ?? profile.studioVerificationStatus;
+  const isStudioApproved =
+    !isSupabaseConfigured || studioVerificationStatus === 'approved';
+
   const defaultStudioName =
+    activeStudio?.name?.trim() ||
     profile.studioName?.trim() ||
     (profile.name?.trim() ? `${profile.name.trim()}'s Studio` : 'Panisara Studio');
 
-  const defaultHostBio = profile.hostBio?.trim() || '';
+  const defaultHostBio = activeStudio?.bio?.trim() || profile.hostBio?.trim() || '';
 
   const presetInterests = (profile.interests ?? []).filter((cat) =>
     ALL_CATEGORIES.includes(cat)
@@ -122,7 +261,10 @@ export default function HostWorkshopFormPage() {
     ? firstCustomProfileCategory
     : '';
 
-  const defaultNeighborhood = profile.savedAreas?.[0]?.trim() || 'Ari';
+  const defaultNeighborhood =
+    activeStudio?.primary_neighborhood?.trim() ||
+    profile.savedAreas?.[0]?.trim() ||
+    'Ari';
 
   const initialNeighborhoodRaw =
     existingWorkshop?.neighborhood ?? defaultNeighborhood;
@@ -191,8 +333,12 @@ export default function HostWorkshopFormPage() {
   const [maxGroupSize, setMaxGroupSize] = useState(
     existingWorkshop?.maxGroupSize ?? 8
   );
+  const [cancellationPolicy, setCancellationPolicy] =
+    useState<CancellationPolicy>(() =>
+      resolveInitialCancellationPolicy(existingWorkshop)
+    );
   const [slots, setSlots] = useState<Record<string, string[]>>(() =>
-    existingWorkshop ? { ...existingWorkshop.slots } : { ...DEFAULT_SLOTS }
+    existingWorkshop ? extractEditableSlots(existingWorkshop) : buildDefaultSlots()
   );
   const [promptPayQr, setPromptPayQr] = useState<PromptPayQrConfig | null>(() =>
     existingWorkshop?.promptPayQr ? { ...existingWorkshop.promptPayQr } : null
@@ -211,7 +357,8 @@ export default function HostWorkshopFormPage() {
       : [...DEFAULT_INCLUDED]
   );
   const [takeHome, setTakeHome] = useState(
-    existingWorkshop?.about.takeHome ?? 'Your finished piece & printed studio guide'
+    existingWorkshop?.about.takeHome ??
+      'Your finished piece & printed studio guide'
   );
   const [goodToKnow, setGoodToKnow] = useState<string[]>(() =>
     existingWorkshop?.about.goodToKnow?.length
@@ -227,8 +374,30 @@ export default function HostWorkshopFormPage() {
   const locationRef = useRef<HTMLElement>(null);
   const pricingRef = useRef<HTMLElement>(null);
   const scheduleRef = useRef<HTMLElement>(null);
+  const promptPayRef = useRef<HTMLElement>(null);
   const customCategoryInputRef = useRef<HTMLInputElement>(null);
   const shouldFocusCustomCategoryRef = useRef(false);
+
+  // Booked counts map for SlotBuilder session protection
+  const bookedCountsBySlot = useMemo(() => {
+    const map: Record<string, number> = {};
+    for (const s of existingWorkshop?.sessions ?? []) {
+      if (s.status === 'cancelled') continue;
+      if (s.bookedSeats > 0) {
+        map[`${s.dateIso}|${s.startTime}`] = s.bookedSeats;
+      }
+    }
+    return map;
+  }, [existingWorkshop?.sessions]);
+
+  const maxBookedSeats = useMemo(() => {
+    let max = 0;
+    for (const s of existingWorkshop?.sessions ?? []) {
+      if (s.status === 'cancelled') continue;
+      if (s.bookedSeats > max) max = s.bookedSeats;
+    }
+    return max;
+  }, [existingWorkshop?.sessions]);
 
   useEffect(() => {
     if (category === 'Other' && shouldFocusCustomCategoryRef.current) {
@@ -237,7 +406,17 @@ export default function HostWorkshopFormPage() {
     }
   }, [category]);
 
-  // Sync state if navigating between /host/new and /host/:slug/edit
+  // Hydrate studio defaults in create mode once studio loads
+  useEffect(() => {
+    if (!isEditMode && activeStudio) {
+      setHostName((prev) =>
+        prev === 'Panisara Studio' || !prev.trim() ? activeStudio.name : prev
+      );
+      setHostBio((prev) => (prev ? prev : activeStudio.bio || ''));
+    }
+  }, [isEditMode, activeStudio]);
+
+  // Sync state if navigating between /host/new and /host/:slug/edit or when Postgres listing loads
   useEffect(() => {
     if (isEditMode && existingWorkshop) {
       setImages(existingWorkshop.images.slice(0, 3));
@@ -267,7 +446,8 @@ export default function HostWorkshopFormPage() {
       setYouthAllowed(existingWorkshop.youthAllowed);
       setDurationHours(existingWorkshop.durationHours);
       setMaxGroupSize(existingWorkshop.maxGroupSize);
-      setSlots({ ...existingWorkshop.slots });
+      setCancellationPolicy(resolveInitialCancellationPolicy(existingWorkshop));
+      setSlots(extractEditableSlots(existingWorkshop));
       setPromptPayQr(
         existingWorkshop.promptPayQr ? { ...existingWorkshop.promptPayQr } : null
       );
@@ -288,8 +468,20 @@ export default function HostWorkshopFormPage() {
           : [...DEFAULT_GOOD_TO_KNOW]
       );
       setErrors({});
+      setSubmitError(null);
     }
   }, [isEditMode, existingWorkshop]);
+
+  if (loadingInitial) {
+    return (
+      <div className="flex flex-1 flex-col items-center justify-center px-8 text-center">
+        <Loader2 size={28} className="animate-spin text-muted-foreground" />
+        <p className="mt-3 text-[13px] font-semibold text-muted-foreground">
+          Loading workshop...
+        </p>
+      </div>
+    );
+  }
 
   // Graceful Not Found state when edit slug is missing or not a host workshop
   if (isEditMode && (!existingWorkshop || !existingWorkshop.isHostCreated)) {
@@ -315,15 +507,18 @@ export default function HostWorkshopFormPage() {
     );
   }
 
-  const parsedPrice = Number.parseFloat(priceStr);
-  const isPricePositive = !Number.isNaN(parsedPrice) && parsedPrice > 0;
-  const youthPreviewPrice = isPricePositive ? Math.round(parsedPrice / 2) : 0;
+  const parsedPrice = priceStr.trim() === '' ? Number.NaN : Number(priceStr);
+  const isPriceValid =
+    !Number.isNaN(parsedPrice) && Number.isFinite(parsedPrice) && parsedPrice >= 0;
+  const isFreeListing = isPriceValid && Math.round(parsedPrice) === 0;
+  const isPaidListing = isPriceValid && Math.round(parsedPrice) > 0;
+  const youthPreviewPrice = isPaidListing ? Math.round(parsedPrice / 2) : 0;
 
   const hasValidSlot = Object.values(slots).some(
     (times) => Array.isArray(times) && times.length > 0
   );
 
-  const validate = (): FormErrors => {
+  const validate = (targetStatus: WorkshopStatus): FormErrors => {
     const next: FormErrors = {};
     if (images.length === 0) {
       next.images = 'Add at least 1 cover photo.';
@@ -343,11 +538,19 @@ export default function HostWorkshopFormPage() {
     if (!meetingPoint.trim()) {
       next.meetingPoint = 'Enter a meeting point so guests know where to go.';
     }
-    if (!isPricePositive) {
-      next.price = 'Enter an adult price greater than ฿0.';
+    if (!isPriceValid) {
+      next.price = 'Enter ฿0 for a free workshop or a valid THB price.';
     }
     if (!hasValidSlot) {
       next.slots = 'Add at least 1 date with 1 start time.';
+    }
+    if (
+      targetStatus === 'published' &&
+      isPaidListing &&
+      !promptPayQr?.qrImageUrl?.trim()
+    ) {
+      next.promptPayQr =
+        'Upload your Static PromptPay QR before publishing a paid workshop (or click SAVE to keep as a draft).';
     }
     return next;
   };
@@ -366,11 +569,14 @@ export default function HostWorkshopFormPage() {
       pricingRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     } else if (nextErrors.slots) {
       scheduleRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } else if (nextErrors.promptPayQr) {
+      promptPayRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
   };
 
-  const handleSubmit = (targetStatus: WorkshopStatus) => {
-    const nextErrors = validate();
+  const handleSubmit = async (targetStatus: WorkshopStatus) => {
+    setSubmitError(null);
+    const nextErrors = validate(targetStatus);
     setErrors(nextErrors);
 
     if (Object.keys(nextErrors).length > 0) {
@@ -394,7 +600,84 @@ export default function HostWorkshopFormPage() {
     const cleanCustomCategoryLabel =
       category === 'Other' ? customCategoryLabel.trim() || undefined : undefined;
     const effectiveCategoryLabel = cleanCustomCategoryLabel || category;
+    const roundedPrice = Math.max(0, Math.round(parsedPrice));
 
+    const cleanAbout = {
+      intro:
+        cleanTagline ||
+        `Join ${hostName.trim() || defaultStudioName} for a small-group ${title.trim()} experience in ${cleanNeighborhood}.`,
+      steps: steps.filter(
+        (s) => s.title.trim().length > 0 || s.description.trim().length > 0
+      ),
+      included: included.map((i) => i.trim()).filter(Boolean),
+      takeHome: takeHome.trim() || undefined,
+      goodToKnow: goodToKnow.map((g) => g.trim()).filter(Boolean),
+    };
+
+    const resolvedTagline =
+      cleanTagline ||
+      `Hands-on ${effectiveCategoryLabel.toLowerCase()} workshop in ${cleanNeighborhood}.`;
+
+    const resolvedYouthNote = youthAllowed
+      ? roundedPrice === 0
+        ? 'Free for ages 8–17'
+        : '50% off for ages 8–17'
+      : 'Adults only (18+)';
+
+    if (isSupabaseConfigured) {
+      setIsSubmitting(true);
+      try {
+        const dbInput = {
+          title: title.trim(),
+          tagline: resolvedTagline,
+          category,
+          customCategoryLabel: cleanCustomCategoryLabel,
+          neighborhood: cleanNeighborhood,
+          meetingPoint: meetingPoint.trim(),
+          meetingNote: meetingNote.trim() || undefined,
+          level,
+          price: roundedPrice,
+          youthAllowed,
+          youthPrice: youthAllowed ? Math.round(roundedPrice / 2) : roundedPrice,
+          youthNote: resolvedYouthNote,
+          durationHours,
+          maxGroupSize,
+          cancellationPolicy,
+          images,
+          about: cleanAbout,
+          promptPayQr: promptPayQr?.qrImageUrl ? promptPayQr : null,
+          status: targetStatus,
+          slots,
+        };
+
+        const result =
+          isEditMode && existingWorkshop?.id
+            ? await updateListingWithSessions(existingWorkshop.id, dbInput)
+            : await createListingWithSessions(dbInput);
+
+        if (result.error || !result.listing) {
+          setSubmitError(
+            result.error || 'Unable to save workshop. Please try again.'
+          );
+          return;
+        }
+
+        await refreshPublicListings();
+        showToast(
+          targetStatus === 'published'
+            ? isEditMode
+              ? 'Workshop changes published'
+              : 'Workshop published to Discover'
+            : 'Workshop saved as draft'
+        );
+        navigate('/host');
+      } finally {
+        setIsSubmitting(false);
+      }
+      return;
+    }
+
+    // Local demo fallback when Supabase is not configured
     const payload: CreateHostWorkshopInput = {
       title: title.trim(),
       category,
@@ -404,29 +687,18 @@ export default function HostWorkshopFormPage() {
       neighborhood: cleanNeighborhood,
       meetingPoint: meetingPoint.trim(),
       meetingNote: meetingNote.trim() || undefined,
-      tagline:
-        cleanTagline ||
-        `Hands-on ${effectiveCategoryLabel.toLowerCase()} workshop in ${cleanNeighborhood}.`,
+      tagline: resolvedTagline,
       level,
-      price: Math.round(parsedPrice),
+      price: roundedPrice,
       youthAllowed,
-      youthNote: youthAllowed ? '50% off for ages 8–17' : 'Adults only (18+)',
+      youthNote: resolvedYouthNote,
       durationHours,
       maxGroupSize,
       mapPos: resolvedMapPos,
       images,
       slots,
-      about: {
-        intro:
-          cleanTagline ||
-          `Join ${hostName.trim() || defaultStudioName} for a small-group ${title.trim()} experience in ${cleanNeighborhood}.`,
-        steps: steps.filter(
-          (s) => s.title.trim().length > 0 || s.description.trim().length > 0
-        ),
-        included: included.map((i) => i.trim()).filter(Boolean),
-        takeHome: takeHome.trim() || undefined,
-        goodToKnow: goodToKnow.map((g) => g.trim()).filter(Boolean),
-      },
+      about: cleanAbout,
+      cancellationPolicy: formatCancellationPolicyLabel(cancellationPolicy),
       status: targetStatus,
       promptPayQr: promptPayQr?.qrImageUrl ? promptPayQr : undefined,
     };
@@ -479,6 +751,10 @@ export default function HostWorkshopFormPage() {
   };
 
   const errorCount = Object.keys(errors).length;
+  const activePolicyMeta =
+    CANCELLATION_OPTIONS.find((opt) => opt.value === cancellationPolicy) ??
+    CANCELLATION_OPTIONS[0];
+  const minAllowedGroupSize = Math.max(1, maxBookedSeats || 2);
 
   return (
     <div className="flex min-h-0 flex-1 flex-col bg-background">
@@ -680,7 +956,7 @@ export default function HostWorkshopFormPage() {
                       });
                     }
                   }}
-                  placeholder="Enter workshop category (e.g. Perfume Making, Photography)"
+                  placeholder="Enter workshop category (e.g. Perfume Making, ปั้นเซรามิก)"
                   aria-invalid={Boolean(errors.customCategory)}
                   aria-describedby={
                     errors.customCategory
@@ -850,7 +1126,7 @@ export default function HostWorkshopFormPage() {
 
         <div className="h-px bg-border/70" />
 
-        {/* Section 4: Pricing, Duration & Group Size */}
+        {/* Section 4: Pricing, Duration, Group Size & Cancellation Policy */}
         <section ref={pricingRef} className="space-y-4">
           <h2 className="gs-title text-[24px] text-foreground">
             Pricing &amp; group size
@@ -858,12 +1134,33 @@ export default function HostWorkshopFormPage() {
 
           {/* Adult Price */}
           <div>
-            <label
-              htmlFor="host-price"
-              className="block text-[12px] font-bold uppercase tracking-[0.08em] text-muted-foreground"
-            >
-              Price per adult (THB) <span className="text-destructive">*</span>
-            </label>
+            <div className="flex items-center justify-between gap-2">
+              <label
+                htmlFor="host-price"
+                className="block text-[12px] font-bold uppercase tracking-[0.08em] text-muted-foreground"
+              >
+                Price per adult (THB) <span className="text-destructive">*</span>
+              </label>
+              <button
+                type="button"
+                onClick={() => {
+                  setPriceStr('0');
+                  setErrors((prev) => {
+                    const copy = { ...prev };
+                    delete copy.price;
+                    delete copy.promptPayQr;
+                    return copy;
+                  });
+                }}
+                className={`rounded-full border px-2.5 py-0.5 text-[11px] font-bold transition active:scale-95 ${
+                  isFreeListing
+                    ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--ink-foreground)]'
+                    : 'border-border bg-white text-foreground hover:border-[var(--ink)]/40'
+                }`}
+              >
+                Set Free (฿0)
+              </button>
+            </div>
             <div className="relative mt-1.5">
               <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-[16px] font-extrabold text-foreground">
                 ฿
@@ -872,21 +1169,25 @@ export default function HostWorkshopFormPage() {
                 id="host-price"
                 type="number"
                 inputMode="numeric"
-                min={1}
+                min={0}
                 step={50}
                 value={priceStr}
                 onChange={(e) => {
                   setPriceStr(e.target.value);
-                  const num = Number.parseFloat(e.target.value);
-                  if (!Number.isNaN(num) && num > 0 && errors.price) {
+                  const raw = e.target.value.trim();
+                  const num = raw === '' ? Number.NaN : Number(raw);
+                  if (!Number.isNaN(num) && num >= 0) {
                     setErrors((prev) => {
                       const copy = { ...prev };
                       delete copy.price;
+                      if (Math.round(num) === 0) {
+                        delete copy.promptPayQr;
+                      }
                       return copy;
                     });
                   }
                 }}
-                placeholder="850"
+                placeholder="0 for free, or 850"
                 className={`w-full rounded-2xl border bg-white py-3 pl-9 pr-4 text-[16px] font-bold text-foreground focus:outline-none disabled:cursor-not-allowed disabled:bg-secondary disabled:text-muted-foreground ${
                   errors.price
                     ? 'border-destructive focus:border-destructive'
@@ -894,6 +1195,14 @@ export default function HostWorkshopFormPage() {
                 }`}
               />
             </div>
+
+            {isFreeListing && (
+              <p className="mt-1.5 inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-[12px] font-bold text-emerald-700">
+                <ShieldCheck size={13} />
+                <span>Free · auto-confirms without PromptPay</span>
+              </p>
+            )}
+
             {errors.price && (
               <p className="mt-1.5 text-[12px] font-semibold text-destructive">
                 {errors.price}
@@ -905,13 +1214,17 @@ export default function HostWorkshopFormPage() {
           <div className="flex items-center justify-between gap-3 rounded-3xl border border-border bg-secondary/50 px-4 py-3.5">
             <div className="min-w-0">
               <p className="text-[13px] font-bold text-foreground">
-                Allow Youth (8–17) at 50% off
+                {isFreeListing
+                  ? 'Allow Youth (8–17)'
+                  : 'Allow Youth (8–17) at 50% off'}
               </p>
               <p className="mt-0.5 text-[12px] text-muted-foreground">
                 {youthAllowed
-                  ? isPricePositive
-                    ? `Youth ticket: ${formatPrice(youthPreviewPrice)} per guest`
-                    : 'Set an adult price to calculate youth ticket'
+                  ? isFreeListing
+                    ? 'Youth ticket: Free for ages 8–17'
+                    : isPaidListing
+                      ? `Youth ticket: ${formatPrice(youthPreviewPrice)} per guest`
+                      : 'Set an adult price to calculate youth ticket'
                   : 'Adults only (18+)'}
               </p>
             </div>
@@ -919,7 +1232,7 @@ export default function HostWorkshopFormPage() {
               type="button"
               role="switch"
               aria-checked={youthAllowed}
-              aria-label="Allow Youth ages 8 to 17 at 50 percent off"
+              aria-label="Allow Youth ages 8 to 17"
               onClick={() => setYouthAllowed((v) => !v)}
               className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors ${
                 youthAllowed ? 'bg-brand' : 'bg-border'
@@ -967,14 +1280,18 @@ export default function HostWorkshopFormPage() {
                 Max group size
               </p>
               <p className="text-[12px] text-muted-foreground">
-                Guests per session (2–30)
+                {maxBookedSeats > 0
+                  ? `Min ${maxBookedSeats} (booked seats) · up to 30`
+                  : 'Guests per session (2–30)'}
               </p>
             </div>
             <div className="flex items-center gap-3">
               <button
                 type="button"
-                onClick={() => setMaxGroupSize((n) => Math.max(2, n - 1))}
-                disabled={maxGroupSize <= 2}
+                onClick={() =>
+                  setMaxGroupSize((n) => Math.max(minAllowedGroupSize, n - 1))
+                }
+                disabled={maxGroupSize <= minAllowedGroupSize}
                 aria-label="Decrease max group size"
                 className="flex h-9 w-9 items-center justify-center rounded-full border border-border bg-secondary text-foreground transition hover:bg-border/70 active:scale-95 disabled:opacity-40"
               >
@@ -994,17 +1311,53 @@ export default function HostWorkshopFormPage() {
               </button>
             </div>
           </div>
+
+          {/* Per-Listing Cancellation Policy Selector */}
+          <div>
+            <span className="block text-[12px] font-bold uppercase tracking-[0.08em] text-muted-foreground">
+              Cancellation Policy
+            </span>
+            <div
+              className="mt-2 grid grid-cols-2 gap-2"
+              role="radiogroup"
+              aria-label="Cancellation Policy"
+            >
+              {CANCELLATION_OPTIONS.map((opt) => {
+                const active = cancellationPolicy === opt.value;
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    role="radio"
+                    aria-checked={active}
+                    onClick={() => setCancellationPolicy(opt.value)}
+                    className={`rounded-2xl border px-3 py-2.5 text-center text-[12px] font-bold transition active:scale-95 ${
+                      active
+                        ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--ink-foreground)] shadow-xs'
+                        : 'border-border bg-white text-foreground hover:border-[var(--ink)]/40'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+            <p className="mt-1.5 text-[12px] text-muted-foreground">
+              {activePolicyMeta.helper}
+            </p>
+          </div>
         </section>
 
         <div className="h-px bg-border/70" />
 
-        {/* Section 5: Schedule & Time Slots */}
+        {/* Section 5: Schedule & Sessions */}
         <section ref={scheduleRef} className="space-y-3">
           <h2 className="gs-title text-[24px] text-foreground">
-            Schedule &amp; time slots
+            Schedule &amp; sessions
           </h2>
           <SlotBuilder
             slots={slots}
+            bookedCountsBySlot={bookedCountsBySlot}
             onChange={(next) => {
               setSlots(next);
               const valid = Object.values(next).some((t) => t.length > 0);
@@ -1022,22 +1375,47 @@ export default function HostWorkshopFormPage() {
 
         <div className="h-px bg-border/70" />
 
-        {/* Section 5.5: PromptPay Checkout QR */}
-        <section className="space-y-3" aria-label="PromptPay Checkout QR">
+        {/* Section 5.5: Static PromptPay Checkout QR */}
+        <section
+          ref={promptPayRef}
+          className="space-y-3"
+          aria-label="Static PromptPay Checkout QR"
+        >
           <div className="flex items-baseline justify-between gap-2">
             <h2 className="gs-title text-[24px] text-foreground">
               PromptPay checkout QR
             </h2>
-            <span className="text-[11px] font-semibold text-muted-foreground">
-              Optional · Per workshop
+            <span
+              className={`text-[11px] font-semibold ${
+                isPaidListing ? 'text-foreground' : 'text-emerald-700'
+              }`}
+            >
+              {isPaidListing
+                ? 'Required to publish · Optional for drafts'
+                : 'Optional · Free listing'}
             </span>
           </div>
 
           <PromptPayQrUploader
             value={promptPayQr}
-            onChange={(next) => setPromptPayQr(next)}
+            onChange={(next) => {
+              setPromptPayQr(next);
+              if (next?.qrImageUrl && errors.promptPayQr) {
+                setErrors((prev) => {
+                  const copy = { ...prev };
+                  delete copy.promptPayQr;
+                  return copy;
+                });
+              }
+            }}
             accountNamePlaceholder={hostName.trim() || defaultStudioName}
             idPrefix="workshop-promptpay-qr"
+            error={errors.promptPayQr}
+            hintText={
+              isFreeListing
+                ? 'Not required for free (฿0) workshops — guests confirm immediately without a PromptPay transfer.'
+                : 'Shown as a Static PromptPay QR on checkout — guests scan and transfer directly to your account.'
+            }
           />
         </section>
 
@@ -1060,7 +1438,11 @@ export default function HostWorkshopFormPage() {
               </p>
             </div>
             <span className="flex h-8 w-8 items-center justify-center rounded-full bg-card text-foreground shadow-xs">
-              {showKnowDetails ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+              {showKnowDetails ? (
+                <ChevronUp size={16} />
+              ) : (
+                <ChevronDown size={16} />
+              )}
             </span>
           </button>
 
@@ -1226,6 +1608,27 @@ export default function HostWorkshopFormPage() {
 
       {/* Sticky Footer CTA Bar */}
       <footer className="shrink-0 border-t border-border bg-background/95 px-5 pb-5 pt-3 backdrop-blur-xs">
+        {!isStudioApproved && (
+          <div className="mb-2.5 flex items-start gap-2 rounded-2xl border border-amber-300/80 bg-amber-50 px-3 py-2 text-[11px] font-semibold leading-snug text-amber-950">
+            <Clock size={14} className="mt-0.5 shrink-0 text-amber-700" />
+            <span>
+              {studioVerificationStatus === 'rejected'
+                ? 'Host Verification needs updates before publishing. Click SAVE to keep your draft or update your Studio in Host Onboarding.'
+                : 'Host Verification pending — click SAVE to draft now. Publishing unlocks once approved.'}
+            </span>
+          </div>
+        )}
+
+        {submitError && (
+          <div
+            role="alert"
+            className="mb-2.5 flex items-start gap-2 rounded-2xl border border-destructive/30 bg-destructive/5 px-3 py-2 text-[12px] font-semibold text-destructive"
+          >
+            <AlertCircle size={15} className="mt-0.5 shrink-0" />
+            <span>{submitError}</span>
+          </div>
+        )}
+
         {errorCount > 0 && (
           <p className="mb-2.5 text-center text-[12px] font-semibold text-destructive">
             Please fix {errorCount} highlighted{' '}
@@ -1234,40 +1637,47 @@ export default function HostWorkshopFormPage() {
         )}
 
         <div className="flex items-center gap-2.5">
-          {isEditMode ? (
+          {isEditMode && existingWorkshop?.status !== 'paused' ? (
             <>
               <button
                 type="button"
+                disabled={isSubmitting}
                 onClick={() => navigate('/host')}
-                className="gs-btn flex-[0.85] border border-border bg-background px-4 text-[13px] text-foreground hover:bg-secondary"
+                className="gs-btn flex-[0.85] border border-border bg-background px-4 text-[13px] text-foreground hover:bg-secondary disabled:opacity-50"
               >
                 CANCEL
               </button>
               <button
                 type="button"
-                onClick={() =>
-                  handleSubmit(existingWorkshop?.status ?? 'published')
-                }
-                className="gs-btn flex-[1.35] bg-brand px-4 text-[13px] text-brand-foreground shadow-sm hover:brightness-[0.98]"
+                disabled={isSubmitting}
+                onClick={() => void handleSubmit('published')}
+                className="gs-btn flex-[1.35] bg-brand px-4 text-[13px] text-brand-foreground shadow-sm hover:brightness-[0.98] disabled:opacity-50"
               >
-                SAVE CHANGES
+                {isSubmitting ? 'SAVING...' : 'SAVE CHANGES'}
               </button>
             </>
           ) : (
             <>
               <button
                 type="button"
-                onClick={() => handleSubmit('paused')}
-                className="gs-btn flex-[0.9] border border-border bg-background px-3.5 text-[12px] text-foreground hover:bg-secondary"
+                disabled={isSubmitting}
+                onClick={() => void handleSubmit('paused')}
+                className="gs-btn flex-[0.9] border border-border bg-background px-3.5 text-[12px] text-foreground hover:bg-secondary disabled:opacity-50"
               >
-                SAVE
+                {isSubmitting ? 'SAVING...' : 'SAVE'}
               </button>
               <button
                 type="button"
-                onClick={() => handleSubmit('published')}
-                className="gs-btn flex-[1.3] bg-brand px-4 text-[13px] text-brand-foreground shadow-sm hover:brightness-[0.98]"
+                disabled={isSubmitting || !isStudioApproved}
+                title={
+                  !isStudioApproved
+                    ? 'Host Verification approval is required before publishing'
+                    : undefined
+                }
+                onClick={() => void handleSubmit('published')}
+                className="gs-btn flex-[1.3] bg-brand px-4 text-[13px] text-brand-foreground shadow-sm hover:brightness-[0.98] disabled:cursor-not-allowed disabled:opacity-45"
               >
-                PUBLISH WORKSHOP
+                {isSubmitting ? 'PUBLISHING...' : 'PUBLISH WORKSHOP'}
               </button>
             </>
           )}

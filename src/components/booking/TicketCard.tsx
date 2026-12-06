@@ -1,12 +1,30 @@
 import { useMemo } from 'react';
-import { Calendar, CheckCircle2, Clock, MapPin, Users, XCircle } from 'lucide-react';
+import {
+  AlertCircle,
+  Calendar,
+  CheckCircle2,
+  Clock,
+  Hourglass,
+  MapPin,
+  RefreshCw,
+  Users,
+  XCircle,
+} from 'lucide-react';
 import type { Booking } from '../../types';
-import { formatDateShort, formatPrice } from '../../data/activities';
+import {
+  formatDateShort,
+  formatPrice,
+} from '../../data/activities';
 import { getActivityCategoryLabel } from '../CategoryIcon';
-import { formatPaymentMethodLabel } from '../../utils/payment';
+import {
+  formatBookingPaymentLabel,
+  getBookingStatusDisplay,
+  isLiveBooking,
+  type LiveBooking,
+} from '../../services/bookingsService';
 
 interface TicketCardProps {
-  booking: Booking;
+  booking: Booking | LiveBooking;
 }
 
 /**
@@ -100,26 +118,48 @@ export function TicketCard({ booking }: TicketCardProps) {
     [booking.ticketCode, booking.id]
   );
 
-  const statusMeta =
-    booking.status === 'completed'
-      ? {
-          label: 'Checked In',
+  const statusDisplay = getBookingStatusDisplay(booking);
+  const paymentLabel = formatBookingPaymentLabel(booking);
+  const live = isLiveBooking(booking) ? booking : null;
+
+  const pillConfig = (() => {
+    switch (statusDisplay.tone) {
+      case 'checked_in':
+        return {
           pillClass: 'bg-ink text-brand',
           icon: CheckCircle2,
-        }
-      : booking.status === 'cancelled'
-        ? {
-            label: 'Cancelled',
-            pillClass: 'bg-destructive text-white',
-            icon: XCircle,
-          }
-        : {
-            label: 'Confirmed · Upcoming',
-            pillClass: 'bg-ink text-ink-foreground',
-            icon: CheckCircle2,
-          };
+        };
+      case 'pending':
+        return {
+          pillClass: 'bg-amber-950 text-amber-100',
+          icon: Hourglass,
+        };
+      case 'warning':
+        return {
+          pillClass: 'bg-amber-900 text-amber-100',
+          icon: RefreshCw,
+        };
+      case 'destructive':
+        return {
+          pillClass: 'bg-destructive text-white',
+          icon: XCircle,
+        };
+      case 'neutral':
+        return {
+          pillClass: 'bg-ink/75 text-white',
+          icon: RefreshCw,
+        };
+      case 'confirmed':
+      default:
+        return {
+          pillClass: 'bg-ink text-ink-foreground',
+          icon: CheckCircle2,
+        };
+    }
+  })();
 
-  const StatusIcon = statusMeta.icon;
+  const StatusIcon = pillConfig.icon;
+  const showActiveQr = statusDisplay.isTicketIssued;
 
   return (
     <div className="drop-shadow-[0_18px_36px_rgba(15,23,42,0.12)]">
@@ -132,10 +172,10 @@ export function TicketCard({ booking }: TicketCardProps) {
           {/* Status pill & mini brand */}
           <div className="flex items-center justify-between gap-2">
             <span
-              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-bold tracking-wide ${statusMeta.pillClass}`}
+              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-bold tracking-wide ${pillConfig.pillClass}`}
             >
               <StatusIcon size={13} aria-hidden="true" />
-              {statusMeta.label}
+              {statusDisplay.label}
             </span>
 
             <span
@@ -146,7 +186,7 @@ export function TicketCard({ booking }: TicketCardProps) {
             </span>
           </div>
 
-          {/* Activity header */}
+          {/* Listing header */}
           <div className="mt-4 flex items-center gap-3.5">
             <img
               src={booking.activityImage}
@@ -166,7 +206,7 @@ export function TicketCard({ booking }: TicketCardProps) {
             </div>
           </div>
 
-          {/* Structured pass details */}
+          {/* Structured Ticket details */}
           <div className="mt-5 grid grid-cols-2 gap-2.5 rounded-2xl bg-white/70 p-3.5 backdrop-blur-sm">
             <div>
               <p className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-ink/55">
@@ -209,23 +249,32 @@ export function TicketCard({ booking }: TicketCardProps) {
               <p className="mt-1 text-[13px] font-bold text-ink">
                 {formatParticipantsSummary(booking.adults, booking.youths)}
               </p>
+              {booking.guestName && (
+                <p className="mt-0.5 truncate text-[11px] font-medium text-ink/65">
+                  {booking.guestName}
+                </p>
+              )}
             </div>
 
             <div className="border-t border-ink/10 pt-2.5 text-right">
               <p className="text-[10px] font-bold uppercase tracking-wider text-ink/55">
-                Total paid
+                {booking.totalPrice <= 0 ? 'Price' : 'Total paid'}
               </p>
               <p className="mt-1 text-[15px] font-bold text-ink">
                 {formatPrice(booking.totalPrice)}
               </p>
               <p className="mt-0.5 text-[11px] font-medium text-ink/65">
-                {formatPaymentMethodLabel(
-                  booking.paymentMethod,
-                  booking.cardLast4
-                )}
+                {paymentLabel}
               </p>
             </div>
           </div>
+
+          {live?.dbStatus === 'rejected' && live.rejectionReason && (
+            <div className="mt-3 flex items-start gap-2 rounded-2xl bg-destructive/12 px-3.5 py-2.5 text-[12px] font-medium text-destructive">
+              <AlertCircle size={15} className="mt-0.5 shrink-0" aria-hidden="true" />
+              <span>Host note: {live.rejectionReason}</span>
+            </div>
+          )}
         </div>
 
         {/* Perforated tear line aligned with radial side notches */}
@@ -234,46 +283,73 @@ export function TicketCard({ booking }: TicketCardProps) {
         </div>
 
         {/* Bottom QR stub (~27% height) */}
-        <div className="flex items-center gap-4 px-5 py-5">
-          <div className="shrink-0 rounded-2xl border border-ink/10 bg-white p-2 shadow-xs">
-            <svg
-              width="76"
-              height="76"
-              viewBox="0 0 21 21"
-              shapeRendering="crispEdges"
-              role="img"
-              aria-label={`QR code for ticket ${booking.ticketCode}`}
-            >
-              <rect width="21" height="21" fill="#ffffff" />
-              {qrMatrix.map((row, r) =>
-                row.map((filled, c) =>
-                  filled ? (
-                    <rect
-                      key={`${r}-${c}`}
-                      x={c}
-                      y={r}
-                      width="1"
-                      height="1"
-                      fill="#121318"
-                    />
-                  ) : null
-                )
-              )}
-            </svg>
-          </div>
+        {showActiveQr ? (
+          <div className="flex items-center gap-4 px-5 py-5">
+            <div className="shrink-0 rounded-2xl border border-ink/10 bg-white p-2 shadow-xs">
+              <svg
+                width="76"
+                height="76"
+                viewBox="0 0 21 21"
+                shapeRendering="crispEdges"
+                role="img"
+                aria-label={`QR code for ticket ${booking.ticketCode}`}
+              >
+                <rect width="21" height="21" fill="#ffffff" />
+                {qrMatrix.map((row, r) =>
+                  row.map((filled, c) =>
+                    filled ? (
+                      <rect
+                        key={`${r}-${c}`}
+                        x={c}
+                        y={r}
+                        width="1"
+                        height="1"
+                        fill="#121318"
+                      />
+                    ) : null
+                  )
+                )}
+              </svg>
+            </div>
 
-          <div className="min-w-0 flex-1">
-            <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-ink/55">
-              Ticket Code
-            </p>
-            <p className="mt-0.5 font-mono text-[22px] font-bold tracking-wider text-ink">
-              {booking.ticketCode}
-            </p>
-            <p className="mt-1 text-[12px] leading-snug text-ink/70">
-              Show this pass at the meeting point
-            </p>
+            <div className="min-w-0 flex-1">
+              <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-ink/55">
+                Ticket Code
+              </p>
+              <p className="mt-0.5 font-mono text-[22px] font-bold tracking-wider text-ink">
+                {booking.ticketCode}
+              </p>
+              <p className="mt-1 text-[12px] leading-snug text-ink/70">
+                {statusDisplay.tone === 'checked_in'
+                  ? 'Checked in at the studio'
+                  : 'Show this Ticket at the meeting point'}
+              </p>
+            </div>
           </div>
-        </div>
+        ) : (
+          <div className="flex items-center gap-3.5 px-5 py-5">
+            <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-white/75 text-ink/70">
+              <StatusIcon size={24} aria-hidden="true" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-ink/55">
+                Booking Reference
+              </p>
+              <p className="mt-0.5 font-mono text-[18px] font-bold tracking-wider text-ink/80">
+                {booking.ticketCode}
+              </p>
+              <p className="mt-1 text-[12px] leading-snug text-ink/70">
+                {live?.dbStatus === 'pending_verification'
+                  ? 'Your seats are held while the Host verifies your Transfer Slip.'
+                  : live?.dbStatus === 'cancelled_refund_pending'
+                    ? 'Booking cancelled — awaiting refund confirmation from the Host.'
+                    : live?.dbStatus === 'refunded'
+                      ? 'This booking has been refunded and is no longer active.'
+                      : 'This Ticket is no longer active for check-in.'}
+              </p>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

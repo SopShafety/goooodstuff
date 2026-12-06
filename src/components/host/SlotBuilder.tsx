@@ -1,47 +1,96 @@
 import { useMemo, useState } from 'react';
-import { Calendar, ChevronDown, ChevronUp, Clock, Plus, X } from 'lucide-react';
-import { DISCOVER_DATES, formatDateShort } from '../../data/activities';
+import {
+  Calendar,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  ChevronUp,
+  Clock,
+  Lock,
+  Plus,
+  X,
+} from 'lucide-react';
+import {
+  DISCOVER_DATES,
+  formatDateShort,
+  getBangkokDateIso,
+} from '../../data/activities';
 
 const PRESET_TIMES = ['09:00', '10:00', '14:00', '16:00', '17:30', '19:30'];
 const WEEKDAYS = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
-const YEAR = 2026;
-const MONTH_INDEX = 7; // August
-const DAYS_IN_AUGUST = 31;
+const MONTHS_LONG = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
 
-function toAugustIso(day: number): string {
-  return `${YEAR}-08-${String(day).padStart(2, '0')}`;
+function parseYearMonth(iso: string): { year: number; month: number } {
+  const parts = iso.split('-').map(Number);
+  if (parts.length === 3 && !parts.some((n) => Number.isNaN(n))) {
+    return { year: parts[0], month: parts[1] - 1 };
+  }
+  const now = new Date();
+  return { year: now.getFullYear(), month: now.getMonth() };
+}
+
+function toIsoDate(year: number, monthIndex: number, day: number): string {
+  return `${year}-${String(monthIndex + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
 }
 
 interface SlotBuilderProps {
   slots: Record<string, string[]>;
   onChange: (slots: Record<string, string[]>) => void;
+  /** Optional map of `${dateIso}|${time}` -> booked seat count to protect booked sessions */
+  bookedCountsBySlot?: Record<string, number>;
   error?: string;
 }
 
-export function SlotBuilder({ slots, onChange, error }: SlotBuilderProps) {
+export function SlotBuilder({
+  slots,
+  onChange,
+  bookedCountsBySlot = {},
+  error,
+}: SlotBuilderProps) {
+  const todayIso = useMemo(() => getBangkokDateIso(), []);
+
   const initialActiveDate = useMemo(() => {
     const keys = Object.keys(slots)
       .filter((d) => (slots[d]?.length ?? 0) > 0)
       .sort();
-    return keys[0] ?? DISCOVER_DATES[0]?.iso ?? '2026-08-20';
-  }, [slots]);
+    return keys[0] ?? DISCOVER_DATES[0]?.iso ?? todayIso;
+  }, [slots, todayIso]);
 
   const [selectedDate, setSelectedDate] = useState<string>(initialActiveDate);
+  const [calendarMonth, setCalendarMonth] = useState<{
+    year: number;
+    month: number;
+  }>(() => parseYearMonth(initialActiveDate));
   const [showFullCalendar, setShowFullCalendar] = useState(false);
   const [customTime, setCustomTime] = useState('11:00');
   const [timeError, setTimeError] = useState<string | null>(null);
 
   const calendarCells = useMemo(() => {
-    const firstDayOffset = (new Date(YEAR, MONTH_INDEX, 1).getDay() + 6) % 7;
+    const { year, month } = calendarMonth;
+    const firstDayOffset = (new Date(year, month, 1).getDay() + 6) % 7;
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
     const cells: Array<{ day: number | null; iso?: string }> = [];
     for (let i = 0; i < firstDayOffset; i++) {
       cells.push({ day: null });
     }
-    for (let day = 1; day <= DAYS_IN_AUGUST; day++) {
-      cells.push({ day, iso: toAugustIso(day) });
+    for (let day = 1; day <= daysInMonth; day++) {
+      cells.push({ day, iso: toIsoDate(year, month, day) });
     }
     return cells;
-  }, []);
+  }, [calendarMonth]);
 
   const discoverIsoSet = useMemo(
     () => new Set(DISCOVER_DATES.map((d) => d.iso)),
@@ -61,9 +110,26 @@ export function SlotBuilder({ slots, onChange, error }: SlotBuilderProps) {
 
   const selectedDateTimes = slots[selectedDate] ?? [];
 
+  const getBookedCount = (dateIso: string, time: string): number =>
+    bookedCountsBySlot[`${dateIso}|${time}`] ?? 0;
+
   const toggleTimeForDate = (dateIso: string, time: string) => {
+    setTimeError(null);
     const existing = slots[dateIso] ?? [];
     const hasTime = existing.includes(time);
+
+    if (hasTime) {
+      const bookedCount = getBookedCount(dateIso, time);
+      if (bookedCount > 0) {
+        setTimeError(
+          `Cannot remove ${time} on ${formatDateShort(dateIso)} — ${bookedCount} ${
+            bookedCount === 1 ? 'seat is' : 'seats are'
+          } already booked.`
+        );
+        return;
+      }
+    }
+
     const nextTimes = hasTime
       ? existing.filter((t) => t !== time)
       : [...existing, time].sort();
@@ -103,10 +169,34 @@ export function SlotBuilder({ slots, onChange, error }: SlotBuilderProps) {
   };
 
   const handleRemoveDate = (dateIso: string) => {
+    setTimeError(null);
+    const times = slots[dateIso] ?? [];
+    const bookedTimes = times.filter((t) => getBookedCount(dateIso, t) > 0);
+    if (bookedTimes.length > 0) {
+      setTimeError(
+        `Cannot clear ${formatDateShort(dateIso)} — ${bookedTimes.join(', ')} already has booked guests.`
+      );
+      return;
+    }
     const nextSlots = { ...slots };
     delete nextSlots[dateIso];
     onChange(nextSlots);
   };
+
+  const shiftMonth = (delta: number) => {
+    setCalendarMonth((prev) => {
+      const d = new Date(prev.year, prev.month + delta, 1);
+      return { year: d.getFullYear(), month: d.getMonth() };
+    });
+  };
+
+  const handleSelectDate = (iso: string) => {
+    setSelectedDate(iso);
+    setCalendarMonth(parseYearMonth(iso));
+    setTimeError(null);
+  };
+
+  const activeMonthLabel = `${MONTHS_LONG[calendarMonth.month]} ${calendarMonth.year}`;
 
   return (
     <div className="space-y-4">
@@ -115,10 +205,10 @@ export function SlotBuilder({ slots, onChange, error }: SlotBuilderProps) {
         <div className="mb-2 flex items-center justify-between gap-2">
           <div className="flex items-center gap-1.5">
             <span className="text-[12px] font-bold uppercase tracking-[0.08em] text-muted-foreground">
-              August 2026
+              {activeMonthLabel}
             </span>
             <span className="rounded-full bg-brand/20 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-brand-foreground">
-              Discover week
+              Upcoming
             </span>
           </div>
 
@@ -128,12 +218,12 @@ export function SlotBuilder({ slots, onChange, error }: SlotBuilderProps) {
             className="inline-flex items-center gap-1 rounded-full bg-secondary px-2.5 py-1 text-[11px] font-bold text-foreground transition hover:bg-border/70"
           >
             <Calendar size={12} />
-            <span>{showFullCalendar ? 'Hide month' : 'Full month'}</span>
+            <span>{showFullCalendar ? 'Hide calendar' : 'Full calendar'}</span>
             {showFullCalendar ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
           </button>
         </div>
 
-        {/* Horizontal Quick Strip (Thu 20 – Wed 26) */}
+        {/* Horizontal Quick Strip (Upcoming 7 Bangkok days) */}
         <div className="no-scrollbar flex gap-2 overflow-x-auto pb-1">
           {DISCOVER_DATES.map((item) => {
             const isSelected = selectedDate === item.iso;
@@ -143,7 +233,7 @@ export function SlotBuilder({ slots, onChange, error }: SlotBuilderProps) {
               <button
                 key={item.iso}
                 type="button"
-                onClick={() => setSelectedDate(item.iso)}
+                onClick={() => handleSelectDate(item.iso)}
                 aria-pressed={isSelected}
                 className={`relative flex min-w-[58px] shrink-0 flex-col items-center rounded-2xl border px-2.5 py-2.5 transition active:scale-95 ${
                   isSelected
@@ -177,9 +267,31 @@ export function SlotBuilder({ slots, onChange, error }: SlotBuilderProps) {
           })}
         </div>
 
-        {/* Collapsible Full August 2026 Calendar */}
+        {/* Collapsible Dynamic Full Month Calendar */}
         {showFullCalendar && (
           <div className="mt-3 rounded-3xl border border-border bg-card p-3.5">
+            <div className="mb-2.5 flex items-center justify-between">
+              <button
+                type="button"
+                onClick={() => shiftMonth(-1)}
+                aria-label="Previous month"
+                className="flex h-8 w-8 items-center justify-center rounded-full border border-border bg-white text-foreground transition hover:bg-secondary active:scale-95"
+              >
+                <ChevronLeft size={14} />
+              </button>
+              <span className="text-[13px] font-bold text-foreground">
+                {activeMonthLabel}
+              </span>
+              <button
+                type="button"
+                onClick={() => shiftMonth(1)}
+                aria-label="Next month"
+                className="flex h-8 w-8 items-center justify-center rounded-full border border-border bg-white text-foreground transition hover:bg-secondary active:scale-95"
+              >
+                <ChevronRight size={14} />
+              </button>
+            </div>
+
             <div className="grid grid-cols-7 gap-1 text-center">
               {WEEKDAYS.map((wd) => (
                 <span
@@ -201,14 +313,16 @@ export function SlotBuilder({ slots, onChange, error }: SlotBuilderProps) {
                 const count = slots[iso]?.length ?? 0;
                 const isSelected = selectedDate === iso;
                 const isDiscoverDay = discoverIsoSet.has(iso);
+                const isPast = iso < todayIso && count === 0;
 
                 return (
                   <button
                     key={iso}
                     type="button"
+                    disabled={isPast}
                     onClick={() => setSelectedDate(iso)}
                     aria-pressed={isSelected}
-                    className={`flex h-9 flex-col items-center justify-center rounded-xl border text-[12px] font-bold transition active:scale-95 ${
+                    className={`flex h-9 flex-col items-center justify-center rounded-xl border text-[12px] font-bold transition active:scale-95 disabled:cursor-not-allowed disabled:opacity-35 ${
                       isSelected
                         ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--ink-foreground)]'
                         : count > 0
@@ -234,7 +348,7 @@ export function SlotBuilder({ slots, onChange, error }: SlotBuilderProps) {
         )}
       </div>
 
-      {/* Time Slot Picker for Active Selected Date */}
+      {/* Time Session Picker for Active Selected Date */}
       <div className="rounded-3xl border border-border bg-secondary/45 p-3.5">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-1.5 text-[13px] font-bold text-foreground">
@@ -252,19 +366,23 @@ export function SlotBuilder({ slots, onChange, error }: SlotBuilderProps) {
         <div className="mt-2.5 grid grid-cols-3 gap-2">
           {PRESET_TIMES.map((time) => {
             const active = selectedDateTimes.includes(time);
+            const bookedCount = getBookedCount(selectedDate, time);
             return (
               <button
                 key={time}
                 type="button"
                 onClick={() => toggleTimeForDate(selectedDate, time)}
                 aria-pressed={active}
-                className={`rounded-2xl border py-2.5 text-[13px] font-bold transition active:scale-95 ${
+                className={`inline-flex items-center justify-center gap-1 rounded-2xl border py-2.5 text-[13px] font-bold transition active:scale-95 ${
                   active
                     ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--ink-foreground)] shadow-xs'
                     : 'border-border bg-white text-foreground hover:border-[var(--ink)]/40'
                 }`}
               >
-                {time}
+                <span>{time}</span>
+                {bookedCount > 0 && (
+                  <Lock size={11} className="text-[var(--brand)]" aria-label="Has booked guests" />
+                )}
               </button>
             );
           })}
@@ -293,7 +411,7 @@ export function SlotBuilder({ slots, onChange, error }: SlotBuilderProps) {
         </div>
 
         {timeError && (
-          <p className="mt-1.5 text-[11px] font-semibold text-destructive">
+          <p role="alert" className="mt-1.5 text-[11px] font-semibold text-destructive">
             {timeError}
           </p>
         )}
@@ -306,7 +424,7 @@ export function SlotBuilder({ slots, onChange, error }: SlotBuilderProps) {
             Scheduled sessions
           </span>
           <span className="text-[12px] font-bold text-foreground">
-            {totalSessions} {totalSessions === 1 ? 'slot' : 'slots'} across{' '}
+            {totalSessions} {totalSessions === 1 ? 'session' : 'sessions'} across{' '}
             {activeDateEntries.length}{' '}
             {activeDateEntries.length === 1 ? 'day' : 'days'}
           </span>
@@ -318,49 +436,69 @@ export function SlotBuilder({ slots, onChange, error }: SlotBuilderProps) {
           </div>
         ) : (
           <div className="space-y-2">
-            {activeDateEntries.map(([dateIso, times]) => (
-              <div
-                key={dateIso}
-                className="flex items-center justify-between gap-2 rounded-2xl border border-border bg-card px-3.5 py-2.5"
-              >
-                <div className="min-w-0 flex-1">
-                  <button
-                    type="button"
-                    onClick={() => setSelectedDate(dateIso)}
-                    className="text-left text-[13px] font-bold text-foreground hover:underline"
-                  >
-                    {formatDateShort(dateIso)}
-                  </button>
-                  <div className="mt-1.5 flex flex-wrap gap-1.5">
-                    {times.map((t) => (
-                      <span
-                        key={`${dateIso}-${t}`}
-                        className="inline-flex items-center gap-1 rounded-full bg-secondary px-2.5 py-1 text-[11px] font-bold text-foreground"
-                      >
-                        {t}
-                        <button
-                          type="button"
-                          onClick={() => toggleTimeForDate(dateIso, t)}
-                          aria-label={`Remove ${t} on ${formatDateShort(dateIso)}`}
-                          className="rounded-full p-0.5 text-muted-foreground transition hover:bg-destructive/15 hover:text-destructive"
-                        >
-                          <X size={11} strokeWidth={2.5} />
-                        </button>
-                      </span>
-                    ))}
-                  </div>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => handleRemoveDate(dateIso)}
-                  aria-label={`Clear all slots on ${formatDateShort(dateIso)}`}
-                  className="shrink-0 rounded-full p-1.5 text-muted-foreground transition hover:bg-secondary hover:text-destructive"
+            {activeDateEntries.map(([dateIso, times]) => {
+              const hasAnyBooked = times.some(
+                (t) => getBookedCount(dateIso, t) > 0
+              );
+              return (
+                <div
+                  key={dateIso}
+                  className="flex items-center justify-between gap-2 rounded-2xl border border-border bg-card px-3.5 py-2.5"
                 >
-                  <X size={15} />
-                </button>
-              </div>
-            ))}
+                  <div className="min-w-0 flex-1">
+                    <button
+                      type="button"
+                      onClick={() => handleSelectDate(dateIso)}
+                      className="text-left text-[13px] font-bold text-foreground hover:underline"
+                    >
+                      {formatDateShort(dateIso)}
+                    </button>
+                    <div className="mt-1.5 flex flex-wrap gap-1.5">
+                      {times.map((t) => {
+                        const bookedCount = getBookedCount(dateIso, t);
+                        return (
+                          <span
+                            key={`${dateIso}-${t}`}
+                            className="inline-flex items-center gap-1 rounded-full bg-secondary px-2.5 py-1 text-[11px] font-bold text-foreground"
+                          >
+                            <span>{t}</span>
+                            {bookedCount > 0 ? (
+                              <span
+                                title={`${bookedCount} booked`}
+                                className="inline-flex items-center gap-0.5 rounded-full bg-brand/30 px-1.5 py-0.5 text-[10px] font-extrabold text-brand-foreground"
+                              >
+                                <Lock size={9} />
+                                {bookedCount}
+                              </span>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => toggleTimeForDate(dateIso, t)}
+                                aria-label={`Remove ${t} on ${formatDateShort(dateIso)}`}
+                                className="rounded-full p-0.5 text-muted-foreground transition hover:bg-destructive/15 hover:text-destructive"
+                              >
+                                <X size={11} strokeWidth={2.5} />
+                              </button>
+                            )}
+                          </span>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {!hasAnyBooked && (
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveDate(dateIso)}
+                      aria-label={`Clear all sessions on ${formatDateShort(dateIso)}`}
+                      className="shrink-0 rounded-full p-1.5 text-muted-foreground transition hover:bg-secondary hover:text-destructive"
+                    >
+                      <X size={15} />
+                    </button>
+                  )}
+                </div>
+              );
+            })}
           </div>
         )}
       </div>

@@ -1,24 +1,36 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
+  AlertCircle,
   ArrowLeft,
   CalendarCheck,
   CalendarX2,
   CheckCircle2,
+  Hourglass,
+  Loader2,
+  Lock,
   MapPin,
   Menu,
+  RefreshCw,
   RotateCcw,
   Ticket,
   XCircle,
 } from 'lucide-react';
 import { useAppStore } from '../store/AppStoreContext';
+import { useAuth } from '../store/AuthContext';
 import { formatDateShort, formatPrice } from '../data/activities';
 import { NavDrawer } from '../components/NavDrawer';
 import { CategoryIcon, getActivityCategoryLabel } from '../components/CategoryIcon';
 import { CancelBookingModal } from '../components/booking/CancelBookingModal';
+import {
+  fetchMyBookings,
+  formatBookingPaymentLabel,
+  getBookingStatusDisplay,
+  isLiveBooking,
+  type LiveBooking,
+} from '../services/bookingsService';
 import type { Booking, BookingStatus } from '../types';
 import { createActivityNavState } from '../utils/navigation';
-import { formatPaymentMethodLabel } from '../utils/payment';
 
 const TABS: Array<{ id: BookingStatus; label: string }> = [
   { id: 'upcoming', label: 'Upcoming' },
@@ -26,13 +38,102 @@ const TABS: Array<{ id: BookingStatus; label: string }> = [
   { id: 'cancelled', label: 'Cancelled' },
 ];
 
+function StatusPill({ booking }: { booking: Booking | LiveBooking }) {
+  const status = getBookingStatusDisplay(booking);
+
+  const toneClass = (() => {
+    switch (status.tone) {
+      case 'confirmed':
+        return 'bg-[#18a832]/12 text-[#117a24]';
+      case 'checked_in':
+        return 'bg-ink text-brand';
+      case 'pending':
+        return 'bg-amber-500/15 text-amber-900';
+      case 'warning':
+        return 'bg-amber-500/15 text-amber-900';
+      case 'destructive':
+        return 'bg-destructive/10 text-destructive';
+      case 'neutral':
+      default:
+        return 'bg-secondary text-foreground';
+    }
+  })();
+
+  const Icon = (() => {
+    switch (status.tone) {
+      case 'confirmed':
+      case 'checked_in':
+        return CheckCircle2;
+      case 'pending':
+        return Hourglass;
+      case 'warning':
+      case 'neutral':
+        return RefreshCw;
+      case 'destructive':
+      default:
+        return XCircle;
+    }
+  })();
+
+  return (
+    <span
+      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${toneClass}`}
+    >
+      <Icon size={11} aria-hidden="true" />
+      {status.shortLabel}
+    </span>
+  );
+}
+
 export default function BookingsPage() {
   const navigate = useNavigate();
-  const { bookings, checkInBooking, cancelBooking, showToast } = useAppStore();
+  const {
+    bookings: localBookings,
+    checkInBooking,
+    cancelBooking,
+    showToast,
+  } = useAppStore();
+  const { isSupabaseConfigured, authLoading, user } = useAuth();
+
+  const [liveBookings, setLiveBookings] = useState<LiveBooking[]>([]);
+  const [loadingLive, setLoadingLive] = useState<boolean>(isSupabaseConfigured);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   const [activeTab, setActiveTab] = useState<BookingStatus>('upcoming');
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [bookingToCancel, setBookingToCancel] = useState<Booking | null>(null);
+
+  const loadBookings = useCallback(async () => {
+    if (!isSupabaseConfigured || !user) {
+      setLiveBookings([]);
+      setLoadingLive(false);
+      setLoadError(null);
+      return;
+    }
+
+    setLoadingLive(true);
+    setLoadError(null);
+    const { bookings: rows, error } = await fetchMyBookings();
+    if (error) {
+      setLoadError(error);
+    } else {
+      setLiveBookings(rows);
+    }
+    setLoadingLive(false);
+  }, [isSupabaseConfigured, user]);
+
+  useEffect(() => {
+    if (!isSupabaseConfigured) {
+      setLoadingLive(false);
+      return;
+    }
+    if (authLoading) return;
+    void loadBookings();
+  }, [isSupabaseConfigured, authLoading, loadBookings]);
+
+  const bookings: Array<Booking | LiveBooking> = isSupabaseConfigured
+    ? liveBookings
+    : localBookings;
 
   const counts = useMemo(() => {
     return {
@@ -57,6 +158,8 @@ export default function BookingsPage() {
     setBookingToCancel(null);
     showToast('Booking cancelled');
   };
+
+  const requiresSignIn = isSupabaseConfigured && !authLoading && !user;
 
   return (
     <div className="flex min-h-0 flex-1 flex-col bg-background">
@@ -84,49 +187,98 @@ export default function BookingsPage() {
       </header>
 
       {/* 3-way segmented pill */}
-      <div className="shrink-0 px-5 pb-3 pt-1">
-        <div
-          className="grid grid-cols-3 rounded-full border border-border bg-card p-1"
-          role="tablist"
-          aria-label="Booking status filter"
-        >
-          {TABS.map(({ id, label }) => {
-            const active = activeTab === id;
-            const count = counts[id];
-            return (
-              <button
-                key={id}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => setActiveTab(id)}
-                className={`flex items-center justify-center gap-1.5 rounded-full py-2.5 text-[13px] font-bold transition ${
-                  active
-                    ? 'bg-ink text-ink-foreground shadow-xs'
-                    : 'text-muted-foreground hover:text-foreground'
-                }`}
-              >
-                <span>{label}</span>
-                {count > 0 && (
-                  <span
-                    className={`inline-flex min-w-[1.25rem] items-center justify-center rounded-full px-1.5 py-0.5 text-[10px] font-bold leading-none ${
-                      active
-                        ? 'bg-brand text-brand-foreground'
-                        : 'bg-secondary text-foreground'
-                    }`}
-                  >
-                    {count}
-                  </span>
-                )}
-              </button>
-            );
-          })}
+      {!requiresSignIn && (
+        <div className="shrink-0 px-5 pb-3 pt-1">
+          <div
+            className="grid grid-cols-3 rounded-full border border-border bg-card p-1"
+            role="tablist"
+            aria-label="Booking status filter"
+          >
+            {TABS.map(({ id, label }) => {
+              const active = activeTab === id;
+              const count = counts[id];
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setActiveTab(id)}
+                  className={`flex items-center justify-center gap-1.5 rounded-full py-2.5 text-[13px] font-bold transition ${
+                    active
+                      ? 'bg-ink text-ink-foreground shadow-xs'
+                      : 'text-muted-foreground hover:text-foreground'
+                  }`}
+                >
+                  <span>{label}</span>
+                  {count > 0 && (
+                    <span
+                      className={`inline-flex min-w-[1.25rem] items-center justify-center rounded-full px-1.5 py-0.5 text-[10px] font-bold leading-none ${
+                        active
+                          ? 'bg-brand text-brand-foreground'
+                          : 'bg-secondary text-foreground'
+                      }`}
+                    >
+                      {count}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
         </div>
-      </div>
+      )}
 
-      {/* Scrollable list or empty state */}
+      {/* Scrollable list or empty / auth state */}
       <div className="flex-1 overflow-y-auto px-5 pb-8 pt-2">
-        {filteredBookings.length === 0 ? (
+        {requiresSignIn ? (
+          <div className="flex h-full min-h-[420px] flex-col items-center justify-center px-4 text-center">
+            <div className="flex h-16 w-16 items-center justify-center rounded-full bg-secondary text-foreground">
+              <Lock size={24} />
+            </div>
+            <h2 className="gs-title mt-5 text-[28px] text-foreground">
+              Sign in for your Tickets
+            </h2>
+            <p className="mt-2 max-w-[270px] text-[14px] leading-relaxed text-muted-foreground">
+              View your confirmed Bookings, check-in QR Tickets, and past
+              sessions across devices.
+            </p>
+            <Link
+              to="/login?redirect=%2Fbookings"
+              state={{ from: '/bookings' }}
+              className="gs-btn mt-7 w-full max-w-[300px] bg-brand px-6 text-brand-foreground shadow-sm hover:brightness-[0.98]"
+            >
+              SIGN IN
+            </Link>
+          </div>
+        ) : isSupabaseConfigured && (authLoading || loadingLive) ? (
+          <div className="flex h-full min-h-[360px] flex-col items-center justify-center gap-3 text-center">
+            <Loader2 size={24} className="animate-spin text-muted-foreground" />
+            <p className="text-sm font-medium text-muted-foreground">
+              Loading your bookings…
+            </p>
+          </div>
+        ) : loadError ? (
+          <div className="mt-6 rounded-3xl border border-destructive/25 bg-destructive/6 p-5 text-center">
+            <AlertCircle
+              size={22}
+              className="mx-auto text-destructive"
+              aria-hidden="true"
+            />
+            <p className="mt-2 text-sm font-bold text-foreground">
+              Couldn&apos;t load your bookings
+            </p>
+            <p className="mt-1 text-xs text-muted-foreground">{loadError}</p>
+            <button
+              type="button"
+              onClick={() => void loadBookings()}
+              className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-ink px-4 py-2 text-xs font-bold text-ink-foreground"
+            >
+              <RefreshCw size={13} aria-hidden="true" />
+              Try again
+            </button>
+          </div>
+        ) : filteredBookings.length === 0 ? (
           <div className="flex h-full min-h-[400px] flex-col items-center justify-center px-4 text-center">
             {activeTab === 'upcoming' ? (
               <>
@@ -137,14 +289,14 @@ export default function BookingsPage() {
                   No bookings yet
                 </h2>
                 <p className="mt-2 max-w-[260px] text-[14px] leading-relaxed text-muted-foreground">
-                  Once you book an activity it will show up here with the date,
-                  time and place.
+                  Once you book a listing it will show up here with the date,
+                  time, meeting point, and your Ticket.
                 </p>
                 <Link
                   to="/discover"
                   className="gs-btn mt-7 w-full max-w-[300px] bg-brand px-6 text-brand-foreground shadow-sm hover:brightness-[0.98]"
                 >
-                  EXPLORE ACTIVITIES
+                  EXPLORE LISTINGS
                 </Link>
               </>
             ) : activeTab === 'completed' ? (
@@ -156,7 +308,7 @@ export default function BookingsPage() {
                   Nothing completed yet
                 </h2>
                 <p className="mt-2 max-w-[260px] text-[14px] leading-relaxed text-muted-foreground">
-                  Activities you&apos;ve checked into will appear here.
+                  Sessions you&apos;ve checked into will appear here.
                 </p>
               </>
             ) : (
@@ -168,7 +320,7 @@ export default function BookingsPage() {
                   No cancellations
                 </h2>
                 <p className="mt-2 max-w-[260px] text-[14px] leading-relaxed text-muted-foreground">
-                  Cancelled bookings will appear here.
+                  Cancelled or refunded bookings will appear here.
                 </p>
               </>
             )}
@@ -177,6 +329,13 @@ export default function BookingsPage() {
           <div className="space-y-4">
             {filteredBookings.map((booking) => {
               const totalPeople = booking.adults + booking.youths;
+              const live = isLiveBooking(booking) ? booking : null;
+              const isSupabaseBooking = Boolean(live && live.source === 'supabase');
+              const statusDisplay = getBookingStatusDisplay(booking);
+              const listingHref = booking.activitySlug
+                ? `/listings/${booking.activitySlug}`
+                : '/discover';
+
               return (
                 <article
                   key={booking.id}
@@ -185,7 +344,7 @@ export default function BookingsPage() {
                   {/* Top row: thumbnail + title + metadata */}
                   <div className="flex items-start gap-3.5">
                     <Link
-                      to={`/listings/${booking.activitySlug}`}
+                      to={listingHref}
                       state={createActivityNavState('/bookings')}
                       className="shrink-0"
                     >
@@ -197,7 +356,7 @@ export default function BookingsPage() {
                     </Link>
 
                     <div className="min-w-0 flex-1">
-                      <div className="flex items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center justify-between gap-1.5">
                         <span className="inline-flex items-center gap-1 rounded-full bg-secondary px-2.5 py-0.5 text-[11px] font-semibold text-foreground">
                           <CategoryIcon category={booking.category} size={11} />
                           {getActivityCategoryLabel(booking)}
@@ -207,14 +366,26 @@ export default function BookingsPage() {
                         </span>
                       </div>
 
-                      <h2 className="gs-title mt-1.5 text-[22px] leading-[1.08] text-foreground">
-                        {booking.activityTitle}
-                      </h2>
+                      <Link
+                        to={listingHref}
+                        state={createActivityNavState('/bookings')}
+                        className="mt-1.5 block transition hover:opacity-80"
+                      >
+                        <h2 className="gs-title text-[22px] leading-[1.08] text-foreground">
+                          {booking.activityTitle}
+                        </h2>
+                      </Link>
 
                       <p className="mt-1 text-[13px] font-semibold text-foreground/85">
                         {formatDateShort(booking.date)} · {booking.time} ·{' '}
                         {totalPeople} {totalPeople === 1 ? 'person' : 'people'}
                       </p>
+
+                      {isSupabaseBooking && (
+                        <div className="mt-1.5">
+                          <StatusPill booking={booking} />
+                        </div>
+                      )}
                     </div>
                   </div>
 
@@ -238,10 +409,7 @@ export default function BookingsPage() {
                         {formatPrice(booking.totalPrice)}
                       </span>
                       <span className="block text-[10px] font-semibold text-muted-foreground">
-                        {formatPaymentMethodLabel(
-                          booking.paymentMethod,
-                          booking.cardLast4
-                        )}
+                        {formatBookingPaymentLabel(booking)}
                       </span>
                     </div>
                   </div>
@@ -254,24 +422,31 @@ export default function BookingsPage() {
                         className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-2xl bg-ink px-3.5 py-2.5 text-[13px] font-bold text-ink-foreground transition hover:opacity-90 active:scale-[0.98]"
                       >
                         <Ticket size={14} aria-hidden="true" />
-                        View Ticket
+                        {statusDisplay.isTicketIssued
+                          ? 'View Ticket'
+                          : 'View Status'}
                       </Link>
-                      <button
-                        type="button"
-                        onClick={() => handleCheckIn(booking)}
-                        className="inline-flex items-center justify-center gap-1.5 rounded-2xl bg-brand/25 px-3.5 py-2.5 text-[13px] font-bold text-brand-foreground transition hover:bg-brand/35 active:scale-[0.98]"
-                      >
-                        <CheckCircle2 size={14} aria-hidden="true" />
-                        Check In
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setBookingToCancel(booking)}
-                        aria-label={`Cancel ${booking.activityTitle}`}
-                        className="inline-flex items-center justify-center rounded-2xl border border-border px-3 py-2.5 text-[13px] font-semibold text-muted-foreground transition hover:border-destructive/30 hover:bg-destructive/5 hover:text-destructive active:scale-[0.98]"
-                      >
-                        Cancel
-                      </button>
+
+                      {!isSupabaseBooking && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => handleCheckIn(booking)}
+                            className="inline-flex items-center justify-center gap-1.5 rounded-2xl bg-brand/25 px-3.5 py-2.5 text-[13px] font-bold text-brand-foreground transition hover:bg-brand/35 active:scale-[0.98]"
+                          >
+                            <CheckCircle2 size={14} aria-hidden="true" />
+                            Check In
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setBookingToCancel(booking)}
+                            aria-label={`Cancel ${booking.activityTitle}`}
+                            className="inline-flex items-center justify-center rounded-2xl border border-border px-3 py-2.5 text-[13px] font-semibold text-muted-foreground transition hover:border-destructive/30 hover:bg-destructive/5 hover:text-destructive active:scale-[0.98]"
+                          >
+                            Cancel
+                          </button>
+                        </>
+                      )}
                     </div>
                   )}
 
@@ -284,31 +459,41 @@ export default function BookingsPage() {
                         <Ticket size={14} aria-hidden="true" />
                         View Ticket
                       </Link>
-                      <Link
-                        to={`/listings/${booking.activitySlug}/book`}
-                        state={createActivityNavState('/bookings')}
-                        className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-2xl bg-ink px-3.5 py-2.5 text-[13px] font-bold text-ink-foreground transition hover:opacity-90 active:scale-[0.98]"
-                      >
-                        <RotateCcw size={14} aria-hidden="true" />
-                        Book Again
-                      </Link>
+                      {booking.activitySlug && (
+                        <Link
+                          to={`/listings/${booking.activitySlug}/book`}
+                          state={createActivityNavState('/bookings')}
+                          className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-2xl bg-ink px-3.5 py-2.5 text-[13px] font-bold text-ink-foreground transition hover:opacity-90 active:scale-[0.98]"
+                        >
+                          <RotateCcw size={14} aria-hidden="true" />
+                          Book Again
+                        </Link>
+                      )}
                     </div>
                   )}
 
                   {booking.status === 'cancelled' && (
-                    <div className="mt-3.5 flex items-center justify-between gap-3">
-                      <span className="inline-flex items-center gap-1.5 rounded-full bg-destructive/10 px-3 py-1.5 text-xs font-bold text-destructive">
-                        <XCircle size={13} aria-hidden="true" />
-                        Cancelled
-                      </span>
-                      <Link
-                        to={`/listings/${booking.activitySlug}/book`}
-                        state={createActivityNavState('/bookings')}
-                        className="inline-flex items-center justify-center gap-1.5 rounded-2xl bg-ink px-4 py-2 text-[13px] font-bold text-ink-foreground transition hover:opacity-90 active:scale-[0.98]"
-                      >
-                        <RotateCcw size={13} aria-hidden="true" />
-                        Book Again
-                      </Link>
+                    <div className="mt-3.5 flex items-center justify-between gap-2">
+                      {!isSupabaseBooking ? (
+                        <StatusPill booking={booking} />
+                      ) : (
+                        <Link
+                          to={`/booking/${booking.id}/ticket`}
+                          className="inline-flex items-center justify-center gap-1.5 rounded-2xl border border-border bg-background px-3.5 py-2 text-[13px] font-bold text-foreground transition hover:bg-secondary active:scale-[0.98]"
+                        >
+                          Details
+                        </Link>
+                      )}
+                      {booking.activitySlug && (
+                        <Link
+                          to={`/listings/${booking.activitySlug}/book`}
+                          state={createActivityNavState('/bookings')}
+                          className="inline-flex items-center justify-center gap-1.5 rounded-2xl bg-ink px-4 py-2 text-[13px] font-bold text-ink-foreground transition hover:opacity-90 active:scale-[0.98]"
+                        >
+                          <RotateCcw size={13} aria-hidden="true" />
+                          Book Again
+                        </Link>
+                      )}
                     </div>
                   )}
                 </article>
