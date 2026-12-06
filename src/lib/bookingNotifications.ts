@@ -17,21 +17,25 @@ export type BookingLifecycleEvent =
   | 'booking_rejected'
   | 'guest_cancelled'
   | 'session_cancelled'
+  | 'booking_refunded'
   | 'slip_overdue';
 
 export interface NotifiableBooking {
   id: string;
   ticket_code: string;
   guest_name: string;
+  guest_contact?: string | null;
   adults: number;
   youths: number;
   total: number;
   rejection_reason?: string | null;
+  cancel_reason?: string | null;
 }
 
 export interface BookingNotificationContext {
   hostEmail?: string | null;
   guestEmail?: string | null;
+  guestContact?: string | null;
   listingTitle: string;
   listingSlug?: string | null;
   studioName?: string | null;
@@ -39,6 +43,7 @@ export interface BookingNotificationContext {
   sessionTimeLabel?: string | null;
   meetingPoint?: string | null;
   rejectionReason?: string | null;
+  cancelReason?: string | null;
 }
 
 export type BookingNotifier = (
@@ -56,6 +61,9 @@ export function createEdgeFunctionNotifier(client: SupabaseClient): BookingNotif
           bookingId: booking.id,
           ...(booking.rejection_reason
             ? { rejectionReason: booking.rejection_reason }
+            : {}),
+          ...(booking.cancel_reason
+            ? { cancelReason: booking.cancel_reason }
             : {}),
         },
       }
@@ -219,6 +227,125 @@ export function buildSlipOverdueHostEmail(
   };
 }
 
+export function buildGuestCancelledHostEmail(
+  booking: NotifiableBooking,
+  context: {
+    hostEmail: string;
+    listingTitle: string;
+    guestContact?: string | null;
+    sessionDateLabel?: string | null;
+    sessionTimeLabel?: string | null;
+  }
+): EmailMessage {
+  const subject = `Guest cancelled · ${context.listingTitle}`;
+  const total = `฿${booking.total.toLocaleString('en-US')}`;
+  const seats = formatSeatsSummary(booking.adults, booking.youths);
+  const sessionBits = [context.sessionDateLabel, context.sessionTimeLabel]
+    .filter(Boolean)
+    .join(' at ');
+  const guestContact = (context.guestContact ?? booking.guest_contact ?? '').trim();
+
+  const lines = [
+    `${booking.guest_name} cancelled their booking (${seats}, ticket ${booking.ticket_code}) for ${context.listingTitle}.`,
+    ...(sessionBits ? [`Session: ${sessionBits}`] : []),
+    'Their seats have been released back to your Session.',
+    ...(booking.total > 0
+      ? [
+          `Refund pending: ${total} via direct PromptPay transfer.`,
+          ...(guestContact
+            ? [`Guest contact for refund: ${guestContact}`]
+            : ['Check Host Studio for the guest contact details.']),
+          'Once transferred, click Mark Refunded in Host Studio to notify the guest.',
+        ]
+      : ['This was a free booking (฿0) — no refund transfer is needed.']),
+  ];
+  const text = lines.join('\n');
+  const html = `<div>${lines.map((line) => `<p>${escapeHtml(line)}</p>`).join('')}</div>`;
+
+  return {
+    to: context.hostEmail,
+    subject,
+    text,
+    html,
+    tags: [{ name: 'event', value: 'guest_cancelled' }],
+  };
+}
+
+export function buildSessionCancelledGuestEmail(
+  booking: NotifiableBooking,
+  context: {
+    guestEmail: string;
+    listingTitle: string;
+    studioName?: string | null;
+    sessionDateLabel?: string | null;
+    sessionTimeLabel?: string | null;
+    cancelReason?: string | null;
+  }
+): EmailMessage {
+  const subject = `Session cancelled · ${context.listingTitle}`;
+  const studioLabel = context.studioName?.trim() || 'The host';
+  const total = `฿${booking.total.toLocaleString('en-US')}`;
+  const sessionBits = [context.sessionDateLabel, context.sessionTimeLabel]
+    .filter(Boolean)
+    .join(' at ');
+  const reason = (context.cancelReason ?? booking.cancel_reason ?? '').trim();
+
+  const lines = [
+    `${studioLabel} cancelled the session for ${context.listingTitle} (booking ${booking.ticket_code}).`,
+    ...(sessionBits ? [`Session: ${sessionBits}`] : []),
+    ...(reason ? [`Cancellation reason: ${reason}`] : []),
+    ...(booking.total > 0
+      ? [
+          `Your booking (${total}) is marked Cancelled — Refund Pending. ${studioLabel} will transfer your PromptPay refund directly.`,
+        ]
+      : ['Your free booking (฿0) has been cancelled.']),
+  ];
+  const text = lines.join('\n');
+  const html = `<div>${lines.map((line) => `<p>${escapeHtml(line)}</p>`).join('')}</div>`;
+
+  return {
+    to: context.guestEmail,
+    subject,
+    text,
+    html,
+    tags: [{ name: 'event', value: 'session_cancelled' }],
+  };
+}
+
+export function buildBookingRefundedGuestEmail(
+  booking: NotifiableBooking,
+  context: {
+    guestEmail: string;
+    listingTitle: string;
+    studioName?: string | null;
+    sessionDateLabel?: string | null;
+    sessionTimeLabel?: string | null;
+  }
+): EmailMessage {
+  const subject = `Refund confirmed · ${context.listingTitle}`;
+  const studioLabel = context.studioName?.trim() || 'The host';
+  const total = `฿${booking.total.toLocaleString('en-US')}`;
+  const sessionBits = [context.sessionDateLabel, context.sessionTimeLabel]
+    .filter(Boolean)
+    .join(' at ');
+
+  const lines = [
+    `${studioLabel} confirmed your PromptPay refund of ${total} for ${context.listingTitle} (booking ${booking.ticket_code}).`,
+    ...(sessionBits ? [`Session: ${sessionBits}`] : []),
+    'Please check your bank account to confirm the transfer arrived.',
+  ];
+  const text = lines.join('\n');
+  const html = `<div>${lines.map((line) => `<p>${escapeHtml(line)}</p>`).join('')}</div>`;
+
+  return {
+    to: context.guestEmail,
+    subject,
+    text,
+    html,
+    tags: [{ name: 'event', value: 'booking_refunded' }],
+  };
+}
+
 /** Notifier that sends lifecycle emails directly through an EmailTransport (tests / local tooling). */
 export function createTransportNotifier(
   transport: EmailTransport,
@@ -280,6 +407,52 @@ export function createTransportNotifier(
           buildSlipOverdueHostEmail(booking, {
             hostEmail: context.hostEmail,
             listingTitle: context.listingTitle,
+            sessionDateLabel: context.sessionDateLabel,
+            sessionTimeLabel: context.sessionTimeLabel,
+          })
+        );
+        return;
+      }
+      case 'guest_cancelled': {
+        if (!context.hostEmail) {
+          throw new Error('Host email unavailable for guest_cancelled notification');
+        }
+        await transport.send(
+          buildGuestCancelledHostEmail(booking, {
+            hostEmail: context.hostEmail,
+            listingTitle: context.listingTitle,
+            guestContact: context.guestContact ?? booking.guest_contact,
+            sessionDateLabel: context.sessionDateLabel,
+            sessionTimeLabel: context.sessionTimeLabel,
+          })
+        );
+        return;
+      }
+      case 'session_cancelled': {
+        if (!context.guestEmail) {
+          throw new Error('Guest email unavailable for session_cancelled notification');
+        }
+        await transport.send(
+          buildSessionCancelledGuestEmail(booking, {
+            guestEmail: context.guestEmail,
+            listingTitle: context.listingTitle,
+            studioName: context.studioName,
+            sessionDateLabel: context.sessionDateLabel,
+            sessionTimeLabel: context.sessionTimeLabel,
+            cancelReason: context.cancelReason ?? booking.cancel_reason,
+          })
+        );
+        return;
+      }
+      case 'booking_refunded': {
+        if (!context.guestEmail) {
+          throw new Error('Guest email unavailable for booking_refunded notification');
+        }
+        await transport.send(
+          buildBookingRefundedGuestEmail(booking, {
+            guestEmail: context.guestEmail,
+            listingTitle: context.listingTitle,
+            studioName: context.studioName,
             sessionDateLabel: context.sessionDateLabel,
             sessionTimeLabel: context.sessionTimeLabel,
           })

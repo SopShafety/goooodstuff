@@ -11,6 +11,7 @@ import {
   Mail,
   MessageSquareText,
   Phone,
+  RefreshCw,
   Ticket,
   Users,
   XCircle,
@@ -26,6 +27,7 @@ interface GuestRowCardProps {
   onCheckIn: (booking: Booking | HostGuestBooking) => void;
   onApprove?: (booking: HostGuestBooking) => void;
   onReject?: (booking: HostGuestBooking, reason: string) => Promise<boolean> | void;
+  onMarkRefunded?: (booking: HostGuestBooking) => void;
   onViewSlip?: (booking: HostGuestBooking) => void;
   onRequestCancel?: (booking: Booking) => void;
 }
@@ -76,6 +78,7 @@ export function GuestRowCard({
   onCheckIn,
   onApprove,
   onReject,
+  onMarkRefunded,
   onViewSlip,
   onRequestCancel,
 }: GuestRowCardProps) {
@@ -111,13 +114,14 @@ export function GuestRowCard({
     ? liveBooking.dbStatus === 'checked_in'
     : booking.status === 'completed';
   const isRejected = liveBooking?.dbStatus === 'rejected';
-  const isCancelledOrRefunded = liveBooking
-    ? liveBooking.dbStatus === 'cancelled' ||
-      liveBooking.dbStatus === 'cancelled_refund_pending' ||
-      liveBooking.dbStatus === 'refunded'
+  const isRefundPending = liveBooking?.dbStatus === 'cancelled_refund_pending';
+  const isRefunded = liveBooking?.dbStatus === 'refunded';
+  const isPlainCancelled = liveBooking
+    ? liveBooking.dbStatus === 'cancelled'
     : booking.status === 'cancelled';
-  const isInactive = isRejected || isCancelledOrRefunded;
+  const isInactive = isRejected || isPlainCancelled || isRefunded;
   const isOverdueSlip = Boolean(liveBooking?.isOverdueSlip);
+  const refundedTime = formatCheckedInTime(liveBooking?.refundedAt ?? undefined);
 
   const handleConfirmReject = async () => {
     if (!liveBooking || !onReject) return;
@@ -137,11 +141,13 @@ export function GuestRowCard({
   return (
     <article
       className={`rounded-3xl border bg-card p-4 transition ${
-        isInactive
-          ? 'border-border/70 bg-secondary/35 opacity-85'
-          : isOverdueSlip
-            ? 'border-amber-400/90 shadow-2xs ring-1 ring-amber-300/60'
-            : 'border-border shadow-2xs'
+        isRefundPending
+          ? 'border-amber-400/90 shadow-2xs ring-1 ring-amber-300/50'
+          : isInactive
+            ? 'border-border/70 bg-secondary/35 opacity-85'
+            : isOverdueSlip
+              ? 'border-amber-400/90 shadow-2xs ring-1 ring-amber-300/60'
+              : 'border-border shadow-2xs'
       }`}
     >
       {/* Top row: avatar + guest identity + status pills */}
@@ -152,11 +158,13 @@ export function GuestRowCard({
             className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[13px] font-bold tracking-tight ${
               isCheckedIn
                 ? 'bg-brand/25 text-brand-foreground'
-                : isPendingVerification
+                : isPendingVerification || isRefundPending
                   ? 'bg-amber-100 text-amber-900'
-                  : isInactive
-                    ? 'bg-secondary text-muted-foreground'
-                    : 'bg-ink text-ink-foreground'
+                  : isRefunded
+                    ? 'bg-emerald-100 text-emerald-800'
+                    : isInactive
+                      ? 'bg-secondary text-muted-foreground'
+                      : 'bg-ink text-ink-foreground'
             }`}
           >
             {initials}
@@ -228,14 +236,22 @@ export function GuestRowCard({
               Rejected
             </span>
           )}
-          {isCancelledOrRefunded && (
+          {isRefundPending && (
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-amber-300/80 bg-amber-50 px-2.5 py-1 text-[11px] font-bold text-amber-900">
+              <RefreshCw size={11} aria-hidden="true" />
+              Refund Pending
+            </span>
+          )}
+          {isRefunded && (
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-emerald-200/90 bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-800">
+              <CheckCircle2 size={12} aria-hidden="true" />
+              Refunded
+            </span>
+          )}
+          {isPlainCancelled && (
             <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-destructive/10 px-2.5 py-1 text-[11px] font-bold text-destructive">
               <XCircle size={12} aria-hidden="true" />
-              {liveBooking?.dbStatus === 'cancelled_refund_pending'
-                ? 'Refund Pending'
-                : liveBooking?.dbStatus === 'refunded'
-                  ? 'Refunded'
-                  : 'Cancelled'}
+              Cancelled
             </span>
           )}
         </div>
@@ -342,6 +358,23 @@ export function GuestRowCard({
           <p className="min-w-0 break-words font-medium">
             Rejected: {liveBooking.rejectionReason}
           </p>
+        </div>
+      )}
+
+      {/* PromptPay refund contact highlight on Refund Pending cards */}
+      {isRefundPending && (
+        <div className="mt-2.5 rounded-2xl border border-amber-300/80 bg-amber-50 px-3.5 py-2.5 text-[12px] text-amber-950">
+          <p className="font-bold">
+            Transfer {formatPrice(booking.totalPrice)} PromptPay refund to Guest:
+          </p>
+          <p className="mt-1 font-mono text-[13px] font-bold text-foreground">
+            {contact || 'Check guest details'}
+          </p>
+          {secondaryEmail && (
+            <p className="mt-0.5 text-[11px] text-amber-900/80">
+              {secondaryEmail}
+            </p>
+          )}
         </div>
       )}
 
@@ -518,14 +551,40 @@ export function GuestRowCard({
           </div>
         )}
 
-        {isCancelledOrRefunded && (
+        {isRefundPending && liveBooking && (
+          <button
+            type="button"
+            disabled={isBusy}
+            onClick={() => onMarkRefunded?.(liveBooking)}
+            className="inline-flex w-full items-center justify-center gap-1.5 rounded-2xl bg-brand px-4 py-2.5 text-[13px] font-extrabold text-brand-foreground shadow-2xs transition hover:brightness-[0.97] active:scale-[0.98] disabled:opacity-50"
+          >
+            {isBusy ? (
+              <Loader2 size={15} className="animate-spin" aria-hidden="true" />
+            ) : (
+              <CheckCircle2 size={15} strokeWidth={2.5} aria-hidden="true" />
+            )}
+            Mark Refunded
+          </button>
+        )}
+
+        {isRefunded && (
+          <div className="inline-flex w-full items-center justify-between rounded-2xl bg-emerald-50 px-3.5 py-2 text-[12px] font-bold text-emerald-800">
+            <span className="inline-flex items-center gap-1.5">
+              <CheckCircle2 size={14} aria-hidden="true" />
+              Refunded · Guest Notified
+            </span>
+            {refundedTime && (
+              <span className="font-mono text-[11px] font-semibold opacity-80">
+                {refundedTime}
+              </span>
+            )}
+          </div>
+        )}
+
+        {isPlainCancelled && (
           <div className="inline-flex w-full items-center gap-1.5 rounded-2xl bg-secondary px-3.5 py-2 text-[12px] font-semibold text-muted-foreground">
             <XCircle size={14} aria-hidden="true" />
-            {liveBooking?.dbStatus === 'cancelled_refund_pending'
-              ? 'Cancelled · Refund Pending'
-              : liveBooking?.dbStatus === 'refunded'
-                ? 'Refunded'
-                : 'Cancelled / Refunded'}
+            Cancelled · Seats Released
           </div>
         )}
       </div>

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import {
   BadgeCheck,
@@ -14,7 +14,14 @@ import {
 import { formatDateShort, formatPrice } from '../data/activities';
 import { isSupabaseConfigured } from '../lib/supabase';
 import { fetchPublishedListingBySlug } from '../services/listingsService';
+import {
+  fetchListingReviews,
+  getReviewEligibility,
+  submitListingReview,
+  toActivityReview,
+} from '../services/reviewsService';
 import { useAppStore } from '../store/AppStoreContext';
+import { useAuth } from '../store/AuthContext';
 import { PhotoCarousel } from '../components/activity/PhotoCarousel';
 import { AboutActivitySheet } from '../components/activity/AboutActivitySheet';
 import { ReviewsList } from '../components/activity/ReviewsList';
@@ -22,7 +29,7 @@ import {
   CategoryIcon,
   getActivityCategoryLabel,
 } from '../components/CategoryIcon';
-import type { Listing } from '../types';
+import type { ActivityReview, Listing } from '../types';
 import {
   createActivityNavState,
   getActivityOrigin,
@@ -38,19 +45,42 @@ export default function ActivityDetailPage() {
   const {
     getActivity,
     listingsLoading,
+    refreshPublicListings,
     isSaved,
     toggleSave,
     showToast,
   } = useAppStore();
+  const { user } = useAuth();
   const origin = getActivityOrigin(location.state);
 
-  const [activeTab, setActiveTab] = useState<DetailTab>('detail');
+  const [activeTab, setActiveTab] = useState<DetailTab>(() => {
+    const params = new URLSearchParams(location.search);
+    return params.get('tab') === 'review' ? 'review' : 'detail';
+  });
   const [aboutOpen, setAboutOpen] = useState(false);
   const [directListing, setDirectListing] = useState<Listing | null>(null);
   const [directLoading, setDirectLoading] = useState(false);
+  const [liveReviews, setLiveReviews] = useState<ActivityReview[]>([]);
+  const [reviewsLoading, setReviewsLoading] = useState(false);
+  const [canSubmitReview, setCanSubmitReview] = useState(false);
+  const [hasReviewed, setHasReviewed] = useState(false);
+  const [ratingOverride, setRatingOverride] = useState<{
+    listingId: string;
+    rating: number;
+    reviewCount: number;
+  } | null>(null);
 
   const cachedActivity = getActivity(slug);
   const activity = cachedActivity ?? directListing ?? undefined;
+  const activityId = activity?.id;
+  const activitySlug = activity?.slug;
+
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    if (params.get('tab') === 'review') {
+      setActiveTab('review');
+    }
+  }, [location.search]);
 
   useEffect(() => {
     if (!isSupabaseConfigured || !slug || cachedActivity) {
@@ -72,6 +102,118 @@ export default function ActivityDetailPage() {
       cancelled = true;
     };
   }, [slug, cachedActivity]);
+
+  // Load real verified reviews from Postgres whenever Supabase is configured
+  useEffect(() => {
+    if (!isSupabaseConfigured || !activityId) {
+      setLiveReviews([]);
+      setReviewsLoading(false);
+      return;
+    }
+
+    let cancelled = false;
+    setReviewsLoading(true);
+
+    void fetchListingReviews(activityId).then(({ reviews }) => {
+      if (cancelled) return;
+      setLiveReviews(reviews.map(toActivityReview));
+      setReviewsLoading(false);
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [activityId]);
+
+  // Check whether the current signed-in Guest is eligible to review this Listing
+  useEffect(() => {
+    if (!isSupabaseConfigured || !activityId || !user?.id) {
+      setCanSubmitReview(false);
+      setHasReviewed(false);
+      return;
+    }
+
+    let cancelled = false;
+
+    void getReviewEligibility(activityId).then(({ eligibility }) => {
+      if (cancelled) return;
+      setCanSubmitReview(eligibility.canSubmit);
+      setHasReviewed(eligibility.hasReviewed);
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [activityId, user?.id]);
+
+  const handleSubmitReview = useCallback(
+    async (
+      rating: number,
+      comment: string
+    ): Promise<{ error: string | null }> => {
+      if (!isSupabaseConfigured || !activityId || !activitySlug) {
+        return { error: 'Reviews are not available right now.' };
+      }
+
+      const { review, error } = await submitListingReview(
+        activityId,
+        rating,
+        comment
+      );
+
+      if (error || !review) {
+        const msg = error ?? 'Could not submit your review. Please try again.';
+        showToast(msg);
+        return { error: msg };
+      }
+
+      setCanSubmitReview(false);
+      setHasReviewed(true);
+
+      const [reviewsRes, listingRes] = await Promise.all([
+        fetchListingReviews(activityId),
+        fetchPublishedListingBySlug(activitySlug),
+      ]);
+
+      if (!reviewsRes.error) {
+        setLiveReviews(reviewsRes.reviews.map(toActivityReview));
+      } else {
+        setLiveReviews((prev) => [toActivityReview(review), ...prev]);
+      }
+
+      if (listingRes.listing) {
+        setRatingOverride({
+          listingId: activityId,
+          rating: listingRes.listing.rating,
+          reviewCount: listingRes.listing.reviewCount,
+        });
+        if (!cachedActivity) {
+          setDirectListing(listingRes.listing);
+        }
+      } else if (!reviewsRes.error && reviewsRes.reviews.length > 0) {
+        const count = reviewsRes.reviews.length;
+        const avg =
+          reviewsRes.reviews.reduce((sum, item) => sum + item.rating, 0) /
+          count;
+        setRatingOverride({
+          listingId: activityId,
+          rating: Number(avg.toFixed(2)),
+          reviewCount: count,
+        });
+      }
+
+      void refreshPublicListings();
+      showToast('Thank you for your review!');
+      return { error: null };
+    },
+    [
+      activityId,
+      activitySlug,
+      cachedActivity,
+      refreshPublicListings,
+      showToast,
+    ]
+  );
 
   if (!activity && (listingsLoading || directLoading)) {
     return (
@@ -116,6 +258,17 @@ export default function ActivityDetailPage() {
   const saved = isSaved(activity.slug);
   const upcomingSessions = activity.sessions ?? [];
   const bookPath = getListingPath(activity.slug, 'book');
+  const displayedRating =
+    ratingOverride && ratingOverride.listingId === activity.id
+      ? ratingOverride.rating
+      : activity.rating;
+  const displayedReviewCount =
+    ratingOverride && ratingOverride.listingId === activity.id
+      ? ratingOverride.reviewCount
+      : activity.reviewCount;
+  const displayedReviews = isSupabaseConfigured
+    ? liveReviews
+    : activity.reviews;
 
   const handleBack = () => {
     navigate(origin, { replace: true });
@@ -210,7 +363,9 @@ export default function ActivityDetailPage() {
                         className="fill-[#22c55e] text-[#22c55e]"
                         aria-hidden="true"
                       />
-                      {activity.rating > 0 ? activity.rating.toFixed(1) : 'New'}
+                      {displayedRating > 0 && displayedReviewCount > 0
+                        ? displayedRating.toFixed(1)
+                        : 'New'}
                     </span>
                     <span aria-hidden="true">·</span>
                     <span>{activity.neighborhood}</span>
@@ -388,14 +543,16 @@ export default function ActivityDetailPage() {
                     </span>
                     <div>
                       <p className="text-[15px] font-bold text-foreground">
-                        {activity.reviewCount > 0
-                          ? `${activity.rating.toFixed(1)} · ${activity.reviewCount} ${
-                              activity.reviewCount === 1 ? 'review' : 'reviews'
+                        {displayedReviewCount > 0
+                          ? `${displayedRating.toFixed(1)} · ${displayedReviewCount} ${
+                              displayedReviewCount === 1 ? 'review' : 'reviews'
                             }`
                           : 'No reviews yet'}
                       </p>
                       <p className="text-[12px] text-muted-foreground">
-                        Verified guests from Bangkok &amp; beyond
+                        {canSubmitReview
+                          ? 'Tap to write your verified review'
+                          : 'Verified guests from Bangkok & beyond'}
                       </p>
                     </div>
                   </div>
@@ -449,9 +606,15 @@ export default function ActivityDetailPage() {
           ) : (
             <div className="mt-5">
               <ReviewsList
-                rating={activity.rating}
-                reviewCount={activity.reviewCount}
-                reviews={activity.reviews}
+                rating={displayedRating}
+                reviewCount={displayedReviewCount}
+                reviews={displayedReviews}
+                loading={isSupabaseConfigured && reviewsLoading}
+                canSubmitReview={isSupabaseConfigured && canSubmitReview}
+                hasReviewed={isSupabaseConfigured && hasReviewed}
+                onSubmitReview={
+                  isSupabaseConfigured ? handleSubmitReview : undefined
+                }
               />
             </div>
           )}

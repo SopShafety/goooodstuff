@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -6,6 +6,8 @@ import {
   ExternalLink,
   Loader2,
   Lock,
+  RefreshCw,
+  Star,
   Ticket,
   XCircle,
 } from 'lucide-react';
@@ -16,6 +18,10 @@ import {
   isLiveBooking,
   type LiveBooking,
 } from '../services/bookingsService';
+import {
+  getGuestCancellationEligibility,
+  guestCancelBooking,
+} from '../services/cancellationService';
 import { TicketCard } from '../components/booking/TicketCard';
 import { CancelBookingModal } from '../components/booking/CancelBookingModal';
 import { createActivityNavState } from '../utils/navigation';
@@ -59,8 +65,10 @@ export default function TicketConfirmationPage() {
   );
   const [fetchError, setFetchError] = useState<string | null>(null);
   const [cancelModalOpen, setCancelModalOpen] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
+  const [cancelError, setCancelError] = useState<string | null>(null);
 
-  useEffect(() => {
+  const loadLiveBooking = useCallback(async () => {
     if (!isSupabaseConfigured || !id) {
       setLiveBooking(null);
       setLoadingLive(false);
@@ -77,24 +85,20 @@ export default function TicketConfirmationPage() {
       return;
     }
 
-    let cancelled = false;
     setLoadingLive(true);
     setFetchError(null);
-
-    fetchBookingById(id).then(({ booking, error }) => {
-      if (cancelled) return;
-      if (error) {
-        setFetchError(error);
-      } else {
-        setLiveBooking(booking);
-      }
-      setLoadingLive(false);
-    });
-
-    return () => {
-      cancelled = true;
-    };
+    const { booking: fetched, error } = await fetchBookingById(id);
+    if (error) {
+      setFetchError(error);
+    } else {
+      setLiveBooking(fetched);
+    }
+    setLoadingLive(false);
   }, [isSupabaseConfigured, authLoading, user, id]);
+
+  useEffect(() => {
+    void loadLiveBooking();
+  }, [loadLiveBooking]);
 
   const localBooking = getBookingById(id);
   const booking: Booking | LiveBooking | undefined = isSupabaseConfigured
@@ -179,15 +183,41 @@ export default function TicketConfirmationPage() {
 
   const isSupabaseBooking =
     isLiveBooking(booking) && booking.source === 'supabase';
+  const live = isLiveBooking(booking) ? booking : null;
+  const cancelEligibility =
+    isSupabaseBooking && live ? getGuestCancellationEligibility(live) : null;
 
   const handleCheckIn = () => {
     checkInBooking(booking.id);
     showToast('Checked in! Enjoy the experience.');
   };
 
-  const handleConfirmCancel = (bookingId: string) => {
+  const handleConfirmCancel = async (bookingId: string) => {
+    if (isSupabaseBooking) {
+      setCancelling(true);
+      setCancelError(null);
+      const res = await guestCancelBooking(bookingId);
+      setCancelling(false);
+
+      if (res.error || !res.booking) {
+        setCancelError(res.error || 'Could not cancel this booking.');
+        return;
+      }
+
+      setCancelModalOpen(false);
+      setCancelError(null);
+      showToast(
+        res.booking.status === 'cancelled_refund_pending'
+          ? 'Booking cancelled · Host notified to transfer your PromptPay refund'
+          : 'Booking cancelled · Seats released'
+      );
+      await loadLiveBooking();
+      return;
+    }
+
     cancelBooking(bookingId);
     setCancelModalOpen(false);
+    setCancelError(null);
     showToast('Booking cancelled');
   };
 
@@ -214,8 +244,59 @@ export default function TicketConfirmationPage() {
       <div className="flex-1 overflow-y-auto px-5 pb-8 pt-2">
         <TicketCard booking={booking} />
 
+        {/* Live refund status callouts */}
+        {isSupabaseBooking && live?.dbStatus === 'cancelled_refund_pending' && (
+          <div
+            role="status"
+            className="mt-4 flex items-start gap-2.5 rounded-2xl border border-amber-300/80 bg-amber-50 px-4 py-3 text-[13px] text-amber-950"
+          >
+            <RefreshCw
+              size={15}
+              className="mt-0.5 shrink-0 text-amber-700"
+              aria-hidden="true"
+            />
+            <div>
+              <p className="font-bold">Cancelled — Refund Pending</p>
+              <p className="mt-0.5 text-[12px] text-amber-900/85">
+                Host notified to transfer your PromptPay refund
+              </p>
+            </div>
+          </div>
+        )}
+
+        {isSupabaseBooking && live?.dbStatus === 'refunded' && (
+          <div
+            role="status"
+            className="mt-4 flex items-start gap-2.5 rounded-2xl border border-[#18a832]/30 bg-[#18a832]/10 px-4 py-3 text-[13px] text-[#117a24]"
+          >
+            <CheckCircle2
+              size={15}
+              className="mt-0.5 shrink-0"
+              aria-hidden="true"
+            />
+            <div>
+              <p className="font-bold">Refunded</p>
+              <p className="mt-0.5 text-[12px]">
+                The Host confirmed your PromptPay refund transfer.
+              </p>
+            </div>
+          </div>
+        )}
+
         {/* Primary navigation buttons */}
         <div className="mt-6 space-y-2.5">
+          {isSupabaseBooking &&
+            live?.dbStatus === 'checked_in' &&
+            booking.activitySlug && (
+              <Link
+                to={`/listings/${booking.activitySlug}`}
+                state={createActivityNavState('/bookings')}
+                className="gs-btn w-full gap-1.5 bg-brand px-6 text-brand-foreground shadow-sm hover:brightness-[0.97]"
+              >
+                <Star size={15} aria-hidden="true" />
+                LEAVE A REVIEW
+              </Link>
+            )}
           {isSupabaseBooking &&
             isLiveBooking(booking) &&
             booking.dbStatus === 'rejected' &&
@@ -252,6 +333,34 @@ export default function TicketConfirmationPage() {
           </Link>
         </div>
 
+        {/* Live Guest self-cancellation section */}
+        {isSupabaseBooking &&
+          live &&
+          (live.dbStatus === 'confirmed' ||
+            live.dbStatus === 'pending_verification') && (
+            <div className="mt-5 flex flex-col items-center justify-center gap-2 border-t border-border/80 pt-5 text-center">
+              {cancelEligibility?.canCancel ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCancelError(null);
+                    setCancelModalOpen(true);
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-destructive/25 bg-card px-4 py-2 text-xs font-bold text-destructive transition hover:bg-destructive/5 active:scale-95"
+                >
+                  <XCircle size={14} aria-hidden="true" />
+                  Cancel Booking
+                </button>
+              ) : (
+                cancelEligibility?.reasonLabel && (
+                  <p className="text-xs font-medium text-muted-foreground">
+                    {cancelEligibility.reasonLabel}
+                  </p>
+                )
+              )}
+            </div>
+          )}
+
         {/* Local-preview demo actions (disabled for live Postgres bookings) */}
         {!isSupabaseBooking && booking.status === 'upcoming' && (
           <div className="mt-5 flex items-center justify-center gap-3 border-t border-border/80 pt-5">
@@ -270,7 +379,10 @@ export default function TicketConfirmationPage() {
 
             <button
               type="button"
-              onClick={() => setCancelModalOpen(true)}
+              onClick={() => {
+                setCancelError(null);
+                setCancelModalOpen(true);
+              }}
               className="inline-flex items-center gap-1.5 rounded-full border border-destructive/25 bg-card px-4 py-2 text-xs font-bold text-destructive transition hover:bg-destructive/5 active:scale-95"
             >
               <XCircle size={14} aria-hidden="true" />
@@ -282,7 +394,14 @@ export default function TicketConfirmationPage() {
 
       <CancelBookingModal
         booking={cancelModalOpen ? booking : null}
-        onClose={() => setCancelModalOpen(false)}
+        isSubmitting={cancelling}
+        errorMessage={cancelError}
+        onClose={() => {
+          if (!cancelling) {
+            setCancelModalOpen(false);
+            setCancelError(null);
+          }
+        }}
         onConfirm={handleConfirmCancel}
       />
     </div>

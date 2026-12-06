@@ -13,6 +13,7 @@ import {
   Menu,
   RefreshCw,
   RotateCcw,
+  Star,
   Ticket,
   XCircle,
 } from 'lucide-react';
@@ -29,6 +30,10 @@ import {
   isLiveBooking,
   type LiveBooking,
 } from '../services/bookingsService';
+import {
+  getGuestCancellationEligibility,
+  guestCancelBooking,
+} from '../services/cancellationService';
 import type { Booking, BookingStatus } from '../types';
 import { createActivityNavState } from '../utils/navigation';
 
@@ -40,6 +45,25 @@ const TABS: Array<{ id: BookingStatus; label: string }> = [
 
 function StatusPill({ booking }: { booking: Booking | LiveBooking }) {
   const status = getBookingStatusDisplay(booking);
+  const live = isLiveBooking(booking) ? booking : null;
+
+  if (live?.dbStatus === 'cancelled_refund_pending') {
+    return (
+      <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2.5 py-0.5 text-[11px] font-bold text-amber-900">
+        <RefreshCw size={11} aria-hidden="true" />
+        Cancelled — Refund Pending
+      </span>
+    );
+  }
+
+  if (live?.dbStatus === 'refunded') {
+    return (
+      <span className="inline-flex items-center gap-1 rounded-full bg-[#18a832]/15 px-2.5 py-0.5 text-[11px] font-bold text-[#117a24]">
+        <CheckCircle2 size={11} aria-hidden="true" />
+        Refunded
+      </span>
+    );
+  }
 
   const toneClass = (() => {
     switch (status.tone) {
@@ -101,7 +125,11 @@ export default function BookingsPage() {
 
   const [activeTab, setActiveTab] = useState<BookingStatus>('upcoming');
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const [bookingToCancel, setBookingToCancel] = useState<Booking | null>(null);
+  const [bookingToCancel, setBookingToCancel] = useState<
+    Booking | LiveBooking | null
+  >(null);
+  const [cancelling, setCancelling] = useState(false);
+  const [cancelError, setCancelError] = useState<string | null>(null);
 
   const loadBookings = useCallback(async () => {
     if (!isSupabaseConfigured || !user) {
@@ -153,9 +181,38 @@ export default function BookingsPage() {
     showToast(`Checked in to ${booking.activityTitle}`);
   };
 
-  const handleConfirmCancel = (bookingId: string) => {
+  const handleConfirmCancel = async (bookingId: string) => {
+    if (
+      isSupabaseConfigured &&
+      bookingToCancel &&
+      isLiveBooking(bookingToCancel) &&
+      bookingToCancel.source === 'supabase'
+    ) {
+      setCancelling(true);
+      setCancelError(null);
+      const res = await guestCancelBooking(bookingId);
+      setCancelling(false);
+
+      if (res.error || !res.booking) {
+        setCancelError(res.error || 'Could not cancel this booking.');
+        return;
+      }
+
+      setBookingToCancel(null);
+      setCancelError(null);
+      showToast(
+        res.booking.status === 'cancelled_refund_pending'
+          ? 'Booking cancelled · Host notified to transfer your PromptPay refund'
+          : 'Booking cancelled · Seats released'
+      );
+      setActiveTab('cancelled');
+      await loadBookings();
+      return;
+    }
+
     cancelBooking(bookingId);
     setBookingToCancel(null);
+    setCancelError(null);
     showToast('Booking cancelled');
   };
 
@@ -332,6 +389,10 @@ export default function BookingsPage() {
               const live = isLiveBooking(booking) ? booking : null;
               const isSupabaseBooking = Boolean(live && live.source === 'supabase');
               const statusDisplay = getBookingStatusDisplay(booking);
+              const cancelEligibility =
+                isSupabaseBooking && live
+                  ? getGuestCancellationEligibility(live)
+                  : null;
               const listingHref = booking.activitySlug
                 ? `/listings/${booking.activitySlug}`
                 : '/discover';
@@ -434,59 +495,131 @@ export default function BookingsPage() {
                     </div>
                   )}
 
+                  {/* Refund pending callout */}
+                  {live?.dbStatus === 'cancelled_refund_pending' && (
+                    <div
+                      role="status"
+                      className="mt-3 flex items-start gap-2 rounded-2xl border border-amber-300/70 bg-amber-50 px-3.5 py-2.5 text-[12px] leading-relaxed text-amber-950"
+                    >
+                      <RefreshCw
+                        size={14}
+                        className="mt-0.5 shrink-0 text-amber-700"
+                        aria-hidden="true"
+                      />
+                      <span>
+                        Host notified to transfer your PromptPay refund
+                      </span>
+                    </div>
+                  )}
+
+                  {/* Refund confirmed callout */}
+                  {live?.dbStatus === 'refunded' && (
+                    <div
+                      role="status"
+                      className="mt-3 flex items-start gap-2 rounded-2xl border border-[#18a832]/25 bg-[#18a832]/8 px-3.5 py-2.5 text-[12px] font-medium leading-relaxed text-[#117a24]"
+                    >
+                      <CheckCircle2
+                        size={14}
+                        className="mt-0.5 shrink-0"
+                        aria-hidden="true"
+                      />
+                      <span>PromptPay refund confirmed by the Host</span>
+                    </div>
+                  )}
+
                   {/* Action row */}
                   {booking.status === 'upcoming' && (
-                    <div className="mt-3.5 flex items-center gap-2">
-                      <Link
-                        to={`/booking/${booking.id}/ticket`}
-                        className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-2xl bg-ink px-3.5 py-2.5 text-[13px] font-bold text-ink-foreground transition hover:opacity-90 active:scale-[0.98]"
-                      >
-                        <Ticket size={14} aria-hidden="true" />
-                        {statusDisplay.isTicketIssued
-                          ? 'View Ticket'
-                          : 'View Status'}
-                      </Link>
+                    <div className="mt-3.5 space-y-2">
+                      <div className="flex items-center gap-2">
+                        <Link
+                          to={`/booking/${booking.id}/ticket`}
+                          className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-2xl bg-ink px-3.5 py-2.5 text-[13px] font-bold text-ink-foreground transition hover:opacity-90 active:scale-[0.98]"
+                        >
+                          <Ticket size={14} aria-hidden="true" />
+                          {statusDisplay.isTicketIssued
+                            ? 'View Ticket'
+                            : 'View Status'}
+                        </Link>
 
-                      {!isSupabaseBooking && (
-                        <>
+                        {isSupabaseBooking && cancelEligibility?.canCancel && (
                           <button
                             type="button"
-                            onClick={() => handleCheckIn(booking)}
-                            className="inline-flex items-center justify-center gap-1.5 rounded-2xl bg-brand/25 px-3.5 py-2.5 text-[13px] font-bold text-brand-foreground transition hover:bg-brand/35 active:scale-[0.98]"
-                          >
-                            <CheckCircle2 size={14} aria-hidden="true" />
-                            Check In
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setBookingToCancel(booking)}
+                            onClick={() => {
+                              setCancelError(null);
+                              setBookingToCancel(booking);
+                            }}
                             aria-label={`Cancel ${booking.activityTitle}`}
-                            className="inline-flex items-center justify-center rounded-2xl border border-border px-3 py-2.5 text-[13px] font-semibold text-muted-foreground transition hover:border-destructive/30 hover:bg-destructive/5 hover:text-destructive active:scale-[0.98]"
+                            className="inline-flex items-center justify-center rounded-2xl border border-border px-3.5 py-2.5 text-[13px] font-semibold text-muted-foreground transition hover:border-destructive/30 hover:bg-destructive/5 hover:text-destructive active:scale-[0.98]"
                           >
                             Cancel
                           </button>
-                        </>
-                      )}
+                        )}
+
+                        {!isSupabaseBooking && (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => handleCheckIn(booking)}
+                              className="inline-flex items-center justify-center gap-1.5 rounded-2xl bg-brand/25 px-3.5 py-2.5 text-[13px] font-bold text-brand-foreground transition hover:bg-brand/35 active:scale-[0.98]"
+                            >
+                              <CheckCircle2 size={14} aria-hidden="true" />
+                              Check In
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setCancelError(null);
+                                setBookingToCancel(booking);
+                              }}
+                              aria-label={`Cancel ${booking.activityTitle}`}
+                              className="inline-flex items-center justify-center rounded-2xl border border-border px-3 py-2.5 text-[13px] font-semibold text-muted-foreground transition hover:border-destructive/30 hover:bg-destructive/5 hover:text-destructive active:scale-[0.98]"
+                            >
+                              Cancel
+                            </button>
+                          </>
+                        )}
+                      </div>
+
+                      {isSupabaseBooking &&
+                        cancelEligibility &&
+                        !cancelEligibility.canCancel &&
+                        cancelEligibility.reasonLabel && (
+                          <p className="px-1 text-[11px] font-medium text-muted-foreground">
+                            {cancelEligibility.reasonLabel}
+                          </p>
+                        )}
                     </div>
                   )}
 
                   {booking.status === 'completed' && (
-                    <div className="mt-3.5 flex items-center gap-2">
-                      <Link
-                        to={`/booking/${booking.id}/ticket`}
-                        className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-2xl border border-border bg-background px-3.5 py-2.5 text-[13px] font-bold text-foreground transition hover:bg-secondary active:scale-[0.98]"
-                      >
-                        <Ticket size={14} aria-hidden="true" />
-                        View Ticket
-                      </Link>
+                    <div className="mt-3.5 space-y-2">
+                      <div className="flex items-center gap-2">
+                        <Link
+                          to={`/booking/${booking.id}/ticket`}
+                          className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-2xl border border-border bg-background px-3.5 py-2.5 text-[13px] font-bold text-foreground transition hover:bg-secondary active:scale-[0.98]"
+                        >
+                          <Ticket size={14} aria-hidden="true" />
+                          View Ticket
+                        </Link>
+                        {booking.activitySlug && (
+                          <Link
+                            to={`/listings/${booking.activitySlug}/book`}
+                            state={createActivityNavState('/bookings')}
+                            className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-2xl bg-ink px-3.5 py-2.5 text-[13px] font-bold text-ink-foreground transition hover:opacity-90 active:scale-[0.98]"
+                          >
+                            <RotateCcw size={14} aria-hidden="true" />
+                            Book Again
+                          </Link>
+                        )}
+                      </div>
                       {booking.activitySlug && (
                         <Link
-                          to={`/listings/${booking.activitySlug}/book`}
+                          to={`/listings/${booking.activitySlug}`}
                           state={createActivityNavState('/bookings')}
-                          className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-2xl bg-ink px-3.5 py-2.5 text-[13px] font-bold text-ink-foreground transition hover:opacity-90 active:scale-[0.98]"
+                          className="inline-flex w-full items-center justify-center gap-1.5 rounded-2xl bg-brand/20 px-3.5 py-2 text-[12px] font-bold text-brand-foreground transition hover:bg-brand/30 active:scale-[0.98]"
                         >
-                          <RotateCcw size={14} aria-hidden="true" />
-                          Book Again
+                          <Star size={13} aria-hidden="true" />
+                          Leave a Review
                         </Link>
                       )}
                     </div>
@@ -531,7 +664,14 @@ export default function BookingsPage() {
 
       <CancelBookingModal
         booking={bookingToCancel}
-        onClose={() => setBookingToCancel(null)}
+        isSubmitting={cancelling}
+        errorMessage={cancelError}
+        onClose={() => {
+          if (!cancelling) {
+            setBookingToCancel(null);
+            setCancelError(null);
+          }
+        }}
         onConfirm={handleConfirmCancel}
       />
     </div>

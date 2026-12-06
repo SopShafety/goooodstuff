@@ -4,7 +4,9 @@ import {
   AlertCircle,
   AlertTriangle,
   ArrowLeft,
+  Ban,
   Check,
+  Clock,
   Copy,
   Download,
   ExternalLink,
@@ -34,9 +36,13 @@ import {
   rejectHostBooking,
   type HostGuestBooking,
 } from '../../services/hostGuestsService';
+import {
+  hostCancelSession,
+  hostMarkBookingRefunded,
+} from '../../services/cancellationService';
 import { formatDateShort, formatPrice } from '../../data/activities';
 import { createActivityNavState } from '../../utils/navigation';
-import type { Activity, Booking } from '../../types';
+import type { Activity, Booking, Session } from '../../types';
 import { GuestRowCard } from '../../components/host/GuestRowCard';
 import { AddWalkInModal } from '../../components/host/AddWalkInModal';
 
@@ -45,6 +51,7 @@ type HostStatusFilter =
   | 'pending'
   | 'confirmed'
   | 'checked_in'
+  | 'refund_pending'
   | 'rejected_cancelled';
 
 const STATUS_FILTERS: Array<{ id: HostStatusFilter; label: string }> = [
@@ -52,7 +59,14 @@ const STATUS_FILTERS: Array<{ id: HostStatusFilter; label: string }> = [
   { id: 'pending', label: 'Pending' },
   { id: 'confirmed', label: 'Confirmed' },
   { id: 'checked_in', label: 'Checked In' },
+  { id: 'refund_pending', label: 'Refund Pending' },
   { id: 'rejected_cancelled', label: 'Rejected / Cancelled' },
+];
+
+const QUICK_SESSION_CANCEL_REASONS = [
+  'Weather conditions',
+  'Host unavailable / illness',
+  'Venue maintenance issue',
 ];
 
 const CSV_HEADERS = [
@@ -88,8 +102,9 @@ function classifyBookingBucket(
         return 'confirmed';
       case 'checked_in':
         return 'checked_in';
-      case 'rejected':
       case 'cancelled_refund_pending':
+        return 'refund_pending';
+      case 'rejected':
       case 'refunded':
       case 'cancelled':
         return 'rejected_cancelled';
@@ -217,6 +232,14 @@ export default function HostGuestsPage() {
   const [walkInOpen, setWalkInOpen] = useState(false);
   const [bookingToCancel, setBookingToCancel] = useState<Booking | null>(null);
 
+  // Cancel Session modal state
+  const [sessionToCancel, setSessionToCancel] = useState<Session | null>(null);
+  const [sessionCancelReason, setSessionCancelReason] = useState('');
+  const [sessionCancelError, setSessionCancelError] = useState<string | null>(
+    null
+  );
+  const [cancellingSession, setCancellingSession] = useState(false);
+
   // Transfer Slip signed-URL viewer modal state
   const [slipBooking, setSlipBooking] = useState<HostGuestBooking | null>(null);
   const [slipSignedUrl, setSlipSignedUrl] = useState<string | null>(null);
@@ -285,14 +308,20 @@ export default function HostGuestsPage() {
     setWalkInOpen(false);
     setBookingToCancel(null);
     setSlipBooking(null);
+    setSessionToCancel(null);
+    setSessionCancelReason('');
+    setSessionCancelError(null);
   }, [slug]);
 
   // Escape to close modals
   useEffect(() => {
-    if (!bookingToCancel && !slipBooking) return;
+    if (!bookingToCancel && !slipBooking && !sessionToCancel) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        if (slipBooking && busyBookingId !== slipBooking.id) {
+        if (sessionToCancel && !cancellingSession) {
+          setSessionToCancel(null);
+          setSessionCancelError(null);
+        } else if (slipBooking && busyBookingId !== slipBooking.id) {
           setSlipBooking(null);
         } else if (bookingToCancel) {
           setBookingToCancel(null);
@@ -301,7 +330,7 @@ export default function HostGuestsPage() {
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [bookingToCancel, slipBooking, busyBookingId]);
+  }, [bookingToCancel, slipBooking, sessionToCancel, cancellingSession, busyBookingId]);
 
   const workshop = isSupabaseConfigured ? liveListing : localWorkshop;
 
@@ -316,7 +345,7 @@ export default function HostGuestsPage() {
     const dateSet = new Set<string>(Object.keys(workshop.slots));
     if (Array.isArray(workshop.sessions)) {
       for (const s of workshop.sessions) {
-        if (s.status !== 'cancelled' && s.dateIso) {
+        if (s.dateIso) {
           dateSet.add(s.dateIso);
         }
       }
@@ -326,6 +355,20 @@ export default function HostGuestsPage() {
     }
     return Array.from(dateSet).sort();
   }, [workshop, allBookings]);
+
+  const sessionsForSelectedDate = useMemo(() => {
+    if (!workshop?.sessions || selectedDate === 'all') return [];
+    return workshop.sessions.filter((s) => s.dateIso === selectedDate);
+  }, [workshop, selectedDate]);
+
+  const sessionToCancelAffectedCount = useMemo(() => {
+    if (!sessionToCancel) return 0;
+    return liveBookings.filter(
+      (b) =>
+        b.sessionId === sessionToCancel.id &&
+        (b.dbStatus === 'confirmed' || b.dbStatus === 'pending_verification')
+    ).length;
+  }, [sessionToCancel, liveBookings]);
 
   const bookingCountByDate = useMemo(() => {
     const counts: Record<string, number> = {};
@@ -347,10 +390,11 @@ export default function HostGuestsPage() {
     let revenue = 0;
     let pendingCount = 0;
     let overdueCount = 0;
+    let refundPendingCount = 0;
 
     for (const b of dateScopedBookings) {
       const bucket = classifyBookingBucket(b);
-      if (bucket !== 'rejected_cancelled') {
+      if (bucket !== 'rejected_cancelled' && bucket !== 'refund_pending') {
         bookedSeats += b.adults + b.youths;
         revenue += b.totalPrice;
       }
@@ -362,6 +406,9 @@ export default function HostGuestsPage() {
         if (isBookingOverdue(b)) {
           overdueCount += 1;
         }
+      }
+      if (bucket === 'refund_pending') {
+        refundPendingCount += 1;
       }
     }
 
@@ -387,6 +434,7 @@ export default function HostGuestsPage() {
       revenue,
       pendingCount,
       overdueCount,
+      refundPendingCount,
     };
   }, [dateScopedBookings, workshop, selectedDate]);
 
@@ -416,6 +464,7 @@ export default function HostGuestsPage() {
     let overduePending = 0;
     let confirmed = 0;
     let checked_in = 0;
+    let refund_pending = 0;
     let rejected_cancelled = 0;
 
     for (const b of searchScopedBookings) {
@@ -427,6 +476,8 @@ export default function HostGuestsPage() {
         confirmed += 1;
       } else if (bucket === 'checked_in') {
         checked_in += 1;
+      } else if (bucket === 'refund_pending') {
+        refund_pending += 1;
       } else {
         rejected_cancelled += 1;
       }
@@ -438,6 +489,7 @@ export default function HostGuestsPage() {
       overduePending,
       confirmed,
       checked_in,
+      refund_pending,
       rejected_cancelled,
     };
   }, [searchScopedBookings]);
@@ -544,6 +596,52 @@ export default function HostGuestsPage() {
     cancelLocalBooking(booking.id);
     setBookingToCancel(null);
     showToast(`Cancelled & refunded ${booking.guestName?.trim() || 'Guest'}`);
+  };
+
+  const handleMarkRefunded = async (booking: HostGuestBooking) => {
+    setBusyBookingId(booking.id);
+    const res = await hostMarkBookingRefunded(booking.id);
+    setBusyBookingId(null);
+
+    if (res.error || !res.booking) {
+      showToast(res.error || 'Could not mark booking refunded');
+      return;
+    }
+
+    showToast(
+      `Marked ${booking.guestName?.trim() || 'Guest'} refunded · Guest notified`
+    );
+    await loadLiveGuestList({ silent: true });
+  };
+
+  const handleConfirmCancelSession = async () => {
+    if (!sessionToCancel) return;
+    const trimmed = sessionCancelReason.trim();
+    if (!trimmed) {
+      setSessionCancelError('Please enter a cancellation reason.');
+      return;
+    }
+
+    setCancellingSession(true);
+    setSessionCancelError(null);
+    const res = await hostCancelSession(sessionToCancel.id, trimmed);
+    setCancellingSession(false);
+
+    if (res.error) {
+      setSessionCancelError(res.error);
+      return;
+    }
+
+    const affected = res.bookings.length;
+    setSessionToCancel(null);
+    setSessionCancelReason('');
+    setSessionCancelError(null);
+    showToast(
+      affected > 0
+        ? `Session cancelled · ${affected} ${affected === 1 ? 'guest' : 'guests'} notified`
+        : 'Session cancelled'
+    );
+    await loadLiveGuestList({ silent: true });
   };
 
   const requiresSignIn = isSupabaseConfigured && !authLoading && !user;
@@ -767,6 +865,43 @@ export default function HostGuestsPage() {
           </div>
         )}
 
+        {/* Refund Pending alert banner */}
+        {summaryStats.refundPendingCount > 0 && (
+          <div
+            role="status"
+            className="flex items-center justify-between gap-3 rounded-2xl border border-amber-300 bg-amber-50 px-3.5 py-3 text-[12px] text-amber-950"
+          >
+            <div className="flex items-start gap-2">
+              <RefreshCw
+                size={15}
+                className="mt-0.5 shrink-0 text-amber-700"
+                aria-hidden="true"
+              />
+              <div>
+                <p className="font-bold">
+                  {summaryStats.refundPendingCount} PromptPay{' '}
+                  {summaryStats.refundPendingCount === 1
+                    ? 'refund pending'
+                    : 'refunds pending'}
+                </p>
+                <p className="mt-0.5 text-[11px] text-amber-900/80">
+                  Transfer funds to the Guest&apos;s PromptPay contact, then tap
+                  Mark Refunded.
+                </p>
+              </div>
+            </div>
+            {statusFilter !== 'refund_pending' && (
+              <button
+                type="button"
+                onClick={() => setStatusFilter('refund_pending')}
+                className="shrink-0 rounded-full bg-ink px-3 py-1.5 text-[11px] font-bold text-ink-foreground transition hover:opacity-90 active:scale-95"
+              >
+                View
+              </button>
+            )}
+          </div>
+        )}
+
         {/* Workshop & Guest Summary Card */}
         <section
           aria-label="Workshop guest summary"
@@ -903,6 +1038,68 @@ export default function HostGuestsPage() {
               );
             })}
           </div>
+
+          {/* Selected Date Session Actions (Cancel Session / Cancelled Status) */}
+          {isSupabaseConfigured &&
+            selectedDate !== 'all' &&
+            sessionsForSelectedDate.length > 0 && (
+              <div className="mt-2.5 space-y-2">
+                {sessionsForSelectedDate.map((sess) => {
+                  const isCancelledSession = sess.status === 'cancelled';
+                  return (
+                    <div
+                      key={sess.id}
+                      className={`flex items-center justify-between gap-3 rounded-2xl border px-3.5 py-2.5 text-[12px] ${
+                        isCancelledSession
+                          ? 'border-destructive/25 bg-destructive/5 text-destructive'
+                          : 'border-border bg-card text-foreground'
+                      }`}
+                    >
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-1.5 font-bold">
+                          <Clock
+                            size={12}
+                            className="shrink-0 opacity-70"
+                            aria-hidden="true"
+                          />
+                          <span>
+                            {formatDateShort(sess.dateIso)} · {sess.startTime}
+                          </span>
+                          <span className="text-[11px] font-semibold text-muted-foreground">
+                            ({sess.bookedSeats}/{sess.capacity} seats)
+                          </span>
+                        </div>
+                        {isCancelledSession && (
+                          <p className="mt-0.5 text-[11px] font-medium text-destructive/90">
+                            Session cancelled
+                            {sess.cancelReason ? ` · ${sess.cancelReason}` : ''}
+                          </p>
+                        )}
+                      </div>
+
+                      {!isCancelledSession ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSessionToCancel(sess);
+                            setSessionCancelReason('');
+                            setSessionCancelError(null);
+                          }}
+                          className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-destructive/30 bg-destructive/5 px-3 py-1.5 text-[11px] font-bold text-destructive transition hover:bg-destructive/10 active:scale-95"
+                        >
+                          <Ban size={12} aria-hidden="true" />
+                          Cancel Session
+                        </button>
+                      ) : (
+                        <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-destructive/10 px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wide text-destructive">
+                          Cancelled
+                        </span>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
         </section>
 
         {/* Search, Status Filter & CSV Export Controls */}
@@ -963,7 +1160,8 @@ export default function HostGuestsPage() {
                     className={`inline-flex min-w-[1.1rem] items-center justify-center rounded-full px-1.5 py-0.5 text-[10px] font-bold leading-none ${
                       active
                         ? 'bg-brand text-brand-foreground'
-                        : id === 'pending' && count > 0
+                        : (id === 'pending' || id === 'refund_pending') &&
+                            count > 0
                           ? 'bg-amber-100 text-amber-900'
                           : 'bg-secondary text-foreground'
                     }`}
@@ -1088,6 +1286,7 @@ export default function HostGuestsPage() {
                   onCheckIn={(b) => void handleCheckIn(b)}
                   onApprove={(b) => void handleApproveBooking(b)}
                   onReject={(b, reason) => handleRejectBooking(b, reason)}
+                  onMarkRefunded={(b) => void handleMarkRefunded(b)}
                   onViewSlip={(b) => void openSlipViewer(b)}
                   onRequestCancel={
                     isSupabaseConfigured ? undefined : setBookingToCancel
@@ -1288,6 +1487,154 @@ export default function HostGuestsPage() {
                   </button>
                 </div>
               )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Host Cancel Session Confirmation Modal */}
+      {sessionToCancel && (
+        <div
+          className="fixed inset-0 z-50 flex justify-center"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Cancel session confirmation"
+        >
+          <div className="relative flex h-full w-full max-w-md items-end justify-center p-4 sm:items-center">
+            <button
+              type="button"
+              aria-label="Close modal"
+              disabled={cancellingSession}
+              onClick={() => {
+                setSessionToCancel(null);
+                setSessionCancelError(null);
+              }}
+              className="absolute inset-0 bg-ink/50 backdrop-blur-[2px]"
+            />
+
+            <div className="relative z-10 w-full rounded-[28px] bg-background p-6 shadow-2xl">
+              <button
+                type="button"
+                disabled={cancellingSession}
+                onClick={() => {
+                  setSessionToCancel(null);
+                  setSessionCancelError(null);
+                }}
+                aria-label="Close"
+                className="absolute right-4 top-4 flex h-9 w-9 items-center justify-center rounded-full bg-secondary text-foreground transition hover:bg-border/70 active:scale-95 disabled:opacity-50"
+              >
+                <X size={17} />
+              </button>
+
+              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-destructive/10 text-destructive">
+                <AlertTriangle size={22} />
+              </div>
+
+              <h2 className="gs-title mt-4 text-[28px] text-foreground">
+                Cancel this session?
+              </h2>
+              <p className="mt-2 text-[14px] leading-relaxed text-muted-foreground">
+                <span className="font-semibold text-foreground">
+                  {formatDateShort(sessionToCancel.dateIso)} at{' '}
+                  {sessionToCancel.startTime}
+                </span>{' '}
+                will be closed to new bookings.
+                {sessionToCancelAffectedCount > 0 ? (
+                  <>
+                    {' '}
+                    All{' '}
+                    <span className="font-semibold text-foreground">
+                      {sessionToCancelAffectedCount} affected{' '}
+                      {sessionToCancelAffectedCount === 1
+                        ? 'booking'
+                        : 'bookings'}
+                    </span>{' '}
+                    (including non-refundable bookings) will be cancelled and
+                    moved to Refund Pending for paid guests.
+                  </>
+                ) : (
+                  ' No active guest bookings will be affected.'
+                )}
+              </p>
+
+              <div className="mt-4">
+                <label
+                  htmlFor="host-session-cancel-reason"
+                  className="block text-[12px] font-bold text-foreground"
+                >
+                  Cancellation Reason <span className="text-destructive">*</span>
+                </label>
+
+                <div className="mt-1.5 flex flex-wrap gap-1.5">
+                  {QUICK_SESSION_CANCEL_REASONS.map((preset) => (
+                    <button
+                      key={preset}
+                      type="button"
+                      disabled={cancellingSession}
+                      onClick={() => {
+                        setSessionCancelReason(preset);
+                        setSessionCancelError(null);
+                      }}
+                      className="rounded-full border border-border bg-white px-2.5 py-1 text-[11px] font-semibold text-foreground transition hover:border-[var(--ink)]/50"
+                    >
+                      {preset}
+                    </button>
+                  ))}
+                </div>
+
+                <textarea
+                  id="host-session-cancel-reason"
+                  rows={3}
+                  value={sessionCancelReason}
+                  disabled={cancellingSession}
+                  onChange={(e) => {
+                    setSessionCancelReason(e.target.value);
+                    if (sessionCancelError) setSessionCancelError(null);
+                  }}
+                  placeholder="Share why this session is being cancelled — guests will receive this reason by email."
+                  className="mt-2 w-full resize-none rounded-2xl border border-border bg-white px-3.5 py-2.5 text-[13px] text-foreground placeholder:text-muted-foreground focus:border-ink focus:outline-none focus:ring-2 focus:ring-ink/10 disabled:cursor-not-allowed disabled:bg-secondary"
+                />
+
+                {sessionCancelError && (
+                  <p
+                    role="alert"
+                    className="mt-1.5 text-[12px] font-semibold text-destructive"
+                  >
+                    {sessionCancelError}
+                  </p>
+                )}
+              </div>
+
+              <div className="mt-5 flex flex-col gap-2.5">
+                <button
+                  type="button"
+                  disabled={cancellingSession}
+                  onClick={() => void handleConfirmCancelSession()}
+                  className="gs-btn w-full gap-2 bg-destructive text-white hover:brightness-95 disabled:opacity-60"
+                >
+                  {cancellingSession && (
+                    <Loader2
+                      size={15}
+                      className="animate-spin"
+                      aria-hidden="true"
+                    />
+                  )}
+                  {cancellingSession
+                    ? 'CANCELLING SESSION…'
+                    : 'CONFIRM CANCEL SESSION'}
+                </button>
+                <button
+                  type="button"
+                  disabled={cancellingSession}
+                  onClick={() => {
+                    setSessionToCancel(null);
+                    setSessionCancelError(null);
+                  }}
+                  className="gs-btn w-full border border-border bg-background text-foreground hover:bg-secondary disabled:opacity-60"
+                >
+                  KEEP SESSION
+                </button>
+              </div>
             </div>
           </div>
         </div>
