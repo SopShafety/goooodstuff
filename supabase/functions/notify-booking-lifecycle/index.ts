@@ -45,6 +45,7 @@ const HOST_TRIGGERED: BookingLifecycleEvent[] = [
   'booking_approved',
   'booking_rejected',
   'session_cancelled',
+  'slip_overdue',
 ];
 
 const CORS_HEADERS: Record<string, string> = {
@@ -89,6 +90,7 @@ function formatBangkok(iso: string): string {
 interface BookingContext {
   booking: any;
   listingTitle: string;
+  listingSlug: string | null;
   startsAt: string;
   studioName: string;
   hostEmail: string | null;
@@ -184,14 +186,21 @@ function buildEmail(
         'Your booking is confirmed',
         `${ctx.studioName} verified your Transfer Slip. Your e-ticket is now ready in the app.`
       );
-    case 'booking_rejected':
+    case 'booking_rejected': {
+      const resolvedReason =
+        rejectionReason?.trim() || b.rejection_reason?.trim() || '';
+      const bookAgainCta = ctx.listingSlug
+        ? `Want to try again? Open /listings/${ctx.listingSlug}/book to submit a fresh booking.`
+        : 'You can submit a new booking from the listing page.';
       return toGuest(
         `Transfer Slip rejected · ${ctx.listingTitle}`,
         'Your Transfer Slip was rejected',
-        rejectionReason?.trim()
-          ? `${ctx.studioName} could not verify your payment: ${rejectionReason.trim()}`
-          : `${ctx.studioName} could not verify your payment. Your held seats have been released.`
+        resolvedReason
+          ? `${ctx.studioName} could not verify your payment: ${resolvedReason}. Your held seats have been released.`
+          : `${ctx.studioName} could not verify your payment. Your held seats have been released.`,
+        bookAgainCta
       );
+    }
     case 'session_cancelled':
       return toGuest(
         `Session cancelled · ${ctx.listingTitle}`,
@@ -298,7 +307,7 @@ Deno.serve(async (req: Request) => {
   const { data: booking, error: bookingError } = await admin
     .from('bookings')
     .select(
-      'id, ticket_code, guest_user_id, guest_name, adults, youths, total, studio_id, listing_id, session_id, status'
+      'id, ticket_code, guest_user_id, guest_name, adults, youths, total, studio_id, listing_id, session_id, status, rejection_reason, overdue_reminder_sent_at'
     )
     .eq('id', payload.bookingId)
     .maybeSingle();
@@ -316,7 +325,7 @@ Deno.serve(async (req: Request) => {
         .maybeSingle(),
       admin
         .from('listings')
-        .select('title')
+        .select('title, slug')
         .eq('id', booking.listing_id)
         .maybeSingle(),
       admin
@@ -344,12 +353,17 @@ Deno.serve(async (req: Request) => {
     }
   }
 
-  // Guard against replaying slip_uploaded for bookings that are no longer awaiting review
+  // Guard against replaying slip_uploaded / slip_overdue for bookings no longer awaiting review
   if (
     (payload.event === 'slip_uploaded' || payload.event === 'slip_overdue') &&
     booking.status !== 'pending_verification'
   ) {
     return jsonResponse({ ok: true, skipped: 'booking is not pending verification' });
+  }
+
+  // Prevent duplicate overdue reminder spam
+  if (payload.event === 'slip_overdue' && booking.overdue_reminder_sent_at) {
+    return jsonResponse({ ok: true, skipped: 'overdue reminder already sent' });
   }
 
   const [{ data: hostProfile }, { data: guestProfile }] = await Promise.all([
@@ -372,6 +386,7 @@ Deno.serve(async (req: Request) => {
     {
       booking,
       listingTitle: listing?.title ?? 'your listing',
+      listingSlug: listing?.slug ?? null,
       startsAt: session?.starts_at ?? new Date().toISOString(),
       studioName: studio.name,
       hostEmail: hostProfile?.email ?? null,
@@ -387,6 +402,12 @@ Deno.serve(async (req: Request) => {
 
   try {
     const result = await sendViaResend(email, payload.event);
+    if (payload.event === 'slip_overdue') {
+      await admin
+        .from('bookings')
+        .update({ overdue_reminder_sent_at: new Date().toISOString() })
+        .eq('id', booking.id);
+    }
     return jsonResponse({ ok: true, event: payload.event, ...result });
   } catch (err) {
     console.error('[notify-booking-lifecycle] send failed', err);

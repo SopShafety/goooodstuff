@@ -2,10 +2,12 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   AlertCircle,
+  AlertTriangle,
   ArrowRight,
   CheckCircle2,
   Clock,
   ExternalLink,
+  Hourglass,
   Loader2,
   Menu,
   Pause,
@@ -28,6 +30,10 @@ import {
   fetchMyStudioListings,
   toggleListingStatus,
 } from '../../services/hostListingsService';
+import {
+  fetchHostStudioBookingSummaries,
+  type HostListingBookingSummary,
+} from '../../services/hostGuestsService';
 import { formatPrice } from '../../data/activities';
 import { NavDrawer } from '../../components/NavDrawer';
 import {
@@ -67,6 +73,9 @@ export default function HostDashboardPage() {
 
   const [dbListings, setDbListings] = useState<Listing[]>([]);
   const [studio, setStudio] = useState<StudioRow | null>(dbStudio);
+  const [bookingSummaries, setBookingSummaries] = useState<
+    Record<string, HostListingBookingSummary>
+  >({});
   const [loading, setLoading] = useState<boolean>(isSupabaseConfigured);
   const [actionError, setActionError] = useState<string | null>(null);
   const [busyListingId, setBusyListingId] = useState<string | null>(null);
@@ -91,6 +100,16 @@ export default function HostDashboardPage() {
     } else {
       setStudio(result.studio);
       setDbListings(result.listings);
+      if (result.studio?.id) {
+        const summariesRes = await fetchHostStudioBookingSummaries(
+          result.studio.id
+        );
+        if (!summariesRes.error) {
+          setBookingSummaries(summariesRes.summariesByListingId);
+        }
+      } else {
+        setBookingSummaries({});
+      }
     }
     setLoading(false);
   }, [authLoading, user]);
@@ -127,12 +146,17 @@ export default function HostDashboardPage() {
   }, [hostWorkshops, filter]);
 
   const getGuestMetrics = (workshop: Activity) => {
-    if (isSupabaseConfigured && Array.isArray(workshop.sessions)) {
-      const bookedGuests = workshop.sessions.reduce(
-        (sum, s) => sum + (s.bookedSeats || 0),
-        0
-      );
-      return { bookedGuests, checkedInGuests: 0 };
+    if (isSupabaseConfigured) {
+      const liveSummary = workshop.id ? bookingSummaries[workshop.id] : undefined;
+      const bookedFromSessions = Array.isArray(workshop.sessions)
+        ? workshop.sessions.reduce((sum, s) => sum + (s.bookedSeats || 0), 0)
+        : 0;
+      return {
+        bookedGuests: liveSummary?.bookedSeats ?? bookedFromSessions,
+        checkedInGuests: liveSummary?.checkedInSeats ?? 0,
+        pendingSlipsCount: liveSummary?.pendingSlipsCount ?? 0,
+        overdueSlipsCount: liveSummary?.overdueSlipsCount ?? 0,
+      };
     }
 
     const activityBookings = getBookingsForActivity(workshop.slug);
@@ -148,7 +172,12 @@ export default function HostDashboardPage() {
       }
     }
 
-    return { bookedGuests, checkedInGuests };
+    return {
+      bookedGuests,
+      checkedInGuests,
+      pendingSlipsCount: 0,
+      overdueSlipsCount: 0,
+    };
   };
 
   const deleteModalGuestCount = workshopToDelete
@@ -480,8 +509,12 @@ export default function HostDashboardPage() {
                   const isBusy = Boolean(
                     workshop.id && busyListingId === workshop.id
                   );
-                  const { bookedGuests, checkedInGuests } =
-                    getGuestMetrics(workshop);
+                  const {
+                    bookedGuests,
+                    checkedInGuests,
+                    pendingSlipsCount,
+                    overdueSlipsCount,
+                  } = getGuestMetrics(workshop);
                   const coverUrl = workshop.images[0]?.url ?? '';
                   const policyChip = getCancellationChipLabel(workshop);
 
@@ -548,6 +581,27 @@ export default function HostDashboardPage() {
                                 <QrCode size={10} />
                                 PromptPay QR
                               </span>
+                            )}
+
+                            {pendingSlipsCount > 0 && (
+                              <Link
+                                to={`/host/${workshop.slug}/guests`}
+                                className="inline-flex items-center gap-1 rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-[11px] font-extrabold text-amber-900 transition hover:bg-amber-100"
+                              >
+                                <Hourglass size={10} />
+                                {pendingSlipsCount} pending{' '}
+                                {pendingSlipsCount === 1 ? 'slip' : 'slips'}
+                              </Link>
+                            )}
+
+                            {overdueSlipsCount > 0 && (
+                              <Link
+                                to={`/host/${workshop.slug}/guests`}
+                                className="inline-flex items-center gap-1 rounded-full border border-orange-300 bg-orange-100 px-2 py-0.5 text-[10px] font-extrabold text-orange-950 transition hover:bg-orange-200"
+                              >
+                                <AlertTriangle size={10} />
+                                Overdue (&gt;12h)
+                              </Link>
                             )}
                           </div>
 

@@ -414,6 +414,26 @@ export default function BookingsPage() {
                     </div>
                   </div>
 
+                  {/* Rejection reason callout on Rejected bookings */}
+                  {live?.dbStatus === 'rejected' && live.rejectionReason && (
+                    <div
+                      role="status"
+                      className="mt-3 flex items-start gap-2 rounded-2xl border border-destructive/20 bg-destructive/6 px-3.5 py-2.5 text-[12px] leading-relaxed text-destructive"
+                    >
+                      <AlertCircle
+                        size={14}
+                        className="mt-0.5 shrink-0"
+                        aria-hidden="true"
+                      />
+                      <div className="min-w-0">
+                        <span className="font-bold">Host note: </span>
+                        <span className="font-medium text-foreground/85">
+                          {live.rejectionReason}
+                        </span>
+                      </div>
+                    </div>
+                  )}
+
                   {/* Action row */}
                   {booking.status === 'upcoming' && (
                     <div className="mt-3.5 flex items-center gap-2">
@@ -479,7 +499,7 @@ export default function BookingsPage() {
                       ) : (
                         <Link
                           to={`/booking/${booking.id}/ticket`}
-                          className="inline-flex items-center justify-center gap-1.5 rounded-2xl border border-border bg-background px-3.5 py-2 text-[13px] font-bold text-foreground transition hover:bg-secondary active:scale-[0.98]"
+                          className="inline-flex items-center justify-center gap-1.5 rounded-2xl border border-border bg-background px-3.5 py-2.5 text-[13px] font-bold text-foreground transition hover:bg-secondary active:scale-[0.98]"
                         >
                           Details
                         </Link>
@@ -488,7 +508,11 @@ export default function BookingsPage() {
                         <Link
                           to={`/listings/${booking.activitySlug}/book`}
                           state={createActivityNavState('/bookings')}
-                          className="inline-flex items-center justify-center gap-1.5 rounded-2xl bg-ink px-4 py-2 text-[13px] font-bold text-ink-foreground transition hover:opacity-90 active:scale-[0.98]"
+                          className={`inline-flex items-center justify-center gap-1.5 rounded-2xl px-4 py-2.5 text-[13px] font-bold transition active:scale-[0.98] ${
+                            live?.dbStatus === 'rejected'
+                              ? 'flex-1 bg-brand text-brand-foreground shadow-2xs hover:brightness-[0.97]'
+                              : 'bg-ink text-ink-foreground hover:opacity-90'
+                          }`}
                         >
                           <RotateCcw size={13} aria-hidden="true" />
                           Book Again

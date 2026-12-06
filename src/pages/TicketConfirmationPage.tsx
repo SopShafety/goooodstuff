@@ -216,6 +216,18 @@ export default function TicketConfirmationPage() {
 
         {/* Primary navigation buttons */}
         <div className="mt-6 space-y-2.5">
+          {isSupabaseBooking &&
+            isLiveBooking(booking) &&
+            booking.dbStatus === 'rejected' &&
+            booking.activitySlug && (
+              <Link
+                to={`/listings/${booking.activitySlug}/book`}
+                state={createActivityNavState('/bookings')}
+                className="gs-btn w-full bg-brand px-6 text-brand-foreground shadow-sm hover:brightness-[0.97]"
+              >
+                BOOK AGAIN
+              </Link>
+            )}
           <Link
             to="/bookings"
             className="gs-btn w-full bg-ink px-6 text-ink-foreground shadow-sm hover:opacity-95"
