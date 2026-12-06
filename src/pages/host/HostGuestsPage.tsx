@@ -83,7 +83,7 @@ const CSV_HEADERS = [
   'Note',
 ];
 
-function escapeCsvField(value: string | number | undefined | null): string {
+export function escapeCsvField(value: string | number | undefined | null): string {
   const str = value === undefined || value === null ? '' : String(value);
   if (/[",\r\n]/.test(str)) {
     return `"${str.replace(/"/g, '""')}"`;
@@ -143,7 +143,7 @@ function formatStatusForCsv(booking: Booking | HostGuestBooking): string {
   return 'Confirmed';
 }
 
-function buildGuestListCsv(bookings: Array<Booking | HostGuestBooking>): string {
+export function buildGuestListCsv(bookings: Array<Booking | HostGuestBooking>): string {
   const rows = [
     CSV_HEADERS.map(escapeCsvField).join(','),
     ...bookings.map((b) => {

@@ -162,7 +162,7 @@ const DEFAULT_STATE: PersistedState = {
   hostPromptPayQr: null,
 };
 
-function sanitizePromptPayQr(
+export function sanitizePromptPayQr(
   raw: unknown
 ): PromptPayQrConfig | undefined {
   if (!raw || typeof raw !== 'object') return undefined;
@@ -189,7 +189,7 @@ function sanitizePromptPayQr(
 
 const WEEKDAYS_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
-function loadInitialState(): PersistedState {
+export function loadInitialState(): PersistedState {
   if (typeof window === 'undefined') return DEFAULT_STATE;
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);

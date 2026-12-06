@@ -13,7 +13,7 @@ Goooodstuff connects **Guests** with verified independent **Hosts** and **Studio
 - **Routing**: `react-router-dom` v7 (canonical `/listings/:slug` routes + legacy `/activity/:slug` redirects)
 - **Backend**: Supabase Postgres + Auth (Email OTP / Magic Link / Password + Google OAuth) + Storage (`listing-assets`, `promptpay-qrs`, `transfer-slips`) + Edge Functions (`notify-host-verification`, `notify-booking-lifecycle`)
 - **Transactional Email**: Resend REST API (with automatic dry-run fallback when `RESEND_API_KEY` is unset)
-- **Testing**: Vitest SQL/RLS integration suite (`bun run test:integration`) + Playwright multi-role E2E suite (`bun run test:e2e`)
+- **Testing**: Vitest unit tests (`bun run test`) + Vitest SQL/RLS integration suite (`bun run test:integration`) + Playwright multi-role E2E suite (`bun run test:e2e`)
 
 ## Quickstart (Local Development)
 
@@ -36,6 +36,9 @@ bun run preview
 Run tests:
 
 ```bash
+# Unit tests in tests/unit/ (no Supabase needed)
+bun run test
+
 # SQL / RLS / RPC integration suite against linked Supabase Postgres
 bun run test:integration
 
