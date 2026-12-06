@@ -422,7 +422,7 @@ export async function submitHostApplication(
   }
 
   const existing = existingStudioRes.data;
-  let savedStudio: StudioRow | null = null;
+  let savedStudio: StudioRow | null;
 
   if (existing) {
     // Update mutable Studio details only; verification_status is guarded by DB trigger
