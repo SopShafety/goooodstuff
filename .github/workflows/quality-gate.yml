@@ -19,9 +19,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
-      - run: npm ci
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
       - name: Build (type check + build)
-        run: npm run build
+        run: bun run build
       - name: Build with GitHub Pages base path
-        run: VITE_BASE_PATH=/goooodstuff/ npm run build
+        run: VITE_BASE_PATH=/goooodstuff/ bun run build

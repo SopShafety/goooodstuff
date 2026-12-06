@@ -26,13 +26,17 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
 
       - name: Install dependencies
-        run: npm ci
+        run: bun install --frozen-lockfile
 
       - name: Build
-        run: VITE_BASE_PATH=/goooodstuff/ npm run build
+        run: VITE_BASE_PATH=/goooodstuff/ bun run build
 
       - name: Add .nojekyll
         run: touch dist/.nojekyll

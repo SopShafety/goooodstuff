@@ -40,24 +40,24 @@ A change is done only when all of these pass.
 Run both commands. Both must exit with code 0.
 
 ```bash
-npm run build                                  # type check (strict, no unused locals or parameters) + build
-VITE_BASE_PATH=/goooodstuff/ npm run build     # same build as the GitHub Pages deploy
+bun run build                                  # type check (strict, no unused locals or parameters) + build
+VITE_BASE_PATH=/goooodstuff/ bun run build     # same build as the GitHub Pages deploy
 ```
 
 The project has no linter and no tests yet, so these builds are the only automated check. The `Quality gate` workflow (`.github/workflows/quality-gate.yml`) runs both builds on every pull request to `main`.
 
 ### Git hooks
 
-`npm install` sets `core.hooksPath` to `.githooks/`, which turns on two hooks:
+`bun install` sets `core.hooksPath` to `.githooks/`, which turns on two hooks:
 
 - **`pre-commit`** rejects commits on `main` and on branches that do not match `<type>/<kebab-case-description>`.
 - **`commit-msg`** rejects messages that do not follow Conventional Commits. Messages that start with `Merge`, `Revert "`, `fixup!` or `squash!` are allowed.
 
-If the hooks do not run, run `npm run prepare`. Do not bypass them with `--no-verify`.
+If the hooks do not run, run `bun run prepare`. Do not bypass them with `--no-verify`.
 
 ### Manual checks
 
-Run `npm run dev` and check the changed screens:
+Run `bun run dev` and check the changed screens:
 
 - [ ] The screen works at about 390 px wide, with no horizontal scroll.
 - [ ] The browser console shows no errors or React warnings.

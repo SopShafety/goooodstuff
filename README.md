@@ -9,6 +9,7 @@ Goooodstuff is a fast, high-craft interactive prototype built for Bangkok's inde
 ## Tech Stack
 
 - **Framework**: React 19 + TypeScript + Vite
+- **Package manager**: Bun
 - **Styling**: Tailwind CSS v4 (`@tailwindcss/vite`) with custom design tokens (`Instrument Serif`, `DM Sans`, `Caveat`, electric neon green `--brand`)
 - **Routing**: `react-router-dom`
 - **Icons**: `lucide-react`
@@ -16,16 +17,18 @@ Goooodstuff is a fast, high-craft interactive prototype built for Bangkok's inde
 
 ## Quickstart
 
+Prerequisites: [Bun](https://bun.sh) (the version in the `packageManager` field of `package.json`) and Node.js 22. Bun installs packages and runs scripts. `tsc` and `vite` still run on Node.js.
+
 ```bash
-npm install
-npm run dev
+bun install
+bun run dev
 ```
 
 Build for production and preview locally:
 
 ```bash
-npm run build
-npm run preview
+bun run build
+bun run preview
 ```
 
 ## Routes
