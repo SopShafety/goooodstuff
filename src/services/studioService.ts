@@ -422,7 +422,7 @@ export async function submitHostApplication(
   }
 
   const existing = existingStudioRes.data;
-  let savedStudio: StudioRow | null = null;
+  let savedStudio: StudioRow | null;
 
   if (existing) {
     // verification_status is guarded by a DB trigger, so owners can update details even after rejection

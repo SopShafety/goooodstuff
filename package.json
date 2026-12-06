@@ -10,6 +10,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "lint": "eslint .",
     "preview": "vite preview",
     "seed:dev": "node scripts/seed-dev.ts",
     "test": "vitest run",
@@ -25,15 +26,20 @@
     "react-router-dom": "^7.18.7"
   },
   "devDependencies": {
+    "@goooodstuff/eslint-config": "workspace:*",
     "@playwright/test": "^1.65.2",
     "@tailwindcss/vite": "^4.3.5",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
     "dotenv": "^18.0.10",
+    "eslint": "^10.16.0",
     "tailwindcss": "^4.3.5",
     "typescript": "^7.0.2",
     "vite": "^8.4.1",
     "vitest": "^5.1.2"
-  }
+  },
+  "workspaces": [
+    "tools/eslint-config"
+  ]
 }

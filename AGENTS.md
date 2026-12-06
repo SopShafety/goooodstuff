@@ -37,15 +37,16 @@ A change is done only when all of these pass.
 
 ### Automated checks
 
-Run all three commands. All must exit with code 0.
+Run these commands. Each must exit with code 0.
 
 ```bash
+bun run lint                                   # ESLint, including the React hooks rules
 bun run test                                   # unit tests in tests/unit/ (Vitest)
 bun run build                                  # type check (strict, no unused locals or parameters) + build
 VITE_BASE_PATH=/goooodstuff/ bun run build     # same build as the GitHub Pages deploy
 ```
 
-The project has no linter yet. `bun run test` runs only the unit tests. It does not run the integration tests in `tests/integration/`, because they need a live Supabase. The `Quality gate` workflow (`.github/workflows/quality-gate.yml`) runs the unit tests and both builds on every pull request to `main`.
+`bun run test` runs only the unit tests. It does not run the integration tests in `tests/integration/`, because they need a live Supabase. The `Quality gate` workflow (`.github/workflows/quality-gate.yml`) runs the linter, the unit tests and both builds on every pull request to `main`.
 
 ### Git hooks
 
