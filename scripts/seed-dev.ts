@@ -1,5 +1,5 @@
 /**
- * Standalone dev/staging-only seed script (`npm run seed:dev`).
+ * Standalone dev/staging-only seed script (`bun run seed:dev`).
  * Uses SUPABASE_SERVICE_ROLE_KEY from .env.local (NEVER imported by src/).
  * Idempotently seeds a verified dev Host/Studio and 6 realistic Bangkok Listings
  * with upcoming Bangkok-time open Sessions so Discover has live Postgres data.
