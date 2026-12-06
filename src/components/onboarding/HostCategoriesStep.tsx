@@ -21,6 +21,7 @@ const HOST_CATEGORY_DESCRIPTIONS: Record<ActivityCategory, string> = {
   Wellness: 'Yoga, breathwork & sound',
   Outdoor: 'Kayaking & nature outings',
   Social: 'Supper clubs & wine socials',
+  Other: 'Custom workshop category',
 };
 
 export function HostCategoriesStep({

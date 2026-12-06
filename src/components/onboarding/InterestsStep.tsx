@@ -22,6 +22,7 @@ const CATEGORY_VIBE_HINTS: Record<ActivityCategory, string> = {
   Wellness: 'Yoga & movement',
   Outdoor: 'Kayaks & nature',
   Social: 'Wine & meetups',
+  Other: 'Something unique',
 };
 
 export function InterestsStep({

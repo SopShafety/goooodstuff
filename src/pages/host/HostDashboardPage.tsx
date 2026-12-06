@@ -18,7 +18,10 @@ import {
 import { useAppStore } from '../../store/AppStoreContext';
 import { formatPrice } from '../../data/activities';
 import { NavDrawer } from '../../components/NavDrawer';
-import { CategoryIcon } from '../../components/CategoryIcon';
+import {
+  CategoryIcon,
+  getActivityCategoryLabel,
+} from '../../components/CategoryIcon';
 import { DeleteWorkshopModal } from '../../components/host/DeleteWorkshopModal';
 import { createActivityNavState } from '../../utils/navigation';
 import type { Activity } from '../../types';
@@ -259,7 +262,7 @@ export default function HostDashboardPage() {
                                 category={workshop.category}
                                 size={11}
                               />
-                              {workshop.category}
+                              {getActivityCategoryLabel(workshop)}
                             </span>
 
                             {isPaused ? (

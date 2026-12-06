@@ -1,7 +1,7 @@
 import { useNavigate } from 'react-router-dom';
 import { SearchX, Star } from 'lucide-react';
 import { DISCOVER_DATES, formatPrice } from '../../data/activities';
-import { CategoryIcon } from '../CategoryIcon';
+import { CategoryIcon, getActivityCategoryLabel } from '../CategoryIcon';
 import type { Activity } from '../../types';
 import { createActivityNavState } from '../../utils/navigation';
 
@@ -92,7 +92,7 @@ export function ActivityCardGrid({
               />
               <span
                 className="absolute left-2.5 top-2.5 flex h-8 w-8 items-center justify-center rounded-full bg-white/95 text-foreground shadow-xs"
-                title={activity.category}
+                title={getActivityCategoryLabel(activity)}
               >
                 <CategoryIcon
                   category={activity.category}

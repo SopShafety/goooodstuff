@@ -483,6 +483,10 @@ export default function BookingPayPage() {
         activityTitle: activity.title,
         activityImage: activity.images[0]?.url ?? '',
         category: activity.category,
+        customCategoryLabel:
+          activity.category === 'Other'
+            ? activity.customCategoryLabel?.trim() || undefined
+            : undefined,
         neighborhood: activity.neighborhood,
         meetingPoint: activity.meetingPoint,
         hostName: activity.hostName,

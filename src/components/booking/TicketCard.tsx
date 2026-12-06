@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { Calendar, CheckCircle2, Clock, MapPin, Users, XCircle } from 'lucide-react';
 import type { Booking } from '../../types';
 import { formatDateShort, formatPrice } from '../../data/activities';
+import { getActivityCategoryLabel } from '../CategoryIcon';
 import { formatPaymentMethodLabel } from '../../utils/payment';
 
 interface TicketCardProps {
@@ -154,7 +155,7 @@ export function TicketCard({ booking }: TicketCardProps) {
             />
             <div className="min-w-0 flex-1">
               <p className="text-[11px] font-bold uppercase tracking-[0.1em] text-ink/65">
-                {booking.category} · {booking.neighborhood}
+                {getActivityCategoryLabel(booking)} · {booking.neighborhood}
               </p>
               <h2 className="gs-title mt-0.5 text-[25px] leading-[1.05] text-ink">
                 {booking.activityTitle}

@@ -78,6 +78,7 @@ const DEFAULT_GOOD_TO_KNOW = [
 interface FormErrors {
   images?: string;
   title?: string;
+  customCategory?: string;
   neighborhood?: string;
   meetingPoint?: string;
   price?: string;
@@ -106,10 +107,20 @@ export default function HostWorkshopFormPage() {
 
   const defaultHostBio = profile.hostBio?.trim() || '';
 
-  const defaultCategory: ActivityCategory =
-    profile.interests?.[0] && ALL_CATEGORIES.includes(profile.interests[0])
-      ? profile.interests[0]
-      : 'Craft';
+  const presetInterests = (profile.interests ?? []).filter((cat) =>
+    ALL_CATEGORIES.includes(cat)
+  );
+  const firstCustomProfileCategory =
+    profile.customCategories?.[0]?.trim() || '';
+  const shouldPrefillOtherCategory =
+    presetInterests.length === 0 && Boolean(firstCustomProfileCategory);
+
+  const defaultCategory: ActivityCategory = shouldPrefillOtherCategory
+    ? 'Other'
+    : (presetInterests[0] ?? 'Craft');
+  const defaultCustomCategoryLabel = shouldPrefillOtherCategory
+    ? firstCustomProfileCategory
+    : '';
 
   const defaultNeighborhood = profile.savedAreas?.[0]?.trim() || 'Ari';
 
@@ -139,6 +150,13 @@ export default function HostWorkshopFormPage() {
   const [title, setTitle] = useState(existingWorkshop?.title ?? '');
   const [category, setCategory] = useState<ActivityCategory>(
     existingWorkshop?.category ?? defaultCategory
+  );
+  const [customCategoryLabel, setCustomCategoryLabel] = useState<string>(
+    existingWorkshop
+      ? existingWorkshop.category === 'Other'
+        ? (existingWorkshop.customCategoryLabel ?? '')
+        : ''
+      : defaultCustomCategoryLabel
   );
   const [hostName, setHostName] = useState(
     existingWorkshop?.hostName ?? defaultStudioName
@@ -209,6 +227,15 @@ export default function HostWorkshopFormPage() {
   const locationRef = useRef<HTMLElement>(null);
   const pricingRef = useRef<HTMLElement>(null);
   const scheduleRef = useRef<HTMLElement>(null);
+  const customCategoryInputRef = useRef<HTMLInputElement>(null);
+  const shouldFocusCustomCategoryRef = useRef(false);
+
+  useEffect(() => {
+    if (category === 'Other' && shouldFocusCustomCategoryRef.current) {
+      shouldFocusCustomCategoryRef.current = false;
+      customCategoryInputRef.current?.focus();
+    }
+  }, [category]);
 
   // Sync state if navigating between /host/new and /host/:slug/edit
   useEffect(() => {
@@ -216,6 +243,11 @@ export default function HostWorkshopFormPage() {
       setImages(existingWorkshop.images.slice(0, 3));
       setTitle(existingWorkshop.title);
       setCategory(existingWorkshop.category);
+      setCustomCategoryLabel(
+        existingWorkshop.category === 'Other'
+          ? (existingWorkshop.customCategoryLabel ?? '')
+          : ''
+      );
       setHostName(existingWorkshop.hostName);
       setHostBio(existingWorkshop.hostBio ?? '');
       setTagline(existingWorkshop.tagline);
@@ -299,6 +331,9 @@ export default function HostWorkshopFormPage() {
     if (!title.trim()) {
       next.title = 'Enter a workshop title.';
     }
+    if (category === 'Other' && !customCategoryLabel.trim()) {
+      next.customCategory = 'Enter a custom workshop category.';
+    }
     const activeNeighborhood = isOtherNeighborhood
       ? customNeighborhood.trim()
       : neighborhood.trim();
@@ -320,8 +355,11 @@ export default function HostWorkshopFormPage() {
   const scrollToFirstError = (nextErrors: FormErrors) => {
     if (nextErrors.images) {
       photosRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    } else if (nextErrors.title) {
+    } else if (nextErrors.title || nextErrors.customCategory) {
       basicsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      if (!nextErrors.title && nextErrors.customCategory) {
+        customCategoryInputRef.current?.focus();
+      }
     } else if (nextErrors.neighborhood || nextErrors.meetingPoint) {
       locationRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     } else if (nextErrors.price) {
@@ -353,9 +391,14 @@ export default function HostWorkshopFormPage() {
         : { x: 50, y: 50 }
     );
 
+    const cleanCustomCategoryLabel =
+      category === 'Other' ? customCategoryLabel.trim() || undefined : undefined;
+    const effectiveCategoryLabel = cleanCustomCategoryLabel || category;
+
     const payload: CreateHostWorkshopInput = {
       title: title.trim(),
       category,
+      customCategoryLabel: cleanCustomCategoryLabel,
       hostName: hostName.trim() || defaultStudioName,
       hostBio: hostBio.trim() || undefined,
       neighborhood: cleanNeighborhood,
@@ -363,7 +406,7 @@ export default function HostWorkshopFormPage() {
       meetingNote: meetingNote.trim() || undefined,
       tagline:
         cleanTagline ||
-        `Hands-on ${category.toLowerCase()} workshop in ${cleanNeighborhood}.`,
+        `Hands-on ${effectiveCategoryLabel.toLowerCase()} workshop in ${cleanNeighborhood}.`,
       level,
       price: Math.round(parsedPrice),
       youthAllowed,
@@ -555,7 +598,16 @@ export default function HostWorkshopFormPage() {
                   <button
                     key={cat}
                     type="button"
-                    onClick={() => setCategory(cat)}
+                    onClick={() => {
+                      setCategory(cat);
+                      if (errors.customCategory) {
+                        setErrors((prev) => {
+                          const copy = { ...prev };
+                          delete copy.customCategory;
+                          return copy;
+                        });
+                      }
+                    }}
                     aria-pressed={active}
                     className={`flex items-center justify-center gap-1.5 rounded-2xl border py-2.5 text-[13px] font-bold transition active:scale-95 ${
                       active
@@ -574,7 +626,84 @@ export default function HostWorkshopFormPage() {
                   </button>
                 );
               })}
+
+              {/* Other custom category pill */}
+              <button
+                type="button"
+                onClick={() => {
+                  shouldFocusCustomCategoryRef.current = true;
+                  setCategory('Other');
+                  if (category === 'Other') {
+                    customCategoryInputRef.current?.focus();
+                  }
+                }}
+                aria-pressed={category === 'Other'}
+                className={`col-span-3 flex items-center justify-center gap-1.5 rounded-2xl border py-2.5 text-[13px] font-bold transition active:scale-95 ${
+                  category === 'Other'
+                    ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--ink-foreground)] shadow-xs'
+                    : 'border-border bg-white text-foreground hover:border-[var(--ink)]/40'
+                }`}
+              >
+                <CategoryIcon
+                  category="Other"
+                  size={15}
+                  className={
+                    category === 'Other'
+                      ? 'text-[var(--brand)]'
+                      : 'text-muted-foreground'
+                  }
+                />
+                <span>Other</span>
+              </button>
             </div>
+
+            {category === 'Other' && (
+              <div className="mt-3">
+                <label
+                  htmlFor="host-custom-category"
+                  className="block text-[12px] font-bold uppercase tracking-[0.08em] text-muted-foreground"
+                >
+                  Custom category <span className="text-destructive">*</span>
+                </label>
+                <input
+                  ref={customCategoryInputRef}
+                  id="host-custom-category"
+                  type="text"
+                  value={customCategoryLabel}
+                  onChange={(e) => {
+                    setCustomCategoryLabel(e.target.value);
+                    if (e.target.value.trim() && errors.customCategory) {
+                      setErrors((prev) => {
+                        const copy = { ...prev };
+                        delete copy.customCategory;
+                        return copy;
+                      });
+                    }
+                  }}
+                  placeholder="Enter workshop category (e.g. Perfume Making, Photography)"
+                  aria-invalid={Boolean(errors.customCategory)}
+                  aria-describedby={
+                    errors.customCategory
+                      ? 'host-custom-category-error'
+                      : undefined
+                  }
+                  className={`mt-1.5 w-full rounded-2xl border bg-white px-4 py-3 text-[14px] font-medium text-foreground placeholder:text-muted-foreground/65 focus:outline-none disabled:cursor-not-allowed disabled:bg-secondary disabled:text-muted-foreground ${
+                    errors.customCategory
+                      ? 'border-destructive focus:border-destructive'
+                      : 'border-border focus:border-ink'
+                  }`}
+                />
+                {errors.customCategory && (
+                  <p
+                    id="host-custom-category-error"
+                    role="alert"
+                    className="mt-1.5 text-[12px] font-semibold text-destructive"
+                  >
+                    {errors.customCategory}
+                  </p>
+                )}
+              </div>
+            )}
           </div>
 
           {/* Host / Studio Name */}

@@ -3,10 +3,18 @@ import {
   Landmark,
   Mountain,
   Palette,
+  Sparkles,
   Users,
   UtensilsCrossed,
 } from 'lucide-react';
 import type { ActivityCategory } from '../types';
+
+export function getActivityCategoryLabel(activity: {
+  category: ActivityCategory;
+  customCategoryLabel?: string;
+}): string {
+  return activity.customCategoryLabel?.trim() || activity.category;
+}
 
 interface CategoryIconProps {
   category: ActivityCategory;
@@ -36,5 +44,7 @@ export function CategoryIcon({
       return <Mountain {...props} />;
     case 'Social':
       return <Users {...props} />;
+    case 'Other':
+      return <Sparkles {...props} />;
   }
 }

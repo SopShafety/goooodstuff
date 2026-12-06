@@ -14,7 +14,7 @@ import {
 import { useAppStore } from '../store/AppStoreContext';
 import { formatDateShort, formatPrice } from '../data/activities';
 import { NavDrawer } from '../components/NavDrawer';
-import { CategoryIcon } from '../components/CategoryIcon';
+import { CategoryIcon, getActivityCategoryLabel } from '../components/CategoryIcon';
 import { CancelBookingModal } from '../components/booking/CancelBookingModal';
 import type { Booking, BookingStatus } from '../types';
 import { createActivityNavState } from '../utils/navigation';
@@ -200,7 +200,7 @@ export default function BookingsPage() {
                       <div className="flex items-center justify-between gap-2">
                         <span className="inline-flex items-center gap-1 rounded-full bg-secondary px-2.5 py-0.5 text-[11px] font-semibold text-foreground">
                           <CategoryIcon category={booking.category} size={11} />
-                          {booking.category}
+                          {getActivityCategoryLabel(booking)}
                         </span>
                         <span className="rounded-full bg-secondary px-2.5 py-0.5 font-mono text-[11px] font-bold text-foreground">
                           {booking.ticketCode}

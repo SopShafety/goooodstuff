@@ -4,7 +4,8 @@ export type ActivityCategory =
   | 'Culture'
   | 'Wellness'
   | 'Outdoor'
-  | 'Social';
+  | 'Social'
+  | 'Other';
 
 export type TimeOfDay = 'Morning' | 'Afternoon' | 'Evening';
 
@@ -57,6 +58,7 @@ export interface Activity {
   title: string;
   tagline: string;
   category: ActivityCategory;
+  customCategoryLabel?: string;
   neighborhood: string;
   meetingPoint: string;
   meetingNote?: string;
@@ -106,6 +108,7 @@ export interface Booking {
   activityTitle: string;
   activityImage: string;
   category: ActivityCategory;
+  customCategoryLabel?: string;
   neighborhood: string;
   meetingPoint: string;
   hostName: string;
@@ -143,6 +146,7 @@ export type CreateBookingInput = Omit<
 export interface CreateHostWorkshopInput {
   title: string;
   category: ActivityCategory;
+  customCategoryLabel?: string;
   hostName: string;
   hostBio?: string;
   neighborhood: string;

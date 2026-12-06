@@ -13,7 +13,10 @@ import { useAppStore } from '../store/AppStoreContext';
 import { PhotoCarousel } from '../components/activity/PhotoCarousel';
 import { AboutActivitySheet } from '../components/activity/AboutActivitySheet';
 import { ReviewsList } from '../components/activity/ReviewsList';
-import { CategoryIcon } from '../components/CategoryIcon';
+import {
+  CategoryIcon,
+  getActivityCategoryLabel,
+} from '../components/CategoryIcon';
 import {
   createActivityNavState,
   getActivityOrigin,
@@ -132,7 +135,7 @@ export default function ActivityDetailPage() {
 
             <span className="inline-flex items-center gap-1.5 rounded-full bg-secondary px-3 py-1.5 text-xs font-semibold text-foreground">
               <CategoryIcon category={activity.category} size={13} />
-              {activity.category}
+              {getActivityCategoryLabel(activity)}
             </span>
           </div>
 

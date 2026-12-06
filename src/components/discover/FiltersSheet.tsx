@@ -38,6 +38,7 @@ function toggleInArray<T>(list: T[], item: T): T[] {
 interface FiltersSheetProps {
   open: boolean;
   filters: SheetFilters;
+  categories?: ActivityCategory[];
   getMatchCount: (draft: SheetFilters) => number;
   onApply: (next: SheetFilters) => void;
   onClose: () => void;
@@ -46,6 +47,7 @@ interface FiltersSheetProps {
 export function FiltersSheet({
   open,
   filters,
+  categories = ALL_CATEGORIES,
   getMatchCount,
   onApply,
   onClose,
@@ -123,7 +125,7 @@ export function FiltersSheet({
                 Pick as many as you like
               </p>
               <div className="mt-2.5 flex flex-wrap gap-2">
-                {ALL_CATEGORIES.map((category) => {
+                {categories.map((category) => {
                   const active = draft.categories.includes(category);
                   return (
                     <button

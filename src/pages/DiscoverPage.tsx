@@ -57,6 +57,7 @@ function filterActivitiesList(
         activity.title,
         activity.neighborhood,
         activity.category,
+        activity.customCategoryLabel ?? '',
         activity.meetingPoint,
         activity.hostName,
         activity.tagline,
@@ -146,7 +147,20 @@ export function DiscoverPage() {
   const { allActivities, profile } = useAppStore();
 
   const hasPersonalizationPrefs =
-    profile.interests.length > 0 || profile.savedAreas.length > 0;
+    profile.interests.length > 0 ||
+    (profile.customCategories?.length ?? 0) > 0 ||
+    profile.savedAreas.length > 0;
+
+  const hasOtherCategoryActivities = useMemo(
+    () => allActivities.some((activity) => activity.category === 'Other'),
+    [allActivities]
+  );
+
+  const discoverCategories = useMemo<ActivityCategory[]>(
+    () =>
+      hasOtherCategoryActivities ? [...ALL_CATEGORIES, 'Other'] : ALL_CATEGORIES,
+    [hasOtherCategoryActivities]
+  );
 
   // Shell overlays
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -357,7 +371,7 @@ export function DiscoverPage() {
             All
           </button>
 
-          {ALL_CATEGORIES.map((category) => {
+          {discoverCategories.map((category) => {
             const active = sheetFilters.categories.includes(category);
             return (
               <button
@@ -430,6 +444,7 @@ export function DiscoverPage() {
       <FiltersSheet
         open={filtersOpen}
         filters={sheetFilters}
+        categories={discoverCategories}
         getMatchCount={getMatchCountForDraft}
         onApply={(next) => setSheetFilters(next)}
         onClose={() => setFiltersOpen(false)}

@@ -78,9 +78,37 @@ export function getPersonalizationScore(
   activity: Activity,
   profile: UserProfile
 ): PersonalizationScore {
-  const matchedInterest = Array.isArray(profile.interests)
+  const matchedPresetInterest = Array.isArray(profile.interests)
     ? profile.interests.includes(activity.category)
     : false;
+
+  const customLabelNorm =
+    activity.customCategoryLabel?.trim().toLowerCase() ?? '';
+  const titleNorm = activity.title.trim().toLowerCase();
+  const taglineNorm = activity.tagline.trim().toLowerCase();
+
+  const matchedCustomInterest =
+    Array.isArray(profile.customCategories) &&
+    profile.customCategories.length > 0 &&
+    profile.customCategories.some((rawCustom) => {
+      const customNorm = rawCustom.trim().toLowerCase();
+      if (!customNorm) return false;
+      if (
+        customLabelNorm &&
+        (customLabelNorm.includes(customNorm) ||
+          customNorm.includes(customLabelNorm))
+      ) {
+        return true;
+      }
+      if (activity.category === 'Other') {
+        return (
+          titleNorm.includes(customNorm) || taglineNorm.includes(customNorm)
+        );
+      }
+      return false;
+    });
+
+  const matchedInterest = matchedPresetInterest || matchedCustomInterest;
 
   const activityArea = activity.neighborhood.trim().toLowerCase();
   const matchedArea = Array.isArray(profile.savedAreas)
@@ -360,19 +388,29 @@ function buildHostWorkshopActivity(
 
   const neighborhood = input.neighborhood.trim() || 'Bangkok';
   const hostName = input.hostName.trim() || 'Local Host';
+  const customCategoryLabel =
+    input.category === 'Other'
+      ? input.customCategoryLabel?.trim() || undefined
+      : undefined;
+  const displayCategoryLower = (
+    customCategoryLabel || input.category
+  ).toLowerCase();
 
   return {
     slug,
     title: cleanTitle,
-    tagline: input.tagline.trim() || `Hands-on ${input.category.toLowerCase()} workshop in ${neighborhood}.`,
+    tagline:
+      input.tagline.trim() ||
+      `Hands-on ${displayCategoryLower} workshop in ${neighborhood}.`,
     category: input.category,
+    customCategoryLabel,
     neighborhood,
     meetingPoint: input.meetingPoint.trim() || neighborhood,
     meetingNote: input.meetingNote?.trim() || undefined,
     hostName,
     hostBio:
       input.hostBio?.trim() ||
-      `Local ${input.category.toLowerCase()} host sharing hands-on sessions in ${neighborhood}, Bangkok.`,
+      `Local ${displayCategoryLower} host sharing hands-on sessions in ${neighborhood}, Bangkok.`,
     price: cleanPrice,
     youthPrice,
     youthAllowed: input.youthAllowed,
@@ -717,6 +755,10 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
         activityTitle: activity?.title ?? input.activitySlug,
         activityImage: activity?.images[0]?.url ?? '',
         category: activity?.category ?? 'Craft',
+        customCategoryLabel:
+          activity?.category === 'Other'
+            ? activity.customCategoryLabel?.trim() || undefined
+            : undefined,
         neighborhood: activity?.neighborhood ?? 'Bangkok',
         meetingPoint: activity?.meetingPoint ?? 'Studio',
         hostName: activity?.hostName ?? 'Host',
