@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, Mail, Phone, ShieldCheck, User } from 'lucide-react';
+import { ArrowRight, Mail, MessageCircle, Phone, ShieldCheck, User } from 'lucide-react';
+import { useAuth } from '../../store/AuthContext';
 
 export interface AccountStepProps {
   name: string;
@@ -8,25 +9,32 @@ export interface AccountStepProps {
   onChangeName: (name: string) => void;
   onChangeContact: (contact: string) => void;
   onContinue: () => void;
+  variant?: 'explorer' | 'host';
 }
 
 function validateContact(value: string): string | null {
   const trimmed = value.trim();
   if (!trimmed) {
-    return 'Please enter your email or Thai phone number.';
+    return 'Please enter your Thai phone number, LINE ID, or email.';
   }
-  if (trimmed.includes('@')) {
+  if (trimmed.includes('@') && !trimmed.startsWith('@')) {
     const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
     return emailPattern.test(trimmed)
       ? null
       : 'Please enter a valid email address (e.g. mint@example.com).';
+  }
+  if (trimmed.startsWith('@') || /^[a-zA-Z0-9._-]{3,}$/.test(trimmed)) {
+    const handle = trimmed.replace(/^@/, '');
+    if (handle.length >= 3) {
+      return null;
+    }
   }
   const phoneAllowedPattern = /^[+\d\s\-()]+$/;
   const digitCount = trimmed.replace(/\D/g, '').length;
   if (phoneAllowedPattern.test(trimmed) && digitCount >= 8) {
     return null;
   }
-  return 'Enter a valid email or Thai phone number (at least 8 digits).';
+  return 'Enter a valid Thai phone number (8+ digits), LINE ID (e.g. @mintbkk), or email.';
 }
 
 export function AccountStep({
@@ -35,19 +43,30 @@ export function AccountStep({
   onChangeName,
   onChangeContact,
   onContinue,
+  variant = 'explorer',
 }: AccountStepProps) {
+  const { isSupabaseConfigured, user } = useAuth();
   const [nameError, setNameError] = useState<string | null>(null);
   const [contactError, setContactError] = useState<string | null>(null);
+
+  const isHost = variant === 'host';
 
   const looksLikePhone =
     contact.trim().length > 0 &&
     !contact.includes('@') &&
     /^[+\d]/.test(contact.trim());
+  const looksLikeLineId =
+    contact.trim().startsWith('@') ||
+    (contact.trim().length > 0 &&
+      !contact.includes('@') &&
+      !/^[+\d]/.test(contact.trim()));
 
   const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const nextNameError = !name.trim()
-      ? 'Please enter your name so hosts know who is joining.'
+      ? isHost
+        ? 'Please enter your name so guests know who is hosting.'
+        : 'Please enter your name so hosts know who is joining.'
       : null;
     const nextContactError = validateContact(contact);
 
@@ -67,10 +86,12 @@ export function AccountStep({
     >
       <div className="flex-1 overflow-y-auto px-6 pb-6 pt-3">
         <h1 className="gs-title text-[36px] leading-[1.03] text-foreground">
-          Let&apos;s get to know you
+          {isHost ? 'Create your host account' : "Let's get to know you"}
         </h1>
         <p className="mt-2 text-[14.5px] leading-relaxed text-muted-foreground">
-          Create your local profile in seconds.
+          {isHost
+            ? 'Manage workshops, bookings, and check-ins in one place.'
+            : 'Create your local profile in seconds.'}
         </p>
 
         <div className="mt-7 space-y-5">
@@ -97,12 +118,12 @@ export function AccountStep({
                   onChangeName(e.target.value);
                   if (nameError) setNameError(null);
                 }}
-                placeholder="e.g. Mint"
+                placeholder={isHost ? 'e.g. Ploy' : 'e.g. Mint'}
                 autoComplete="name"
                 autoFocus
                 aria-invalid={Boolean(nameError)}
                 aria-describedby={nameError ? 'onboarding-name-error' : undefined}
-                className={`h-13.5 w-full rounded-2xl border bg-secondary/75 pl-11 pr-4 text-[15px] font-medium text-foreground placeholder:text-muted-foreground/75 transition focus:bg-card focus:outline-none focus:ring-2 ${
+                className={`h-13.5 w-full rounded-2xl border bg-white pl-11 pr-4 text-[15px] font-medium text-foreground placeholder:text-muted-foreground/75 transition focus:outline-none focus:ring-2 disabled:cursor-not-allowed disabled:bg-secondary disabled:text-muted-foreground ${
                   nameError
                     ? 'border-destructive focus:border-destructive focus:ring-destructive/15'
                     : 'border-border focus:border-[var(--ink)] focus:ring-[var(--ink)]/10'
@@ -126,11 +147,20 @@ export function AccountStep({
               htmlFor="onboarding-contact"
               className="mb-2 block text-[13px] font-bold tracking-tight text-foreground"
             >
-              Email or Thai Phone Number
+              {isSupabaseConfigured
+                ? 'Thai Phone Number or LINE ID'
+                : 'Email or Thai Phone Number'}
             </label>
             <div className="relative">
               {looksLikePhone ? (
                 <Phone
+                  size={17}
+                  strokeWidth={2}
+                  aria-hidden="true"
+                  className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground"
+                />
+              ) : looksLikeLineId ? (
+                <MessageCircle
                   size={17}
                   strokeWidth={2}
                   aria-hidden="true"
@@ -147,19 +177,23 @@ export function AccountStep({
               <input
                 id="onboarding-contact"
                 type="text"
-                inputMode="email"
+                inputMode={isSupabaseConfigured ? 'text' : 'email'}
                 value={contact}
                 onChange={(e) => {
                   onChangeContact(e.target.value);
                   if (contactError) setContactError(null);
                 }}
-                placeholder="mint@example.com or 089-123-4567"
-                autoComplete="email"
+                placeholder={
+                  isSupabaseConfigured
+                    ? '089-123-4567 or @mintbkk'
+                    : 'mint@example.com or 089-123-4567'
+                }
+                autoComplete="tel"
                 aria-invalid={Boolean(contactError)}
                 aria-describedby={
                   contactError ? 'onboarding-contact-error' : undefined
                 }
-                className={`h-13.5 w-full rounded-2xl border bg-secondary/75 pl-11 pr-4 text-[15px] font-medium text-foreground placeholder:text-muted-foreground/75 transition focus:bg-card focus:outline-none focus:ring-2 ${
+                className={`h-13.5 w-full rounded-2xl border bg-white pl-11 pr-4 text-[15px] font-medium text-foreground placeholder:text-muted-foreground/75 transition focus:outline-none focus:ring-2 disabled:cursor-not-allowed disabled:bg-secondary disabled:text-muted-foreground ${
                   contactError
                     ? 'border-destructive focus:border-destructive focus:ring-destructive/15'
                     : 'border-border focus:border-[var(--ink)] focus:ring-[var(--ink)]/10'
@@ -185,7 +219,13 @@ export function AccountStep({
               className="shrink-0 text-[#18a832]"
               aria-hidden="true"
             />
-            <span>Stored locally on this device for POC testing</span>
+            <span>
+              {isSupabaseConfigured
+                ? user
+                  ? 'Saved securely to your Goooodstuff account'
+                  : 'Sign in with Email or Google to sync across devices'
+                : 'Stored locally on this device for POC testing'}
+            </span>
           </div>
         </div>
       </div>

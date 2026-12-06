@@ -1,38 +1,167 @@
+import { useEffect, useMemo, useState } from 'react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { getBangkokDateIso } from '../../data/activities';
+import type { Session } from '../../types';
+
 interface BookingCalendarProps {
   /** Map of ISO date (YYYY-MM-DD) -> available time slots */
   slots: Record<string, string[]>;
+  /** Optional real Postgres Sessions for live open/full day indicators */
+  sessions?: Session[];
   selectedDate: string;
   onSelectDate: (isoDate: string) => void;
 }
 
 const WEEKDAYS = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
-const YEAR = 2026;
-const MONTH_INDEX = 7; // August (0-indexed)
-const DAYS_IN_AUGUST = 31;
+const MONTHS_LONG = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
 
-function toIso(day: number): string {
-  return `${YEAR}-08-${String(day).padStart(2, '0')}`;
+function parseYearMonth(iso: string): { year: number; month: number } | null {
+  const parts = iso.split('-').map(Number);
+  if (parts.length !== 3 || parts.some((n) => Number.isNaN(n))) return null;
+  const [year, month] = parts;
+  if (month < 1 || month > 12) return null;
+  return { year, month: month - 1 };
+}
+
+function toIso(year: number, monthIndex: number, day: number): string {
+  return `${year}-${String(monthIndex + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
 }
 
 export function BookingCalendar({
   slots,
+  sessions,
   selectedDate,
   onSelectDate,
 }: BookingCalendarProps) {
+  const dayAvailability = useMemo(() => {
+    const map = new Map<
+      string,
+      { totalCount: number; openCount: number; remainingSeats: number }
+    >();
+
+    if (sessions && sessions.length > 0) {
+      for (const session of sessions) {
+        if (session.status === 'cancelled') continue;
+        const current = map.get(session.dateIso) ?? {
+          totalCount: 0,
+          openCount: 0,
+          remainingSeats: 0,
+        };
+        current.totalCount += 1;
+        if (session.status === 'open' && session.remainingSeats > 0) {
+          current.openCount += 1;
+          current.remainingSeats += session.remainingSeats;
+        }
+        map.set(session.dateIso, current);
+      }
+      return map;
+    }
+
+    for (const [dateIso, daySlots] of Object.entries(slots)) {
+      if (!Array.isArray(daySlots) || daySlots.length === 0) continue;
+      map.set(dateIso, {
+        totalCount: daySlots.length,
+        openCount: daySlots.length,
+        remainingSeats: daySlots.length,
+      });
+    }
+    return map;
+  }, [sessions, slots]);
+
+  const initialMonth = useMemo(() => {
+    const fromSelected = parseYearMonth(selectedDate);
+    if (fromSelected) return fromSelected;
+
+    const sortedDates = Array.from(dayAvailability.keys()).sort();
+    for (const iso of sortedDates) {
+      const parsed = parseYearMonth(iso);
+      if (parsed) return parsed;
+    }
+
+    const todayParsed = parseYearMonth(getBangkokDateIso());
+    return todayParsed ?? { year: 2026, month: 11 };
+  }, [selectedDate, dayAvailability]);
+
+  const [displayMonth, setDisplayMonth] = useState(initialMonth);
+
+  useEffect(() => {
+    const fromSelected = parseYearMonth(selectedDate);
+    if (fromSelected) {
+      setDisplayMonth((prev) =>
+        prev.year === fromSelected.year && prev.month === fromSelected.month
+          ? prev
+          : fromSelected
+      );
+    }
+  }, [selectedDate]);
+
+  const { year, month } = displayMonth;
+  const monthLabel = `${MONTHS_LONG[month]} ${year}`;
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+
   // Monday-first offset: JS getDay() returns 0=Sun..6=Sat -> (day + 6) % 7
-  const firstDayOffset = (new Date(YEAR, MONTH_INDEX, 1).getDay() + 6) % 7;
+  const firstDayOffset = (new Date(year, month, 1).getDay() + 6) % 7;
 
   const cells: Array<{ day: number | null; iso?: string }> = [];
   for (let i = 0; i < firstDayOffset; i++) {
     cells.push({ day: null });
   }
-  for (let day = 1; day <= DAYS_IN_AUGUST; day++) {
-    cells.push({ day, iso: toIso(day) });
+  for (let day = 1; day <= daysInMonth; day++) {
+    cells.push({ day, iso: toIso(year, month, day) });
   }
 
+  const goPrevMonth = () => {
+    setDisplayMonth((prev) =>
+      prev.month === 0
+        ? { year: prev.year - 1, month: 11 }
+        : { year: prev.year, month: prev.month - 1 }
+    );
+  };
+
+  const goNextMonth = () => {
+    setDisplayMonth((prev) =>
+      prev.month === 11
+        ? { year: prev.year + 1, month: 0 }
+        : { year: prev.year, month: prev.month + 1 }
+    );
+  };
+
   return (
-    <section aria-label="August 2026 calendar">
-      <h2 className="text-[15px] font-bold text-foreground">August 2026</h2>
+    <section aria-label={`${monthLabel} calendar`}>
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="text-[15px] font-bold text-foreground">{monthLabel}</h2>
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={goPrevMonth}
+            aria-label="Previous month"
+            className="flex h-8 w-8 items-center justify-center rounded-full border border-border bg-card text-foreground transition hover:bg-secondary active:scale-95"
+          >
+            <ChevronLeft size={16} />
+          </button>
+          <button
+            type="button"
+            onClick={goNextMonth}
+            aria-label="Next month"
+            className="flex h-8 w-8 items-center justify-center rounded-full border border-border bg-card text-foreground transition hover:bg-secondary active:scale-95"
+          >
+            <ChevronRight size={16} />
+          </button>
+        </div>
+      </div>
 
       {/* Weekday header */}
       <div className="mt-3 grid grid-cols-7 gap-1.5 text-center">
@@ -54,17 +183,18 @@ export function BookingCalendar({
           }
 
           const iso = cell.iso;
-          const daySlots = slots[iso];
-          const isAvailable = Array.isArray(daySlots) && daySlots.length > 0;
+          const info = dayAvailability.get(iso);
+          const hasAnySession = Boolean(info && info.totalCount > 0);
+          const hasOpenSession = Boolean(info && info.openCount > 0);
           const isSelected = selectedDate === iso;
 
-          if (!isAvailable) {
+          if (!hasAnySession) {
             return (
               <button
                 key={iso}
                 type="button"
                 disabled
-                aria-label={`August ${cell.day}, 2026 — unavailable`}
+                aria-label={`${MONTHS_LONG[month]} ${cell.day}, ${year} — unavailable`}
                 className="flex h-11 items-center justify-center rounded-2xl text-[14px] font-medium text-muted-foreground/45 line-through"
               >
                 {cell.day}
@@ -78,20 +208,28 @@ export function BookingCalendar({
               type="button"
               onClick={() => onSelectDate(iso)}
               aria-pressed={isSelected}
-              aria-label={`August ${cell.day}, 2026 — ${daySlots.length} available ${
-                daySlots.length === 1 ? 'time' : 'times'
-              }`}
+              aria-label={
+                hasOpenSession
+                  ? `${MONTHS_LONG[month]} ${cell.day}, ${year} — ${info!.openCount} available ${
+                      info!.openCount === 1 ? 'session' : 'sessions'
+                    }`
+                  : `${MONTHS_LONG[month]} ${cell.day}, ${year} — sold out`
+              }
               className={`flex h-11 flex-col items-center justify-center rounded-2xl border text-[14px] font-bold transition active:scale-95 ${
                 isSelected
-                  ? 'border-ink bg-ink text-ink-foreground shadow-sm'
-                  : 'border-border bg-card text-foreground hover:border-foreground/30 hover:bg-secondary/60'
+                  ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--ink-foreground)] shadow-xs'
+                  : hasOpenSession
+                    ? 'border-border bg-white text-foreground hover:border-[var(--ink)]/40'
+                    : 'border-border/70 bg-secondary/70 text-muted-foreground hover:border-border'
               }`}
             >
               <span className="leading-none">{cell.day}</span>
               {!isSelected && (
                 <span
                   aria-hidden="true"
-                  className="mt-1 h-1.5 w-1.5 rounded-full bg-brand"
+                  className={`mt-1 h-1.5 w-1.5 rounded-full ${
+                    hasOpenSession ? 'bg-brand' : 'bg-muted-foreground/40'
+                  }`}
                 />
               )}
             </button>

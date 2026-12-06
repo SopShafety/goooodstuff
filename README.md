@@ -1,23 +1,25 @@
-# Goooodstuff — Bangkok Activity Discovery & Booking POC
+# Goooodstuff — Thailand Local Discovery & Booking MVP
 
-> **Go Out. Find Out.** — A mobile-first web POC for discovering, exploring, and booking curated local experiences in Bangkok.
+> **Go Out. Find Out.** — A mobile-first web platform for discovering, booking, and hosting independent local gatherings across Bangkok and Thailand.
 
 ## Overview
 
-Goooodstuff is a fast, high-craft interactive prototype built for Bangkok's independent workshops, supper clubs, rooftop sessions, heritage walks, and outdoor micro-adventures. All bookings, saved activities, and user preferences persist locally via `localStorage` (`goooodstuff_poc_v1`) with zero backend setup required.
+Goooodstuff connects **Guests** with verified independent **Hosts** and **Studios** running workshops, supper clubs, rooftop sessions, heritage walks, and outdoor outings across Thailand. The Production MVP runs on **React 19 + TypeScript + Vite + Supabase** (Auth, Postgres with Row-Level Security, Storage, and Edge Functions) with direct **Static PromptPay QR** + **Transfer Slip** verification and atomic **Seat Hold** guarantees.
 
 ## Tech Stack
 
-- **Framework**: React 19 + TypeScript + Vite
-- **Styling**: Tailwind CSS v4 (`@tailwindcss/vite`) with custom design tokens (`Instrument Serif`, `DM Sans`, `Caveat`, electric neon green `--brand`)
-- **Routing**: `react-router-dom`
-- **Icons**: `lucide-react`
-- **State & Persistence**: React Context (`AppStoreContext`) + `localStorage`
+- **Frontend**: React 19 + TypeScript + Vite + Tailwind CSS v4 (`Instrument Serif`, `DM Sans`, `Caveat`)
+- **Routing**: `react-router-dom` v7 (canonical `/listings/:slug` routes + legacy `/activity/:slug` redirects)
+- **Backend**: Supabase Postgres + Auth (Email OTP / Magic Link / Password + Google OAuth) + Storage (`listing-assets`, `promptpay-qrs`, `transfer-slips`) + Edge Functions (`notify-host-verification`, `notify-booking-lifecycle`)
+- **Transactional Email**: Resend REST API (with automatic dry-run fallback when `RESEND_API_KEY` is unset)
+- **Testing**: Vitest SQL/RLS integration suite (`npm run test:integration`) + Playwright multi-role E2E suite (`npm run test:e2e`)
 
-## Quickstart
+## Quickstart (Local Development)
 
 ```bash
 npm install
+cp .env.example .env.local
+# Fill in VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY (plus SUPABASE_SERVICE_ROLE_KEY for tests/seeding)
 npm run dev
 ```
 
@@ -28,31 +30,97 @@ npm run build
 npm run preview
 ```
 
+Run tests:
+
+```bash
+# SQL / RLS / RPC integration suite against linked Supabase Postgres
+npm run test:integration
+
+# Full multi-role Playwright browser E2E suite (Admin + Host + Guest)
+npm run test:e2e
+```
+
+## Production MVP Setup & Deployment
+
+### 1. Supabase Database Migrations & Storage Buckets
+
+Link your Supabase project and push all migrations (`202612060001` through `202612060008`), which provision tables, RLS policies, atomic RPCs, and the three Storage buckets (`listing-assets`, `promptpay-qrs`, and private `transfer-slips`):
+
+```bash
+supabase link --project-ref <YOUR_PROJECT_REF>
+supabase db push
+```
+
+Optionally seed sample Bangkok Studios, Listings, and Sessions into a non-production environment:
+
+```bash
+npm run seed:dev
+```
+
+### 2. Supabase Edge Functions & Email Secrets
+
+Deploy both transactional notification Edge Functions (internal JWT + RLS authorization is enforced inside `notify-booking-lifecycle`, and both functions fall back to dry-run logging when `RESEND_API_KEY` is unset):
+
+```bash
+supabase functions deploy notify-host-verification --no-verify-jwt
+supabase functions deploy notify-booking-lifecycle --no-verify-jwt
+```
+
+Configure production email secrets in Supabase:
+
+```bash
+supabase secrets set RESEND_API_KEY="re_your_api_key"
+supabase secrets set RESEND_FROM_EMAIL="Goooodstuff <hello@goooodstuff.th>"
+supabase secrets set EMAIL_FROM="Goooodstuff <hello@goooodstuff.th>"
+supabase secrets set ADMIN_NOTIFICATION_EMAIL="admin@goooodstuff.th"
+```
+
+### 3. Promote a Platform Admin User (for `/admin` Host Verification)
+
+Every new **User** starts with `is_admin = false` (guarded by RLS). After your admin user signs up once, promote them directly in the Supabase SQL Editor:
+
+```sql
+update public.profiles
+set is_admin = true
+where email = 'founder@goooodstuff.th';
+```
+
+### 4. Root `/` Production Hosting (Cloudflare Pages or Vercel)
+
+The app builds for root `/` by default (`VITE_BASE_PATH` omitted) with native SPA fallback routing and security headers preconfigured:
+
+| Provider | Config Files | Build Command | Output Dir |
+| --- | --- | --- | --- |
+| **Cloudflare Pages** | `public/_redirects`, `public/_headers` | `npm run build` | `dist` |
+| **Vercel** | `vercel.json` | `npm run build` | `dist` |
+
+Set these **Environment Variables** in Cloudflare Pages or Vercel (never expose `SUPABASE_SERVICE_ROLE_KEY` to the frontend):
+
+- `VITE_SUPABASE_URL` — Your Supabase project URL (`https://<ref>.supabase.co`)
+- `VITE_SUPABASE_ANON_KEY` — Your Supabase public anon key
+- `VITE_ADMIN_NOTIFICATION_EMAIL` *(optional)* — Admin inbox for new Host Verification notifications
+
+> **GitHub Pages preview**: `.github/workflows/deploy-pages.yml` continues to support subdirectory preview builds (`VITE_BASE_PATH=/goooodstuff/`) and automatically passes optional repository `vars`/`secrets` (`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`) when configured.
+
 ## Routes
 
 | Route | Screen |
 | --- | --- |
 | `/` | Welcome screen with brand mascot and Sign Up / Log In CTAs |
-| `/onboarding` | 5-step personalized Sign-Up Onboarding (account basics, Explorer/Host role, interests, Bangkok neighborhoods, and celebratory neon-green splash) |
-| `/login` | Quick Log In screen with email/Thai phone mock sign-in and 1-tap Demo Explorer shortcut |
-| `/discover` | Personalized Discover feed with `For You` ranking & badges, search, 7-day date strip, category chips, and multi-criteria Filters sheet |
-| `/activity/:slug` | Activity detail with 3-photo carousel, metric cards, *About* sheet, and Reviews tab |
-| `/activity/:slug/book` | Step 1 — August 2026 calendar, time slots, and participant selector |
-| `/activity/:slug/review` | Step 2 — Adult/Youth ticket breakdown, price summary, and cancellation policy |
-| `/activity/:slug/pay` | Step 3 — Payment checkout (`Card`, `Apple Pay`, `PayPal`) |
-| `/booking/:id/ticket` | Notched neon-green e-ticket confirmation with deterministic QR code & check-in/cancel actions |
-| `/bookings` | My Bookings (`Upcoming`, `Completed`, `Cancelled`) with Check-In & Cancel modals |
-| `/profile` | My Profile with role badge, contact, persistent Interest & Favorite Neighborhood toggles, Saved Activities, and Sign Out |
-| `/host` | Host Studio CRM dashboard — manage published & paused workshops with live guest counts |
-| `/host/new` | Create a new Bangkok workshop (cover photos, interactive Bangkok map pin, pricing & slots) |
-| `/host/:slug/edit` | Edit an existing host workshop and sync changes live to Discover |
-| `/host/:slug/guests` | Host Guest List — check in guests, add walk-ins, cancel/refund, filter, and copy/export CSV |
-
-## Key POC Features
-
-- **6 Curated Bangkok Activities**: Wheel-Throwing Pottery (Ari), Market-to-Table Thai Cooking (Phrom Phong), Natural Wine Social (Thonglor), Rooftop Sunset Yoga (Sathorn), Old Town Heritage Walk (Talad Noi), and Bang Krachao Canal Kayak — each with 3 editorial 4:3 photos, reviews, and August 2026 availability slots.
-- **Personalized Onboarding & Quick Log In**: 5-step Sign-Up flow (account basics, Explorer vs. Workshop Host role, vibe/interests, favorite Bangkok neighborhoods, and neon-green celebration splash with role-aware routing to `/discover` or `/host`) plus a dedicated `/login` flow with 1-tap Demo Explorer sign-in.
-- **`For You` Discover Personalization**: Category chips, live search, 7-day date strip, multi-criteria `Filters` bottom sheet, and personalized `For You` sorting (`For You`, `Top rated`, `Price: Low to High`, `Soonest`) that boosts workshops matching your interests and favorite Bangkok neighborhoods with `For you` badges.
-- **End-to-End Booking & E-Ticket**: 3-step checkout with Adult/Youth pricing validation, notched radial-cutout e-ticket card (`.gs-ticket`), SVG QR code pass, and full `Upcoming -> Completed / Cancelled` lifecycle persisted across reloads.
-- **Host Studio / CRM**: Create, edit, pause/publish, and delete workshops (with preset/URL/upload cover photos, interactive Bangkok map pin picker, and August 2026 slot builder) that sync live to Discover, plus per-workshop Guest List management with walk-in additions, 1-tap check-in, cancellation, and CSV copy/export.
-- **Responsive Mobile Frame**: Edge-to-edge full-screen layout on mobile viewports and centered `448px` (`max-w-md`) mobile frame on desktop.
+| `/onboarding` | Role chooser branching into Guest or Host onboarding |
+| `/onboarding/explore` | 3-step Guest onboarding (profile, interests, favorite Bangkok neighborhoods) |
+| `/onboarding/host` | 3-step Host onboarding & **Studio** application for **Host Verification** |
+| `/login` | Sign in with Email OTP / Magic Link / Password or Google OAuth |
+| `/discover` | Public **Discover** feed with live search, category chips, date strip, filters, and `For You` personalization |
+| `/listings/:slug` | **Listing** detail with photo gallery, metrics, *About* sheet, and verified **Reviews** (`/activity/:slug` redirects here) |
+| `/listings/:slug/book` | Step 1 — Live **Session** date/time and seat count selector |
+| `/listings/:slug/review` | Step 2 — Seat breakdown, total, **Cancellation Policy**, and Thai Phone/LINE contact |
+| `/listings/:slug/pay` | Step 3 — Free `฿0` instant confirmation or paid **Static PromptPay QR** + **Transfer Slip** upload with **Seat Hold** |
+| `/booking/:id/ticket` | Pending Host Verification status screen -> unlocked notched e-**Ticket** (`GS-XXXXX` + QR) once confirmed |
+| `/bookings` | My Bookings (`Upcoming`, `Completed`, `Cancelled`) with >24h self-cancel and refund tracking |
+| `/profile` | User profile, interests, favorite neighborhoods, saved Listings, and Sign Out |
+| `/host` | **Host Studio** dashboard with verification status banner and published/paused **Listings** |
+| `/host/new` | Create a **Listing** with cover photos, map pin, pricing, **Cancellation Policy**, **Static PromptPay QR**, and **Sessions** |
+| `/host/:slug/edit` | Edit an existing **Listing**, schedule, or PromptPay QR |
+| `/host/:slug/guests` | **Host** Guest List — inspect signed **Transfer Slips**, Approve/Reject, Check-In, add **Walk-in Guests**, cancel **Session**, **Mark Refunded**, and export CSV |
+| `/admin` | Platform Admin **Host Verification** queue (approve or reject pending **Studios**) |

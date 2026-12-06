@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { QrCode, RefreshCw, Trash2, Upload } from 'lucide-react';
+import { isSupabaseConfigured } from '../../lib/supabase';
+import { uploadListingAsset } from '../../services/hostListingsService';
 import type { PromptPayQrConfig } from '../../types';
 
 const MAX_QR_DIMENSION = 640;
@@ -12,6 +14,8 @@ interface PromptPayQrUploaderProps {
   badgeText?: string;
   accountNamePlaceholder?: string;
   idPrefix?: string;
+  error?: string;
+  hintText?: string;
 }
 
 function optimizeQrImageToDataUrl(file: File): Promise<string> {
@@ -80,6 +84,8 @@ export function PromptPayQrUploader({
   badgeText,
   accountNamePlaceholder = 'Panisara Studio',
   idPrefix = 'promptpay-qr',
+  error,
+  hintText,
 }: PromptPayQrUploaderProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [isProcessing, setIsProcessing] = useState(false);
@@ -118,7 +124,22 @@ export function PromptPayQrUploader({
 
     setIsProcessing(true);
     try {
-      const qrImageUrl = await optimizeQrImageToDataUrl(file);
+      const optimizedDataUrl = await optimizeQrImageToDataUrl(file);
+      let qrImageUrl = optimizedDataUrl;
+      if (isSupabaseConfigured) {
+        const uploaded = await uploadListingAsset(
+          'promptpay-qrs',
+          optimizedDataUrl,
+          file.name
+        );
+        if (uploaded.error || !uploaded.url) {
+          setUploadError(
+            uploaded.error || 'Failed to upload Static PromptPay QR to storage.'
+          );
+          return;
+        }
+        qrImageUrl = uploaded.url;
+      }
       onChange({
         qrImageUrl,
         accountName: draftAccountName.trim() || undefined,
@@ -217,7 +238,13 @@ export function PromptPayQrUploader({
                   className="inline-flex items-center justify-center gap-1.5 rounded-2xl border border-border bg-secondary/70 px-3 py-2.5 text-[12px] font-bold text-foreground transition hover:bg-secondary active:scale-[0.98] disabled:opacity-50"
                 >
                   <RefreshCw size={13} aria-hidden="true" />
-                  <span>{isProcessing ? 'Optimizing...' : 'Replace QR'}</span>
+                  <span>
+                    {isProcessing
+                      ? isSupabaseConfigured
+                        ? 'Uploading...'
+                        : 'Optimizing...'
+                      : 'Replace QR'}
+                  </span>
                 </button>
                 <button
                   type="button"
@@ -237,14 +264,18 @@ export function PromptPayQrUploader({
           type="button"
           disabled={isProcessing}
           onClick={() => fileInputRef.current?.click()}
-          className="flex w-full flex-col items-center justify-center rounded-3xl border-2 border-dashed border-border bg-card px-4 py-6 text-center transition hover:border-[#113566]/50 hover:bg-secondary/40 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50"
+          className={`flex w-full flex-col items-center justify-center rounded-3xl border-2 border-dashed bg-card px-4 py-6 text-center transition hover:border-[#113566]/50 hover:bg-secondary/40 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50 ${
+            error ? 'border-destructive' : 'border-border'
+          }`}
         >
           <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#113566]/10 text-[#113566]">
             {isProcessing ? <RefreshCw size={20} className="animate-spin" /> : <Upload size={20} />}
           </div>
           <p className="mt-2.5 text-[14px] font-bold text-foreground">
             {isProcessing
-              ? 'Optimizing QR image...'
+              ? isSupabaseConfigured
+                ? 'Uploading QR image...'
+                : 'Optimizing QR image...'
               : 'Upload your PromptPay QR code'}
           </p>
           <p className="mt-1 text-[11px] text-muted-foreground">
@@ -253,9 +284,9 @@ export function PromptPayQrUploader({
         </button>
       )}
 
-      {uploadError && (
-        <p className="text-[12px] font-semibold text-destructive">
-          {uploadError}
+      {(uploadError || error) && (
+        <p role="alert" className="text-[12px] font-semibold text-destructive">
+          {uploadError || error}
         </p>
       )}
 
@@ -274,7 +305,7 @@ export function PromptPayQrUploader({
             value={draftAccountName}
             onChange={(e) => handleAccountNameChange(e.target.value)}
             placeholder={accountNamePlaceholder}
-            className="mt-1.5 w-full rounded-2xl border border-border bg-card px-3.5 py-2.5 text-[13px] font-medium text-foreground placeholder:text-muted-foreground/65 focus:border-ink focus:outline-none"
+            className="mt-1.5 w-full rounded-2xl border border-border bg-white px-3.5 py-2.5 text-[13px] font-medium text-foreground placeholder:text-muted-foreground/65 focus:border-ink focus:outline-none disabled:cursor-not-allowed disabled:bg-secondary disabled:text-muted-foreground"
           />
         </div>
 
@@ -291,15 +322,15 @@ export function PromptPayQrUploader({
             value={draftPromptPayId}
             onChange={(e) => handlePromptPayIdChange(e.target.value)}
             placeholder="081-234-5678"
-            className="mt-1.5 w-full rounded-2xl border border-border bg-card px-3.5 py-2.5 text-[13px] font-medium text-foreground placeholder:text-muted-foreground/65 focus:border-ink focus:outline-none"
+            className="mt-1.5 w-full rounded-2xl border border-border bg-white px-3.5 py-2.5 text-[13px] font-medium text-foreground placeholder:text-muted-foreground/65 focus:border-ink focus:outline-none disabled:cursor-not-allowed disabled:bg-secondary disabled:text-muted-foreground"
           />
         </div>
       </div>
 
       {/* Helpful hint */}
       <p className="rounded-2xl bg-secondary/70 px-3.5 py-2.5 text-[12px] leading-relaxed text-muted-foreground">
-        Shown as a static PromptPay QR on checkout — guests scan and enter the
-        booking total.
+        {hintText ||
+          'Shown as a Static PromptPay QR on checkout — guests scan and enter the booking total.'}
       </p>
     </div>
   );
