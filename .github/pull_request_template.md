@@ -33,13 +33,13 @@ What counts as evidence:
 
 <!-- Tick a box only after you have done it. -->
 
-- [ ] `npm run build` passes.
-- [ ] `VITE_BASE_PATH=/goooodstuff/ npm run build` passes.
+- [ ] `bun run build` passes.
+- [ ] `VITE_BASE_PATH=/goooodstuff/ bun run build` passes.
 - [ ] UI changes: checked at about 390 px wide, no console errors, back navigation is correct, and saved data still loads after a reload. Or: this PR changes no UI.
 
 ## Checklist
 
-- [ ] This PR links an issue. If no issue existed, I created one.
-- [ ] ADR added in `docs/adr/`. Or: this PR makes no decision that is hard to reverse, surprising, and a real trade-off.
+- [ ] This PR links an issue with `Closes #<number>` or `Refs #<number>`. If no issue existed, I created one with the Feature or Bug template.
+- [ ] ADR added in `docs/adr/` (see "When to write an ADR" in `AGENTS.md`). Or: this PR makes no decision that is hard to reverse, surprising, and a real trade-off.
 - [ ] `README.md` is up to date if routes or setup changed.
 - [ ] The branch name and commit messages follow the conventions in `AGENTS.md`.
