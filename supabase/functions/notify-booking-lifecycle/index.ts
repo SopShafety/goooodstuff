@@ -23,12 +23,14 @@ type BookingLifecycleEvent =
   | 'booking_rejected'
   | 'guest_cancelled'
   | 'session_cancelled'
+  | 'booking_refunded'
   | 'slip_overdue';
 
 interface NotifyPayload {
   event: BookingLifecycleEvent;
   bookingId: string;
   rejectionReason?: string | null;
+  cancelReason?: string | null;
 }
 
 const EVENTS: BookingLifecycleEvent[] = [
@@ -37,6 +39,7 @@ const EVENTS: BookingLifecycleEvent[] = [
   'booking_rejected',
   'guest_cancelled',
   'session_cancelled',
+  'booking_refunded',
   'slip_overdue',
 ];
 
@@ -45,6 +48,7 @@ const HOST_TRIGGERED: BookingLifecycleEvent[] = [
   'booking_approved',
   'booking_rejected',
   'session_cancelled',
+  'booking_refunded',
   'slip_overdue',
 ];
 
@@ -136,7 +140,8 @@ function layout(heading: string, intro: string, rows: Array<[string, string]>, c
 function buildEmail(
   event: BookingLifecycleEvent,
   ctx: BookingContext,
-  rejectionReason?: string | null
+  rejectionReason?: string | null,
+  cancelReason?: string | null
 ): BuiltEmail | { error: string } {
   const b = ctx.booking;
   const rows: Array<[string, string]> = [
@@ -201,11 +206,21 @@ function buildEmail(
         bookAgainCta
       );
     }
-    case 'session_cancelled':
+    case 'session_cancelled': {
+      const reason = cancelReason?.trim() || b.cancel_reason?.trim() || '';
       return toGuest(
         `Session cancelled · ${ctx.listingTitle}`,
         'Your session was cancelled',
-        `${ctx.studioName} cancelled this session. If you paid, the host will arrange your refund.`
+        reason
+          ? `${ctx.studioName} cancelled this session (${reason}). If you paid, the host will arrange your refund.`
+          : `${ctx.studioName} cancelled this session. If you paid, the host will arrange your refund.`
+      );
+    }
+    case 'booking_refunded':
+      return toGuest(
+        `Refund confirmed · ${ctx.listingTitle}`,
+        'Your PromptPay refund has been marked sent',
+        `${ctx.studioName} marked your refund of ${formatThb(b.total)} as transferred. Please check your bank account to confirm it arrived.`
       );
   }
 }
@@ -393,7 +408,8 @@ Deno.serve(async (req: Request) => {
       hostName: hostProfile?.display_name ?? 'Host',
       guestEmail: guestProfile?.email ?? null,
     },
-    payload.rejectionReason
+    payload.rejectionReason,
+    payload.cancelReason
   );
 
   if ('error' in email) {

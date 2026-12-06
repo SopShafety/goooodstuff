@@ -6,3 +6,5 @@ dist
 .env.*.local
 *.local
 supabase/.temp/
+playwright-report/
+test-results/
