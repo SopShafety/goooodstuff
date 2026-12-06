@@ -8,36 +8,39 @@ Goooodstuff connects **Guests** with verified independent **Hosts** and **Studio
 
 ## Tech Stack
 
+- **Package manager**: Bun (Bun installs packages and runs scripts; `tsc` and `vite` still run on Node.js)
 - **Frontend**: React 19 + TypeScript + Vite + Tailwind CSS v4 (`Instrument Serif`, `DM Sans`, `Caveat`)
 - **Routing**: `react-router-dom` v7 (canonical `/listings/:slug` routes + legacy `/activity/:slug` redirects)
 - **Backend**: Supabase Postgres + Auth (Email OTP / Magic Link / Password + Google OAuth) + Storage (`listing-assets`, `promptpay-qrs`, `transfer-slips`) + Edge Functions (`notify-host-verification`, `notify-booking-lifecycle`)
 - **Transactional Email**: Resend REST API (with automatic dry-run fallback when `RESEND_API_KEY` is unset)
-- **Testing**: Vitest SQL/RLS integration suite (`npm run test:integration`) + Playwright multi-role E2E suite (`npm run test:e2e`)
+- **Testing**: Vitest SQL/RLS integration suite (`bun run test:integration`) + Playwright multi-role E2E suite (`bun run test:e2e`)
 
 ## Quickstart (Local Development)
 
+Prerequisites: [Bun](https://bun.sh) (the version in the `packageManager` field of `package.json`) and Node.js 22 or later. The Node.js version is set in `.nvmrc`, so `nvm use` selects it.
+
 ```bash
-npm install
+bun install
 cp .env.example .env.local
 # Fill in VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY (plus SUPABASE_SERVICE_ROLE_KEY for tests/seeding)
-npm run dev
+bun run dev
 ```
 
 Build for production and preview locally:
 
 ```bash
-npm run build
-npm run preview
+bun run build
+bun run preview
 ```
 
 Run tests:
 
 ```bash
 # SQL / RLS / RPC integration suite against linked Supabase Postgres
-npm run test:integration
+bun run test:integration
 
 # Full multi-role Playwright browser E2E suite (Admin + Host + Guest)
-npm run test:e2e
+bun run test:e2e
 ```
 
 ## Production MVP Setup & Deployment
@@ -54,7 +57,7 @@ supabase db push
 Optionally seed sample Bangkok Studios, Listings, and Sessions into a non-production environment:
 
 ```bash
-npm run seed:dev
+bun run seed:dev
 ```
 
 ### 2. Supabase Edge Functions & Email Secrets
@@ -91,8 +94,8 @@ The app builds for root `/` by default (`VITE_BASE_PATH` omitted) with native SP
 
 | Provider | Config Files | Build Command | Output Dir |
 | --- | --- | --- | --- |
-| **Cloudflare Pages** | `public/_redirects`, `public/_headers` | `npm run build` | `dist` |
-| **Vercel** | `vercel.json` | `npm run build` | `dist` |
+| **Cloudflare Pages** | `public/_redirects`, `public/_headers` | `bun run build` | `dist` |
+| **Vercel** | `vercel.json` | `bun run build` | `dist` |
 
 Set these **Environment Variables** in Cloudflare Pages or Vercel (never expose `SUPABASE_SERVICE_ROLE_KEY` to the frontend):
 
