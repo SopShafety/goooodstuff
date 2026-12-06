@@ -39,7 +39,7 @@ What counts as evidence:
 
 ## Checklist
 
-- [ ] This PR links an issue. If no issue existed, I created one.
-- [ ] ADR added in `docs/adr/`. Or: this PR makes no decision that is hard to reverse, surprising, and a real trade-off.
+- [ ] This PR links an issue with `Closes #<number>` or `Refs #<number>`. If no issue existed, I created one with the Feature or Bug template.
+- [ ] ADR added in `docs/adr/` (see "When to write an ADR" in `AGENTS.md`). Or: this PR makes no decision that is hard to reverse, surprising, and a real trade-off.
 - [ ] `README.md` is up to date if routes or setup changed.
 - [ ] The branch name and commit messages follow the conventions in `AGENTS.md`.
