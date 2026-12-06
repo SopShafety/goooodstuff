@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { ArrowLeft, Compass } from 'lucide-react';
 import {
   FAVORITE_NEIGHBORHOODS,
+  parseCustomCategories,
   useAppStore,
 } from '../store/AppStoreContext';
 import type { ActivityCategory } from '../types';
@@ -21,6 +22,8 @@ export function ExplorerOnboardingPage() {
   const [name, setName] = useState('');
   const [contact, setContact] = useState('');
   const [interests, setInterests] = useState<ActivityCategory[]>([]);
+  const [otherInterestSelected, setOtherInterestSelected] = useState(false);
+  const [customInterestText, setCustomInterestText] = useState('');
   const [savedAreas, setSavedAreas] = useState<string[]>([]);
 
   const handleBack = () => {
@@ -41,6 +44,10 @@ export function ExplorerOnboardingPage() {
     );
   };
 
+  const handleToggleOtherInterest = () => {
+    setOtherInterestSelected((prev) => !prev);
+  };
+
   const handleToggleArea = (area: string) => {
     setSavedAreas((prev) =>
       prev.includes(area)
@@ -56,12 +63,17 @@ export function ExplorerOnboardingPage() {
     });
   };
 
+  const parsedCustomInterests = otherInterestSelected
+    ? parseCustomCategories(customInterestText)
+    : [];
+
   const handleFinishSetup = () => {
     completeSignUpOnboarding({
       name: name.trim(),
       contact: contact.trim(),
       role: 'explorer',
       interests,
+      customCategories: parsedCustomInterests,
       savedAreas,
     });
     clearToast();
@@ -70,6 +82,9 @@ export function ExplorerOnboardingPage() {
 
   const handleSkip = () => {
     if (step === 2) {
+      if (otherInterestSelected && !customInterestText.trim()) {
+        setOtherInterestSelected(false);
+      }
       setStep(3);
     } else if (step === 3) {
       handleFinishSetup();
@@ -83,6 +98,7 @@ export function ExplorerOnboardingPage() {
         name={name}
         role="explorer"
         interests={interests}
+        customCategories={parsedCustomInterests}
         savedAreas={savedAreas}
         onPrimaryAction={() => {
           showToast(`Welcome to GOOOODSTUFF, ${firstName}!`);
@@ -163,7 +179,11 @@ export function ExplorerOnboardingPage() {
       {step === 2 && (
         <InterestsStep
           selectedInterests={interests}
+          otherSelected={otherInterestSelected}
+          customInterestText={customInterestText}
           onToggleInterest={handleToggleInterest}
+          onToggleOther={handleToggleOtherInterest}
+          onChangeCustomInterestText={setCustomInterestText}
           onContinue={() => setStep(3)}
         />
       )}

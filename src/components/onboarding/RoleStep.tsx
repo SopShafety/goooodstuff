@@ -68,10 +68,10 @@ export function RoleStep({
                 role="radio"
                 aria-checked={active}
                 onClick={() => onSelectRole(option.value)}
-                className={`group relative flex w-full flex-col rounded-3xl border-2 p-5 text-left transition-all duration-150 active:scale-[0.985] ${
+                className={`group relative flex w-full cursor-pointer flex-col rounded-3xl text-left transition-all duration-150 active:scale-[0.985] ${
                   active
-                    ? 'border-[var(--ink)] bg-card shadow-[0_14px_30px_-18px_rgba(18,19,24,0.28)] ring-2 ring-[var(--ink)]/5'
-                    : 'border-transparent bg-secondary/75 hover:bg-secondary'
+                    ? 'border-2 border-[var(--ink)] bg-white p-[19px] shadow-sm ring-2 ring-[var(--ink)]/5'
+                    : 'border border-border bg-white p-5 shadow-xs hover:border-[var(--ink)]/40'
                 }`}
               >
                 <div className="flex items-start justify-between gap-3">
@@ -79,7 +79,7 @@ export function RoleStep({
                     className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl transition-colors ${
                       active
                         ? 'bg-[var(--ink)] text-[var(--brand)]'
-                        : 'bg-card text-foreground shadow-2xs'
+                        : 'border border-border bg-white text-foreground shadow-2xs group-hover:border-[var(--ink)]/30'
                     }`}
                   >
                     <Icon size={22} strokeWidth={2.1} aria-hidden="true" />
@@ -90,7 +90,7 @@ export function RoleStep({
                     className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full transition-all ${
                       active
                         ? 'scale-100 bg-[var(--brand)] text-[var(--brand-foreground)] shadow-xs'
-                        : 'border-2 border-border bg-card'
+                        : 'border-2 border-border bg-white group-hover:border-[var(--ink)]/40'
                     }`}
                   >
                     {active && <Check size={14} strokeWidth={3} />}
@@ -111,7 +111,7 @@ export function RoleStep({
                       className={`rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors ${
                         active
                           ? 'bg-secondary text-foreground'
-                          : 'bg-card/85 text-muted-foreground'
+                          : 'border border-border/80 bg-secondary/50 text-foreground/85'
                       }`}
                     >
                       {tag}

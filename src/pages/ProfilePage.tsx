@@ -7,6 +7,7 @@ import {
   LogOut,
   MapPin,
   Menu,
+  Sparkles,
   Star,
   Store,
   User,
@@ -87,6 +88,24 @@ export default function ProfilePage() {
         : `Added ${area} to favorite areas`
     );
   };
+
+  const handleRemoveCustomCategory = (label: string) => {
+    const current = profile.customCategories ?? [];
+    const next = current.filter((item) => item !== label);
+    updateProfile({ customCategories: next.length > 0 ? next : undefined });
+    showToast(`Removed ${label} from interests`);
+  };
+
+  const customSavedAreas = useMemo(
+    () =>
+      profile.savedAreas.filter(
+        (area) =>
+          !FAVORITE_NEIGHBORHOODS.some(
+            (preset) => preset.toLowerCase() === area.trim().toLowerCase()
+          )
+      ),
+    [profile.savedAreas]
+  );
 
   const handleSignOut = () => {
     signOut();
@@ -207,6 +226,25 @@ export default function ProfilePage() {
                 </button>
               );
             })}
+
+            {(profile.customCategories ?? []).map((customLabel) => (
+              <button
+                key={`custom-${customLabel}`}
+                type="button"
+                onClick={() => handleRemoveCustomCategory(customLabel)}
+                aria-pressed={true}
+                title="Tap to remove"
+                className="inline-flex items-center gap-1.5 rounded-full border border-ink bg-ink px-4 py-2 text-[13px] font-semibold text-ink-foreground shadow-xs transition active:scale-95"
+              >
+                <Sparkles
+                  size={13}
+                  strokeWidth={2.2}
+                  className="text-brand"
+                  aria-hidden="true"
+                />
+                <span>{customLabel}</span>
+              </button>
+            ))}
           </div>
         </section>
 
@@ -246,6 +284,25 @@ export default function ProfilePage() {
                 </button>
               );
             })}
+
+            {customSavedAreas.map((area) => (
+              <button
+                key={`custom-area-${area}`}
+                type="button"
+                onClick={() => handleToggleArea(area)}
+                aria-pressed={true}
+                title="Tap to remove"
+                className="inline-flex items-center gap-1.5 rounded-full border border-ink bg-ink px-3.5 py-2 text-[13px] font-semibold text-ink-foreground shadow-xs transition active:scale-95"
+              >
+                <MapPin
+                  size={13}
+                  strokeWidth={2.2}
+                  className="text-brand"
+                  aria-hidden="true"
+                />
+                <span>{area}</span>
+              </button>
+            ))}
           </div>
         </section>
 

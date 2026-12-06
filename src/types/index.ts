@@ -191,6 +191,7 @@ export interface SignUpOnboardingInput {
   contact: string;
   role: UserRole;
   interests: ActivityCategory[];
+  customCategories?: string[];
   savedAreas: string[];
 }
 
@@ -201,6 +202,7 @@ export interface HostOnboardingInput {
   hostBio?: string;
   primaryArea: string;
   teachingCategories: ActivityCategory[];
+  customCategories?: string[];
 }
 
 export interface UserProfile {
@@ -214,6 +216,7 @@ export interface UserProfile {
   hostBio?: string;
   isAuthenticated?: boolean;
   interests: ActivityCategory[];
+  customCategories?: string[];
   savedAreas: string[];
   onboardingCompleted: boolean;
 }

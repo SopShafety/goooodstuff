@@ -1,5 +1,5 @@
-import { useState, type FormEvent } from 'react';
-import { ArrowRight, Check, MapPin, Store } from 'lucide-react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { ArrowRight, Check, MapPin, Plus, Store } from 'lucide-react';
 import { FAVORITE_NEIGHBORHOODS } from '../../store/AppStoreContext';
 
 export interface HostStudioStepProps {
@@ -21,15 +21,64 @@ export function HostStudioStep({
   onChangeHostBio,
   onContinue,
 }: HostStudioStepProps) {
+  const isPresetArea = FAVORITE_NEIGHBORHOODS.includes(primaryArea);
+  const [isOtherSelected, setIsOtherSelected] = useState<boolean>(
+    () => !isPresetArea && primaryArea.trim().length > 0
+  );
+  const [customArea, setCustomArea] = useState<string>(() =>
+    !isPresetArea ? primaryArea : ''
+  );
   const [studioError, setStudioError] = useState<string | null>(null);
+  const [areaError, setAreaError] = useState<string | null>(null);
+  const customAreaInputRef = useRef<HTMLInputElement>(null);
+  const shouldFocusOtherRef = useRef(false);
+
+  useEffect(() => {
+    if (isOtherSelected && shouldFocusOtherRef.current) {
+      shouldFocusOtherRef.current = false;
+      customAreaInputRef.current?.focus();
+    }
+  }, [isOtherSelected]);
+
+  const handleSelectPresetArea = (area: string) => {
+    setIsOtherSelected(false);
+    setAreaError(null);
+    onChangePrimaryArea(area);
+  };
+
+  const handleSelectOtherArea = () => {
+    shouldFocusOtherRef.current = true;
+    setIsOtherSelected(true);
+    setAreaError(null);
+    onChangePrimaryArea(customArea);
+    if (isOtherSelected) {
+      customAreaInputRef.current?.focus();
+    }
+  };
 
   const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    let hasError = false;
+
     if (!studioName.trim()) {
       setStudioError('Please enter your studio or brand name.');
-      return;
+      hasError = true;
+    } else {
+      setStudioError(null);
     }
-    setStudioError(null);
+
+    if (isOtherSelected && !customArea.trim()) {
+      setAreaError('Please enter your Bangkok neighborhood.');
+      hasError = true;
+    } else {
+      setAreaError(null);
+    }
+
+    if (hasError) return;
+
+    if (isOtherSelected) {
+      onChangePrimaryArea(customArea.trim());
+    }
     onContinue();
   };
 
@@ -107,18 +156,18 @@ export function HostStudioStep({
               className="flex flex-wrap gap-2"
             >
               {FAVORITE_NEIGHBORHOODS.map((area) => {
-                const active = primaryArea === area;
+                const active = !isOtherSelected && primaryArea === area;
                 return (
                   <button
                     key={area}
                     type="button"
                     role="radio"
                     aria-checked={active}
-                    onClick={() => onChangePrimaryArea(area)}
-                    className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-2 text-[13px] font-bold transition active:scale-95 ${
+                    onClick={() => handleSelectPresetArea(area)}
+                    className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3.5 py-2 text-[13px] font-bold transition active:scale-95 ${
                       active
                         ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--ink-foreground)] shadow-xs'
-                        : 'border-border bg-card text-foreground hover:bg-secondary'
+                        : 'border-border bg-white text-foreground hover:border-[var(--ink)]/40'
                     }`}
                   >
                     {active ? (
@@ -140,7 +189,87 @@ export function HostStudioStep({
                   </button>
                 );
               })}
+
+              {/* Other custom neighborhood pill */}
+              <button
+                type="button"
+                role="radio"
+                aria-checked={isOtherSelected}
+                onClick={handleSelectOtherArea}
+                className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3.5 py-2 text-[13px] font-bold transition active:scale-95 ${
+                  isOtherSelected
+                    ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--ink-foreground)] shadow-xs'
+                    : 'border-border bg-white text-foreground hover:border-[var(--ink)]/40'
+                }`}
+              >
+                {isOtherSelected ? (
+                  <Check
+                    size={13}
+                    strokeWidth={2.8}
+                    className="text-[var(--brand)]"
+                    aria-hidden="true"
+                  />
+                ) : (
+                  <Plus
+                    size={13}
+                    strokeWidth={2.4}
+                    className="text-muted-foreground"
+                    aria-hidden="true"
+                  />
+                )}
+                <span>Other</span>
+              </button>
             </div>
+
+            {isOtherSelected && (
+              <div className="mt-3">
+                <label
+                  htmlFor="host-onboarding-custom-area"
+                  className="sr-only"
+                >
+                  Custom neighborhood
+                </label>
+                <div className="relative">
+                  <MapPin
+                    size={17}
+                    strokeWidth={2}
+                    aria-hidden="true"
+                    className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground"
+                  />
+                  <input
+                    ref={customAreaInputRef}
+                    id="host-onboarding-custom-area"
+                    type="text"
+                    value={customArea}
+                    onChange={(e) => {
+                      const next = e.target.value;
+                      setCustomArea(next);
+                      onChangePrimaryArea(next);
+                      if (areaError && next.trim()) setAreaError(null);
+                    }}
+                    placeholder="Enter neighborhood (e.g. Ekkamai, Silom, Charoen Krung)"
+                    aria-invalid={Boolean(areaError)}
+                    aria-describedby={
+                      areaError ? 'host-onboarding-area-error' : undefined
+                    }
+                    className={`h-13 w-full rounded-2xl border bg-white pl-11 pr-4 text-[14.5px] font-medium text-foreground placeholder:text-muted-foreground/75 transition focus:outline-none focus:ring-2 disabled:cursor-not-allowed disabled:bg-secondary disabled:text-muted-foreground ${
+                      areaError
+                        ? 'border-destructive focus:border-destructive focus:ring-destructive/15'
+                        : 'border-border focus:border-[var(--ink)] focus:ring-[var(--ink)]/10'
+                    }`}
+                  />
+                </div>
+                {areaError && (
+                  <p
+                    id="host-onboarding-area-error"
+                    role="alert"
+                    className="mt-1.5 text-[12.5px] font-medium text-destructive"
+                  >
+                    {areaError}
+                  </p>
+                )}
+              </div>
+            )}
           </div>
 
           {/* Short Host Bio */}

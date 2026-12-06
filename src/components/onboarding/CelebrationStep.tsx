@@ -1,4 +1,4 @@
-import { ArrowRight, MapPin } from 'lucide-react';
+import { ArrowRight, MapPin, Sparkles } from 'lucide-react';
 import { CatOnHillIllustration, GooodStuffLogo } from '../Brand';
 import { CategoryIcon } from '../CategoryIcon';
 import type { ActivityCategory, UserRole } from '../../types';
@@ -8,6 +8,7 @@ export interface CelebrationStepProps {
   role: UserRole;
   studioName?: string;
   interests: ActivityCategory[];
+  customCategories?: string[];
   savedAreas: string[];
   onPrimaryAction: () => void;
   onSecondaryAction?: () => void;
@@ -16,6 +17,7 @@ export interface CelebrationStepProps {
 
 type SummaryPill =
   | { kind: 'interest'; label: ActivityCategory }
+  | { kind: 'custom'; label: string }
   | { kind: 'area'; label: string };
 
 export function CelebrationStep({
@@ -23,6 +25,7 @@ export function CelebrationStep({
   role,
   studioName,
   interests,
+  customCategories = [],
   savedAreas,
   onPrimaryAction,
   onSecondaryAction,
@@ -31,17 +34,26 @@ export function CelebrationStep({
   const firstName = name.trim().split(/\s+/)[0] || 'Explorer';
   const isHost = role === 'host';
   const displayStudio = studioName?.trim() || firstName;
+  const cleanCustomCategories = customCategories
+    .map((item) => item.trim())
+    .filter(Boolean);
 
   const allPills: SummaryPill[] = isHost
     ? [
         ...savedAreas.map((label): SummaryPill => ({ kind: 'area', label })),
         ...interests.map((label): SummaryPill => ({ kind: 'interest', label })),
+        ...cleanCustomCategories.map(
+          (label): SummaryPill => ({ kind: 'custom', label })
+        ),
       ]
     : [
         ...interests.map((label): SummaryPill => ({ kind: 'interest', label })),
+        ...cleanCustomCategories.map(
+          (label): SummaryPill => ({ kind: 'custom', label })
+        ),
         ...savedAreas.map((label): SummaryPill => ({ kind: 'area', label })),
       ];
-  const visiblePills = allPills.slice(0, 4);
+  const visiblePills = allPills.slice(0, 5);
   const remainingCount = Math.max(0, allPills.length - visiblePills.length);
 
   const secondaryHandler = onSecondaryAction ?? onExploreDiscover;
@@ -91,6 +103,8 @@ export function CelebrationStep({
               >
                 {pill.kind === 'interest' ? (
                   <CategoryIcon category={pill.label} size={12} strokeWidth={2.3} />
+                ) : pill.kind === 'custom' ? (
+                  <Sparkles size={11} strokeWidth={2.4} aria-hidden="true" />
                 ) : (
                   <MapPin size={11} strokeWidth={2.4} aria-hidden="true" />
                 )}

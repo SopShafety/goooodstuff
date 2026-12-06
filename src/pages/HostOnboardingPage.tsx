@@ -1,7 +1,10 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowLeft, Store } from 'lucide-react';
-import { useAppStore } from '../store/AppStoreContext';
+import {
+  parseCustomCategories,
+  useAppStore,
+} from '../store/AppStoreContext';
 import type { ActivityCategory } from '../types';
 import { AccountStep } from '../components/onboarding/AccountStep';
 import { HostStudioStep } from '../components/onboarding/HostStudioStep';
@@ -23,6 +26,8 @@ export function HostOnboardingPage() {
   const [teachingCategories, setTeachingCategories] = useState<
     ActivityCategory[]
   >([]);
+  const [otherCategorySelected, setOtherCategorySelected] = useState(false);
+  const [customCategoryText, setCustomCategoryText] = useState('');
 
   const handleBack = () => {
     if (step === 1) {
@@ -42,14 +47,29 @@ export function HostOnboardingPage() {
     );
   };
 
-  const handleFinishHostSetup = () => {
+  const handleToggleOtherCategory = () => {
+    setOtherCategorySelected((prev) => !prev);
+  };
+
+  const cleanPrimaryArea = primaryArea.trim() || 'Ari';
+  const parsedCustomCategories = otherCategorySelected
+    ? parseCustomCategories(customCategoryText)
+    : [];
+
+  const handleFinishHostSetup = (skipCustom = false) => {
+    const customCategories = skipCustom ? [] : parsedCustomCategories;
+    if (skipCustom) {
+      setOtherCategorySelected(false);
+      setCustomCategoryText('');
+    }
     completeHostOnboarding({
       name: name.trim(),
       contact: contact.trim(),
       studioName: studioName.trim(),
       hostBio: hostBio.trim() || undefined,
-      primaryArea,
+      primaryArea: cleanPrimaryArea,
       teachingCategories,
+      customCategories,
     });
     clearToast();
     setStep(4);
@@ -68,7 +88,8 @@ export function HostOnboardingPage() {
         role="host"
         studioName={studioName}
         interests={teachingCategories}
-        savedAreas={[primaryArea]}
+        customCategories={parsedCustomCategories}
+        savedAreas={[cleanPrimaryArea]}
         onPrimaryAction={() => {
           triggerWelcomeToast();
           navigate('/host/new', { replace: true });
@@ -111,7 +132,7 @@ export function HostOnboardingPage() {
           {showSkip ? (
             <button
               type="button"
-              onClick={handleFinishHostSetup}
+              onClick={() => handleFinishHostSetup(true)}
               className="flex h-10 items-center justify-center rounded-full px-3 text-[13px] font-bold text-muted-foreground transition hover:bg-secondary hover:text-foreground active:scale-95"
             >
               Skip
@@ -164,8 +185,12 @@ export function HostOnboardingPage() {
       {step === 3 && (
         <HostCategoriesStep
           selectedCategories={teachingCategories}
+          otherSelected={otherCategorySelected}
+          customCategoryText={customCategoryText}
           onToggleCategory={handleToggleCategory}
-          onFinish={handleFinishHostSetup}
+          onToggleOther={handleToggleOtherCategory}
+          onChangeCustomCategoryText={setCustomCategoryText}
+          onFinish={() => handleFinishHostSetup(false)}
         />
       )}
     </div>

@@ -38,6 +38,36 @@ export const FAVORITE_NEIGHBORHOODS: string[] = [
   'Phra Nakhon',
 ];
 
+export function parseCustomCategories(raw: string): string[] {
+  const seen = new Set<string>();
+  const result: string[] = [];
+  for (const part of raw.split(',')) {
+    const trimmed = part.trim();
+    if (!trimmed) continue;
+    const key = trimmed.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    result.push(trimmed);
+  }
+  return result;
+}
+
+function sanitizeCustomCategories(raw: unknown): string[] | undefined {
+  if (!Array.isArray(raw)) return undefined;
+  const seen = new Set<string>();
+  const cleaned: string[] = [];
+  for (const item of raw) {
+    if (typeof item !== 'string') continue;
+    const trimmed = item.trim();
+    if (!trimmed) continue;
+    const key = trimmed.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    cleaned.push(trimmed);
+  }
+  return cleaned.length > 0 ? cleaned : undefined;
+}
+
 export interface PersonalizationScore {
   score: number;
   matchedInterest: boolean;
@@ -147,6 +177,9 @@ function loadInitialState(): PersistedState {
       typeof rawProfile.hostBio === 'string' && rawProfile.hostBio.trim()
         ? rawProfile.hostBio.trim()
         : undefined;
+    const customCategories = sanitizeCustomCategories(
+      rawProfile.customCategories
+    );
 
     return {
       bookings: Array.isArray(parsed.bookings) ? parsed.bookings : [],
@@ -162,6 +195,9 @@ function loadInitialState(): PersistedState {
         interests: Array.isArray(rawProfile.interests)
           ? rawProfile.interests
           : DEFAULT_PROFILE.interests,
+        ...(customCategories
+          ? { customCategories }
+          : { customCategories: undefined }),
         savedAreas: Array.isArray(rawProfile.savedAreas)
           ? rawProfile.savedAreas
           : DEFAULT_PROFILE.savedAreas,
@@ -754,6 +790,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
           ? 'Bangkok · Workshop host'
           : 'Bangkok · Curious explorer';
       const interests = Array.from(new Set(input.interests));
+      const customCategories = sanitizeCustomCategories(input.customCategories);
       const savedAreas = Array.from(
         new Set(input.savedAreas.map((a) => a.trim()).filter(Boolean))
       );
@@ -777,6 +814,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
           tagline,
           role,
           interests,
+          customCategories,
           savedAreas,
           isAuthenticated: true,
           onboardingCompleted: true,
@@ -800,6 +838,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       const cleanHostBio = input.hostBio?.trim() || undefined;
       const cleanPrimaryArea = input.primaryArea.trim() || 'Ari';
       const teachingCategories = Array.from(new Set(input.teachingCategories));
+      const customCategories = sanitizeCustomCategories(input.customCategories);
 
       const contactSync: Partial<UserProfile> = {};
       if (cleanContact) {
@@ -822,6 +861,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
           hostBio: cleanHostBio,
           savedAreas: [cleanPrimaryArea],
           interests: teachingCategories,
+          customCategories,
           tagline: `${cleanStudioName} · Bangkok host`,
           isAuthenticated: true,
           onboardingCompleted: true,
@@ -844,6 +884,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
             ...DEFAULT_PROFILE,
             contact: DEFAULT_PROFILE.email,
             interests: [...DEFAULT_PROFILE.interests],
+            customCategories: undefined,
             savedAreas: [...DEFAULT_PROFILE.savedAreas],
             isAuthenticated: true,
             onboardingCompleted: true,
