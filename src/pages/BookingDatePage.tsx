@@ -93,7 +93,6 @@ export default function BookingDatePage() {
   const [selectedTime, setSelectedTime] = useState(initialTime);
   const [people, setPeople] = useState(initialPeople);
 
-  // Sync if slug changes
   useEffect(() => {
     setSelectedDate(initialDate);
     setSelectedTime(initialTime);
@@ -152,7 +151,6 @@ export default function BookingDatePage() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col bg-background">
-      {/* Header */}
       <header className="flex shrink-0 items-center gap-3.5 px-5 pb-3 pt-5">
         <button
           type="button"
@@ -177,7 +175,6 @@ export default function BookingDatePage() {
         </div>
       </header>
 
-      {/* Scrollable body */}
       <div className="flex-1 space-y-6 overflow-y-auto px-5 pb-8 pt-3">
         <BookingCalendar
           slots={activity.slots}
@@ -185,7 +182,6 @@ export default function BookingDatePage() {
           onSelectDate={handleSelectDate}
         />
 
-        {/* Available times */}
         <section aria-label="Available times">
           <h2 className="text-[15px] font-bold text-foreground">
             Available times
@@ -212,7 +208,6 @@ export default function BookingDatePage() {
           </div>
         </section>
 
-        {/* Participants */}
         <section aria-label="Participants">
           <h2 className="text-[15px] font-bold text-foreground">
             Participants
@@ -257,7 +252,6 @@ export default function BookingDatePage() {
         </section>
       </div>
 
-      {/* Sticky bottom bar */}
       <div className="shrink-0 border-t border-border bg-background/95 px-5 py-3.5 backdrop-blur-md">
         <div className="flex items-center gap-4">
           <div className="min-w-0 shrink-0">

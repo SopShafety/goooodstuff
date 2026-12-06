@@ -74,7 +74,6 @@ export default function BookingReviewPage() {
     );
   }
 
-  // Ensure total guests is always >= 1
   const safeAdults = adults + youths === 0 ? 1 : adults;
   const totalGuests = safeAdults + youths;
   const maxGuests = activity.maxGroupSize;
@@ -104,7 +103,6 @@ export default function BookingReviewPage() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col bg-background">
-      {/* Centered header */}
       <header className="relative flex shrink-0 items-center justify-center px-5 pb-3 pt-5">
         <button
           type="button"
@@ -122,9 +120,7 @@ export default function BookingReviewPage() {
         <h1 className="gs-title text-[26px] text-foreground">Review Booking</h1>
       </header>
 
-      {/* Scrollable content */}
       <div className="flex-1 space-y-5 overflow-y-auto px-5 pb-8 pt-2">
-        {/* Activity summary card */}
         <section className="rounded-3xl border border-border bg-card p-4">
           <div className="flex items-center gap-3.5">
             <img
@@ -166,7 +162,6 @@ export default function BookingReviewPage() {
           </div>
         </section>
 
-        {/* Participants breakdown */}
         <section aria-label="Participants">
           <div className="flex items-baseline justify-between">
             <h2 className="text-[15px] font-bold text-foreground">
@@ -178,7 +173,6 @@ export default function BookingReviewPage() {
           </div>
 
           <div className="mt-3 space-y-4 rounded-3xl border border-border bg-card px-4 py-4">
-            {/* Adult row */}
             <div className="flex items-center justify-between gap-3">
               <div>
                 <p className="text-[15px] font-bold text-foreground">
@@ -221,7 +215,6 @@ export default function BookingReviewPage() {
               </div>
             </div>
 
-            {/* Youth row */}
             <div className="flex items-center justify-between gap-3">
               <div>
                 <p className="text-[15px] font-bold text-foreground">
@@ -270,7 +263,6 @@ export default function BookingReviewPage() {
           </div>
         </section>
 
-        {/* Price summary card */}
         <section className="rounded-3xl border border-border bg-card px-4 py-4">
           <div className="space-y-2 text-[14px]">
             {youths > 0 && (
@@ -311,7 +303,6 @@ export default function BookingReviewPage() {
           </div>
         </section>
 
-        {/* Cancellation banner */}
         <div className="flex items-start gap-3 rounded-2xl bg-secondary px-4 py-3.5">
           <ShieldCheck
             size={18}
@@ -325,7 +316,6 @@ export default function BookingReviewPage() {
         </div>
       </div>
 
-      {/* Sticky bottom CTA */}
       <div className="shrink-0 border-t border-border bg-background/95 px-5 py-3.5 backdrop-blur-md">
         <button
           type="button"

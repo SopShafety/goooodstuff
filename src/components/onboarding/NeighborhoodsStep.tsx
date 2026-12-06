@@ -39,7 +39,6 @@ export function NeighborhoodsStep({
           We&apos;ll boost workshops in your favorite areas.
         </p>
 
-        {/* Quick toggle: Anywhere in Bangkok */}
         <div className="mt-5 flex items-center justify-between gap-2">
           <button
             type="button"
@@ -76,7 +75,6 @@ export function NeighborhoodsStep({
           )}
         </div>
 
-        {/* Multi-select neighborhood grid */}
         <div className="mt-4 grid grid-cols-2 gap-2.5">
           {FAVORITE_NEIGHBORHOODS.map((area) => {
             const selected = selectedAreas.includes(area);
@@ -129,7 +127,6 @@ export function NeighborhoodsStep({
         </div>
       </div>
 
-      {/* Sticky bottom CTA */}
       <div className="shrink-0 border-t border-border/60 bg-background/95 px-6 pb-7 pt-4 backdrop-blur-sm">
         <button
           type="button"

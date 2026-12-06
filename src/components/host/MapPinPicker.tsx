@@ -91,7 +91,6 @@ export function MapPinPicker({
 
   return (
     <div className="space-y-4">
-      {/* Quick Neighborhood Chips */}
       <div>
         <label className="block text-[12px] font-bold uppercase tracking-[0.08em] text-muted-foreground">
           Neighborhood
@@ -118,7 +117,6 @@ export function MapPinPicker({
           })}
         </div>
 
-        {/* Custom Neighborhood Input */}
         <input
           type="text"
           value={neighborhood}
@@ -129,7 +127,6 @@ export function MapPinPicker({
         />
       </div>
 
-      {/* Meeting Point */}
       <div>
         <label
           htmlFor="host-meeting-point"
@@ -171,7 +168,6 @@ export function MapPinPicker({
         />
       </div>
 
-      {/* Interactive Stylized Bangkok Map Picker */}
       <div>
         <div className="mb-2 flex items-center justify-between">
           <span className="text-[12px] font-bold uppercase tracking-[0.08em] text-muted-foreground">
@@ -200,10 +196,8 @@ export function MapPinPicker({
             className="pointer-events-none h-full w-full"
             aria-hidden="true"
           >
-            {/* Warm pastel cream base */}
             <rect width="400" height="504" fill="#f4f0e8" />
 
-            {/* Soft sage green parks */}
             <rect x="0" y="96" width="112" height="82" rx="6" fill="#dff0d4" />
             <path
               d="M276 410 L398 388 L398 504 L268 504 Z"
@@ -216,7 +210,6 @@ export function MapPinPicker({
               opacity="0.7"
             />
 
-            {/* Secondary subtle neighborhood blocks */}
             <rect
               x="135"
               y="210"
@@ -245,7 +238,6 @@ export function MapPinPicker({
               opacity="0.5"
             />
 
-            {/* Crisp white Bangkok arterial street grid */}
             <g stroke="#ffffff" strokeLinecap="round" fill="none">
               <line x1="68" y1="-20" x2="22" y2="720" strokeWidth="9" />
               <line x1="138" y1="-20" x2="96" y2="720" strokeWidth="6" />
@@ -261,7 +253,6 @@ export function MapPinPicker({
               <line x1="-20" y1="512" x2="420" y2="454" strokeWidth="9" />
             </g>
 
-            {/* Subtle curved BTS/MRT transit line */}
             <path
               d="M-10 380 Q195 318 410 398"
               fill="none"
@@ -271,7 +262,6 @@ export function MapPinPicker({
               opacity="0.88"
             />
 
-            {/* Flowing soft sky-blue Chao Phraya river */}
             <path
               d="M-12 246 C18 292, 34 360, 26 446 C22 478, 16 496, 12 516 L-16 516 Z"
               fill="#bfe0f7"
@@ -283,7 +273,6 @@ export function MapPinPicker({
               strokeWidth="2"
             />
 
-            {/* District labels */}
             <g
               fill="#66655f"
               fontFamily="var(--font-sans)"
@@ -301,7 +290,6 @@ export function MapPinPicker({
             </g>
           </svg>
 
-          {/* Glowing Neon-Green Category Pin */}
           <div
             style={{
               left: `${mapPos.x}%`,
@@ -323,7 +311,6 @@ export function MapPinPicker({
             </div>
           </div>
 
-          {/* Floating helper badge */}
           <div className="pointer-events-none absolute inset-x-3 bottom-2.5 z-10 flex items-center justify-between gap-2">
             <span className="rounded-full bg-ink/85 px-3 py-1 text-[11px] font-semibold text-white shadow-sm backdrop-blur-xs">
               Tap map to place your Discover pin

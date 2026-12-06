@@ -11,11 +11,7 @@ const VALID_ORIGINS: ReadonlySet<string> = new Set<ActivityOrigin>([
   '/host',
 ]);
 
-/**
- * Extracts a safe, non-booking origin route from React Router location.state.
- * Always falls back to '/discover' so back navigation can never loop into
- * another /activity/* or /booking/* step.
- */
+// Back navigation must never loop into an /activity/* or /booking/* step, so fall back to '/discover'
 export function getActivityOrigin(state: unknown): ActivityOrigin {
   if (state && typeof state === 'object' && 'from' in state) {
     const candidate = (state as { from?: unknown }).from;

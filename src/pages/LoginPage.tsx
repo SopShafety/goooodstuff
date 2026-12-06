@@ -65,7 +65,6 @@ export function LoginPage() {
 
   return (
     <main className="flex min-h-0 flex-1 flex-col bg-background">
-      {/* Header */}
       <header className="relative flex shrink-0 items-center justify-center px-5 pb-2 pt-5">
         <Link
           to="/"
@@ -78,7 +77,6 @@ export function LoginPage() {
         <GooodStuffLogo color="brand" size="sm" />
       </header>
 
-      {/* Scrollable body */}
       <div className="flex flex-1 flex-col overflow-y-auto px-6 pb-8 pt-5">
         <div>
           <h1 className="gs-title text-[40px] leading-[1.02] text-foreground">
@@ -89,7 +87,6 @@ export function LoginPage() {
           </p>
         </div>
 
-        {/* Login form */}
         <form onSubmit={handleSubmit} noValidate className="mt-7 space-y-4">
           <div>
             <label
@@ -169,7 +166,6 @@ export function LoginPage() {
           </button>
         </form>
 
-        {/* Divider */}
         <div className="my-6 flex items-center gap-3">
           <div className="h-px flex-1 bg-border" />
           <span className="text-[12px] font-semibold uppercase tracking-widest text-muted-foreground">
@@ -178,7 +174,6 @@ export function LoginPage() {
           <div className="h-px flex-1 bg-border" />
         </div>
 
-        {/* 1-Tap Demo Sign In */}
         <button
           type="button"
           onClick={handleDemoSignIn}
@@ -209,7 +204,6 @@ export function LoginPage() {
           </span>
         </button>
 
-        {/* Footer */}
         <p className="mt-auto pt-8 text-center text-[13.5px] text-muted-foreground">
           New to Goooodstuff?{' '}
           <Link

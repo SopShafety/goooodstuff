@@ -91,7 +91,6 @@ export function InterestsStep({
         </div>
       </div>
 
-      {/* Sticky bottom CTA */}
       <div className="shrink-0 border-t border-border/60 bg-background/95 px-6 pb-7 pt-4 backdrop-blur-sm">
         <button
           type="button"

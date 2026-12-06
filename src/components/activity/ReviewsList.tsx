@@ -14,7 +14,6 @@ export function ReviewsList({
 }: ReviewsListProps) {
   return (
     <div className="space-y-4">
-      {/* Overall rating summary */}
       <div className="flex items-center gap-2 pt-1">
         <Star
           size={17}
@@ -26,7 +25,6 @@ export function ReviewsList({
         </span>
       </div>
 
-      {/* Review cards */}
       <div className="space-y-3.5">
         {reviews.map((review) => {
           const filledStars = Math.round(review.rating);
@@ -63,7 +61,6 @@ export function ReviewsList({
                   </div>
                 </div>
 
-                {/* Black rating pill badge */}
                 <span className="inline-flex items-center gap-1 rounded-full bg-ink px-2.5 py-1 text-xs font-bold text-ink-foreground">
                   <Star
                     size={11}

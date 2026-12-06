@@ -111,7 +111,6 @@ export function OnboardingPage() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col bg-background">
-      {/* Shared Top Bar (Steps 1–4) */}
       <header className="shrink-0 px-5 pb-3 pt-5">
         <div className="flex items-center justify-between gap-3">
           <button
@@ -140,7 +139,6 @@ export function OnboardingPage() {
           )}
         </div>
 
-        {/* Slim animated progress bar */}
         <div
           role="progressbar"
           aria-label="Sign up progress"
@@ -156,7 +154,6 @@ export function OnboardingPage() {
         </div>
       </header>
 
-      {/* Active Step Body */}
       {step === 1 && (
         <AccountStep
           name={name}

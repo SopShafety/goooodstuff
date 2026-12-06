@@ -119,7 +119,6 @@ export default function HostDashboardPage() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col bg-background">
-      {/* Header */}
       <header className="relative flex shrink-0 items-center justify-between px-5 pb-3 pt-5">
         <button
           type="button"
@@ -141,7 +140,6 @@ export default function HostDashboardPage() {
         </Link>
       </header>
 
-      {/* Compact PromptPay Payout QR Bar (shown in both empty & populated states) */}
       <div className="shrink-0 px-5 pb-3 pt-1">
         <div className="flex items-center justify-between gap-3 rounded-3xl border border-border bg-card px-3.5 py-3 shadow-2xs">
           {hostPromptPayQr ? (
@@ -212,9 +210,7 @@ export default function HostDashboardPage() {
         </div>
       </div>
 
-      {/* Main Content */}
       {hostWorkshops.length === 0 ? (
-        /* Empty State */
         <div className="flex flex-1 flex-col items-center justify-center overflow-y-auto px-5 pb-10 pt-2">
           <div className="w-full rounded-[32px] border border-border bg-secondary/45 px-6 py-9 text-center">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-brand/25 px-3 py-1 text-[11px] font-extrabold uppercase tracking-[0.12em] text-brand-foreground">
@@ -222,7 +218,6 @@ export default function HostDashboardPage() {
               HOST CRM
             </span>
 
-            {/* Crisp Icon Illustration */}
             <div className="relative mx-auto mt-6 flex h-20 w-20 items-center justify-center rounded-[26px] bg-ink text-brand shadow-md">
               <Store size={32} strokeWidth={1.8} />
               <span
@@ -258,9 +253,7 @@ export default function HostDashboardPage() {
           </div>
         </div>
       ) : (
-        /* Populated State */
         <>
-          {/* Compact Status Filter Pills */}
           <div className="shrink-0 px-5 pb-3 pt-1">
             <div
               className="grid grid-cols-3 rounded-full border border-border bg-card p-1"
@@ -298,7 +291,6 @@ export default function HostDashboardPage() {
             </div>
           </div>
 
-          {/* Scrollable Workshop List */}
           <div className="flex-1 overflow-y-auto px-5 pb-8 pt-1">
             {filteredWorkshops.length === 0 ? (
               <div className="mt-6 rounded-3xl border border-dashed border-border bg-secondary/40 px-6 py-10 text-center">
@@ -332,7 +324,6 @@ export default function HostDashboardPage() {
                       key={workshop.slug}
                       className="rounded-3xl border border-border bg-white p-4 shadow-xs"
                     >
-                      {/* Top row */}
                       <div className="flex items-start gap-3.5">
                         <div className="relative h-[78px] w-[78px] shrink-0 overflow-hidden rounded-2xl bg-secondary">
                           {coverUrl ? (
@@ -397,7 +388,6 @@ export default function HostDashboardPage() {
                         </div>
                       </div>
 
-                      {/* Live Guest Metrics Strip */}
                       <div className="mt-3.5 flex items-center justify-between gap-2 rounded-2xl bg-secondary/75 px-3.5 py-2.5 text-[12px]">
                         <span className="flex items-center gap-1.5 font-semibold text-foreground">
                           <Users size={14} className="text-muted-foreground" />
@@ -420,7 +410,6 @@ export default function HostDashboardPage() {
                         </span>
                       </div>
 
-                      {/* Action Bar */}
                       <div className="mt-3.5 flex items-center gap-2">
                         <Link
                           to={`/host/${workshop.slug}/guests`}
@@ -460,7 +449,6 @@ export default function HostDashboardPage() {
                         </button>
                       </div>
 
-                      {/* Subtle secondary links row for View & Delete */}
                       <div className="mt-2 flex items-center justify-between border-t border-border/70 pt-2">
                         <Link
                           to={`/activity/${workshop.slug}`}
@@ -490,10 +478,8 @@ export default function HostDashboardPage() {
         </>
       )}
 
-      {/* Navigation Drawer */}
       <NavDrawer open={drawerOpen} onClose={() => setDrawerOpen(false)} />
 
-      {/* Delete Workshop Confirmation Modal */}
       <DeleteWorkshopModal
         workshop={workshopToDelete}
         activeGuestCount={deleteModalGuestCount}
@@ -501,7 +487,6 @@ export default function HostDashboardPage() {
         onConfirm={handleConfirmDelete}
       />
 
-      {/* Host PromptPay Payout QR Slide-up Sheet */}
       {qrModalOpen && (
         <div
           className="fixed inset-0 z-50 flex justify-center"

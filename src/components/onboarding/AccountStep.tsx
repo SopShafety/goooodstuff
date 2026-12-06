@@ -74,7 +74,6 @@ export function AccountStep({
         </p>
 
         <div className="mt-7 space-y-5">
-          {/* Name field */}
           <div>
             <label
               htmlFor="onboarding-name"
@@ -120,7 +119,6 @@ export function AccountStep({
             )}
           </div>
 
-          {/* Contact field */}
           <div>
             <label
               htmlFor="onboarding-contact"
@@ -177,7 +175,6 @@ export function AccountStep({
             )}
           </div>
 
-          {/* Subtle privacy pill */}
           <div className="inline-flex items-center gap-2 rounded-full bg-secondary px-3.5 py-2 text-[12px] font-medium text-muted-foreground">
             <ShieldCheck
               size={14}
@@ -190,7 +187,6 @@ export function AccountStep({
         </div>
       </div>
 
-      {/* Sticky bottom CTA */}
       <div className="shrink-0 border-t border-border/60 bg-background/95 px-6 pb-7 pt-4 backdrop-blur-sm">
         <button
           type="submit"

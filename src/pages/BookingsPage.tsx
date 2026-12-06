@@ -60,7 +60,6 @@ export default function BookingsPage() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col bg-background">
-      {/* Header */}
       <header className="relative flex shrink-0 items-center justify-between px-5 pb-3 pt-5">
         <button
           type="button"
@@ -83,7 +82,6 @@ export default function BookingsPage() {
         </button>
       </header>
 
-      {/* 3-way segmented pill */}
       <div className="shrink-0 px-5 pb-3 pt-1">
         <div
           className="grid grid-cols-3 rounded-full border border-border bg-card p-1"
@@ -124,7 +122,6 @@ export default function BookingsPage() {
         </div>
       </div>
 
-      {/* Scrollable list or empty state */}
       <div className="flex-1 overflow-y-auto px-5 pb-8 pt-2">
         {filteredBookings.length === 0 ? (
           <div className="flex h-full min-h-[400px] flex-col items-center justify-center px-4 text-center">
@@ -182,7 +179,6 @@ export default function BookingsPage() {
                   key={booking.id}
                   className="rounded-3xl border border-border bg-card p-4 shadow-2xs"
                 >
-                  {/* Top row: thumbnail + title + metadata */}
                   <div className="flex items-start gap-3.5">
                     <Link
                       to={`/activity/${booking.activitySlug}`}
@@ -218,7 +214,6 @@ export default function BookingsPage() {
                     </div>
                   </div>
 
-                  {/* Meet at + total paid */}
                   <div className="mt-3.5 flex items-center justify-between gap-3 rounded-2xl bg-secondary/75 px-3.5 py-2.5 text-[12px]">
                     <span className="flex min-w-0 items-center gap-1.5 text-muted-foreground">
                       <MapPin
@@ -246,7 +241,6 @@ export default function BookingsPage() {
                     </div>
                   </div>
 
-                  {/* Action row */}
                   {booking.status === 'upcoming' && (
                     <div className="mt-3.5 flex items-center gap-2">
                       <Link

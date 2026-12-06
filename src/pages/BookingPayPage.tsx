@@ -60,11 +60,6 @@ function buildPromptPayRef(seedStr: string): string {
   return `PP-${code}`;
 }
 
-/**
- * Generates a deterministic 25x25 QR v2-style matrix with 3 corner finder patterns,
- * 1 bottom-right alignment pattern, timing patterns, and a reserved 5x5 center
- * window for the PromptPay emblem.
- */
 function buildPromptPayQrMatrix(seedStr: string): boolean[][] {
   const size = 25;
   const grid: boolean[][] = Array.from({ length: size }, () =>
@@ -112,7 +107,6 @@ function buildPromptPayQrMatrix(seedStr: string): boolean[][] {
     }
   }
 
-  // Timing patterns
   for (let i = 8; i < size - 8; i++) {
     reserved[6][i] = true;
     reserved[i][6] = true;
@@ -519,7 +513,6 @@ export default function BookingPayPage() {
       className="flex min-h-0 flex-1 flex-col bg-background"
       noValidate
     >
-      {/* Centered header */}
       <header className="relative flex shrink-0 items-center justify-center px-5 pb-2.5 pt-4">
         <button
           type="button"
@@ -540,9 +533,7 @@ export default function BookingPayPage() {
         <h1 className="gs-title text-[26px] text-foreground">Payment</h1>
       </header>
 
-      {/* Scrollable body */}
       <div className="flex-1 space-y-4 overflow-y-auto px-5 pb-5 pt-1.5">
-        {/* Compact summary banner */}
         <div className="flex items-center justify-between gap-3 rounded-2xl bg-secondary px-4 py-2.5">
           <div className="min-w-0">
             <p className="truncate text-[14px] font-bold text-foreground">
@@ -558,7 +549,6 @@ export default function BookingPayPage() {
           </span>
         </div>
 
-        {/* Thailand 2-option payment method selector */}
         <section aria-label="Payment method">
           <div className="flex items-center justify-between">
             <h2 className="text-[14px] font-bold text-foreground">
@@ -574,7 +564,6 @@ export default function BookingPayPage() {
             role="radiogroup"
             aria-label="Select payment method"
           >
-            {/* Option 1: PromptPay (Default / Recommended) */}
             <button
               type="button"
               role="radio"
@@ -623,7 +612,6 @@ export default function BookingPayPage() {
               </span>
             </button>
 
-            {/* Option 2: Credit / Debit Card */}
             <button
               type="button"
               role="radio"
@@ -665,13 +653,11 @@ export default function BookingPayPage() {
           </div>
         </section>
 
-        {/* Payment details panel */}
         {method === 'promptpay' ? (
           <section
             aria-label="PromptPay QR payment"
             className="overflow-hidden rounded-[24px] border border-border bg-card shadow-xs"
           >
-            {/* Authentic Thai QR Payment navy header band */}
             <div className="flex items-center justify-between bg-[#113566] px-4 py-2.5 text-white">
               <div className="flex items-center gap-2">
                 <span
@@ -694,7 +680,6 @@ export default function BookingPayPage() {
             </div>
 
             <div className="px-4 pb-3.5 pt-3">
-              {/* Centered PromptPay QR: Host uploaded static QR OR default Goooodstuff SVG */}
               <div className="flex flex-col items-center">
                 <div className="relative rounded-2xl border border-border/90 bg-white p-2.5 shadow-2xs">
                   {isStaticPromptPay && staticPromptPay ? (
@@ -731,7 +716,6 @@ export default function BookingPayPage() {
                             ) : null
                           )
                         )}
-                        {/* Subtle center PromptPay emblem */}
                         <rect
                           x="9.8"
                           y="9.8"
@@ -783,7 +767,6 @@ export default function BookingPayPage() {
                 </div>
               </div>
 
-              {/* Authentic Thailand Static QR instruction banner */}
               {isStaticPromptPay && (
                 <div className="mt-3 rounded-2xl border border-[#113566]/15 bg-[#113566]/5 px-3.5 py-2.5 text-center text-[12px] leading-snug text-[#113566]">
                   Static PromptPay QR — scan in your banking app and enter{' '}
@@ -794,7 +777,6 @@ export default function BookingPayPage() {
                 </div>
               )}
 
-              {/* Payment details */}
               <div className="mt-3 space-y-1.5 rounded-2xl bg-secondary/75 px-3.5 py-2.5 text-[12px]">
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-medium text-muted-foreground">
@@ -853,13 +835,11 @@ export default function BookingPayPage() {
                 </div>
               </div>
 
-              {/* Thai banking app caption */}
               <p className="mt-2.5 text-center text-[11px] leading-snug text-muted-foreground">
                 Scan with K PLUS, SCB EASY, Krungthai NEXT, Bualuang mBanking,
                 or any Thai banking app
               </p>
 
-              {/* Compact utility row */}
               <div
                 className={`mt-2.5 grid gap-2 ${
                   isStaticPromptPay && staticPromptPay?.promptPayId
@@ -1028,7 +1008,6 @@ export default function BookingPayPage() {
         )}
       </div>
 
-      {/* Sticky bottom bar */}
       <div className="shrink-0 border-t border-border bg-background/95 px-5 pb-4 pt-3 backdrop-blur-md">
         <div className="mb-2.5 flex items-center justify-between">
           <span className="text-[15px] font-bold text-foreground">Total</span>

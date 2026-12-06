@@ -107,7 +107,6 @@ export default function HostWorkshopFormPage() {
       : { url: '', alt: 'Workshop cover' };
   }, []);
 
-  // Form state
   const [images, setImages] = useState<ActivityImage[]>(() =>
     existingWorkshop
       ? existingWorkshop.images.slice(0, 3)
@@ -166,7 +165,6 @@ export default function HostWorkshopFormPage() {
     () => !isEditMode && Boolean(hostPromptPayQr)
   );
 
-  // What Guests Should Know
   const [showKnowDetails, setShowKnowDetails] = useState(isEditMode);
   const [steps, setSteps] = useState<ActivityAboutStep[]>(() =>
     existingWorkshop?.about.steps?.length
@@ -196,7 +194,6 @@ export default function HostWorkshopFormPage() {
   const pricingRef = useRef<HTMLElement>(null);
   const scheduleRef = useRef<HTMLElement>(null);
 
-  // Sync state if navigating between /host/new and /host/:slug/edit
   useEffect(() => {
     if (isEditMode && existingWorkshop) {
       setImages(existingWorkshop.images.slice(0, 3));
@@ -238,7 +235,6 @@ export default function HostWorkshopFormPage() {
     }
   }, [isEditMode, existingWorkshop]);
 
-  // Graceful Not Found state when edit slug is missing or not a host workshop
   if (isEditMode && (!existingWorkshop || !existingWorkshop.isHostCreated)) {
     return (
       <div className="flex flex-1 flex-col items-center justify-center px-8 text-center">
@@ -350,8 +346,7 @@ export default function HostWorkshopFormPage() {
       promptPayQr: promptPayQr?.qrImageUrl ? promptPayQr : undefined,
     };
 
-    // If the host uploaded a QR here while no default Host PromptPay QR exists yet,
-    // save it as their default so future workshops inherit it effortlessly.
+    // The first QR a host uploads becomes their default, so later workshops reuse it
     if (promptPayQr?.qrImageUrl && !hostPromptPayQr) {
       setHostPromptPayQr(promptPayQr);
     }
@@ -365,7 +360,6 @@ export default function HostWorkshopFormPage() {
     navigate('/host');
   };
 
-  // Editable list helpers
   const updateStep = (
     idx: number,
     field: 'title' | 'description',
@@ -407,7 +401,6 @@ export default function HostWorkshopFormPage() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col bg-background">
-      {/* Header */}
       <header className="flex shrink-0 items-center justify-between border-b border-border/70 bg-background px-5 pb-3 pt-5">
         <button
           type="button"
@@ -439,9 +432,7 @@ export default function HostWorkshopFormPage() {
         </span>
       </header>
 
-      {/* Scrollable Form Body */}
       <div className="flex-1 space-y-6 overflow-y-auto px-5 pb-8 pt-5">
-        {/* Section 1: Cover Photos */}
         <section ref={photosRef} className="space-y-3">
           <div className="flex items-baseline justify-between">
             <h2 className="gs-title text-[24px] text-foreground">
@@ -469,13 +460,11 @@ export default function HostWorkshopFormPage() {
 
         <div className="h-px bg-border/70" />
 
-        {/* Section 2: Workshop Basics */}
         <section ref={basicsRef} className="space-y-4">
           <h2 className="gs-title text-[24px] text-foreground">
             Workshop basics
           </h2>
 
-          {/* Title */}
           <div>
             <label
               htmlFor="host-workshop-title"
@@ -511,7 +500,6 @@ export default function HostWorkshopFormPage() {
             )}
           </div>
 
-          {/* Category Pill Grid */}
           <div>
             <span className="block text-[12px] font-bold uppercase tracking-[0.08em] text-muted-foreground">
               Category
@@ -543,7 +531,6 @@ export default function HostWorkshopFormPage() {
             </div>
           </div>
 
-          {/* Host / Studio Name */}
           <div>
             <label
               htmlFor="host-studio-name"
@@ -561,7 +548,6 @@ export default function HostWorkshopFormPage() {
             />
           </div>
 
-          {/* Tagline / Description */}
           <div>
             <label
               htmlFor="host-tagline"
@@ -579,7 +565,6 @@ export default function HostWorkshopFormPage() {
             />
           </div>
 
-          {/* Skill Level */}
           <div>
             <span className="block text-[12px] font-bold uppercase tracking-[0.08em] text-muted-foreground">
               Skill level
@@ -609,7 +594,6 @@ export default function HostWorkshopFormPage() {
 
         <div className="h-px bg-border/70" />
 
-        {/* Section 3: Location & Map Pin */}
         <section ref={locationRef} className="space-y-4">
           <h2 className="gs-title text-[24px] text-foreground">
             Location &amp; map pin
@@ -639,13 +623,11 @@ export default function HostWorkshopFormPage() {
 
         <div className="h-px bg-border/70" />
 
-        {/* Section 4: Pricing, Duration & Group Size */}
         <section ref={pricingRef} className="space-y-4">
           <h2 className="gs-title text-[24px] text-foreground">
             Pricing &amp; group size
           </h2>
 
-          {/* Adult Price */}
           <div>
             <label
               htmlFor="host-price"
@@ -690,7 +672,6 @@ export default function HostWorkshopFormPage() {
             )}
           </div>
 
-          {/* Youth Toggle */}
           <div className="flex items-center justify-between gap-3 rounded-3xl border border-border bg-secondary/50 px-4 py-3.5">
             <div className="min-w-0">
               <p className="text-[13px] font-bold text-foreground">
@@ -722,7 +703,6 @@ export default function HostWorkshopFormPage() {
             </button>
           </div>
 
-          {/* Duration Quick Pills */}
           <div>
             <span className="block text-[12px] font-bold uppercase tracking-[0.08em] text-muted-foreground">
               Duration
@@ -749,7 +729,6 @@ export default function HostWorkshopFormPage() {
             </div>
           </div>
 
-          {/* Max Group Size Stepper */}
           <div className="flex items-center justify-between rounded-3xl border border-border bg-card px-4 py-3">
             <div>
               <p className="text-[13px] font-bold text-foreground">
@@ -787,7 +766,6 @@ export default function HostWorkshopFormPage() {
 
         <div className="h-px bg-border/70" />
 
-        {/* Section 5: Schedule & Time Slots */}
         <section ref={scheduleRef} className="space-y-3">
           <h2 className="gs-title text-[24px] text-foreground">
             Schedule &amp; time slots
@@ -811,7 +789,6 @@ export default function HostWorkshopFormPage() {
 
         <div className="h-px bg-border/70" />
 
-        {/* Section 5.5: PromptPay Checkout QR */}
         <section className="space-y-3" aria-label="PromptPay Checkout QR">
           <div className="flex items-baseline justify-between gap-2">
             <h2 className="gs-title text-[24px] text-foreground">
@@ -858,7 +835,6 @@ export default function HostWorkshopFormPage() {
 
         <div className="h-px bg-border/70" />
 
-        {/* Section 6: What Guests Should Know (Collapsible, pre-filled) */}
         <section className="rounded-3xl border border-border bg-secondary/40 p-4">
           <button
             type="button"
@@ -881,7 +857,6 @@ export default function HostWorkshopFormPage() {
 
           {showKnowDetails && (
             <div className="mt-4 space-y-5 border-t border-border/70 pt-4">
-              {/* What will I do? */}
               <div className="space-y-2.5">
                 <div className="flex items-center justify-between">
                   <span className="text-[12px] font-bold uppercase tracking-[0.08em] text-muted-foreground">
@@ -937,7 +912,6 @@ export default function HostWorkshopFormPage() {
                 ))}
               </div>
 
-              {/* What's included? */}
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
                   <span className="text-[12px] font-bold uppercase tracking-[0.08em] text-muted-foreground">
@@ -977,7 +951,6 @@ export default function HostWorkshopFormPage() {
                 ))}
               </div>
 
-              {/* What will I take home? */}
               <div>
                 <label
                   htmlFor="host-take-home"
@@ -995,7 +968,6 @@ export default function HostWorkshopFormPage() {
                 />
               </div>
 
-              {/* Good to know */}
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
                   <span className="text-[12px] font-bold uppercase tracking-[0.08em] text-muted-foreground">
@@ -1039,7 +1011,6 @@ export default function HostWorkshopFormPage() {
         </section>
       </div>
 
-      {/* Sticky Footer CTA Bar */}
       <footer className="shrink-0 border-t border-border bg-background/95 px-5 pb-5 pt-3 backdrop-blur-xs">
         {errorCount > 0 && (
           <p className="mb-2.5 text-center text-[12px] font-semibold text-destructive">

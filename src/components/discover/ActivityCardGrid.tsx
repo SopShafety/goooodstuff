@@ -82,7 +82,6 @@ export function ActivityCardGrid({
             aria-label={`${activity.title} in ${activity.neighborhood}, ${formatPrice(activity.price)}`}
             className="group flex cursor-pointer flex-col overflow-hidden rounded-[24px] bg-secondary/75 transition-all duration-200 hover:bg-secondary active:scale-[0.985]"
           >
-            {/* Photo */}
             <div className="relative aspect-[4/3] w-full overflow-hidden rounded-[22px] bg-slate-200">
               <img
                 src={heroImage.url}
@@ -111,7 +110,6 @@ export function ActivityCardGrid({
               )}
             </div>
 
-            {/* Card details */}
             <div className="flex flex-1 flex-col justify-between px-3 pb-3 pt-2.5">
               <div>
                 <h3 className="gs-title line-clamp-2 text-[18px] text-foreground">

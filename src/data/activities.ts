@@ -772,14 +772,12 @@ const MONTHS_LONG = [
   'December',
 ];
 
-/** Formats '2026-08-21' -> 'Fri, 21 Aug' */
 export function formatDateShort(iso: string): string {
   const d = parseIsoDate(iso);
   if (!d) return iso;
   return `${WEEKDAYS_SHORT[d.getDay()]}, ${d.getDate()} ${MONTHS_SHORT[d.getMonth()]}`;
 }
 
-/** Formats '2026-08-21' -> 'Friday, 21 August 2026' */
 export function formatDateLong(iso: string): string {
   const d = parseIsoDate(iso);
   if (!d) return iso;

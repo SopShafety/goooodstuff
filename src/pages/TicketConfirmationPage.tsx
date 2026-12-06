@@ -59,7 +59,6 @@ export default function TicketConfirmationPage() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col bg-secondary/40">
-      {/* Header */}
       <header className="relative flex shrink-0 items-center justify-center px-5 pb-3 pt-5">
         <button
           type="button"
@@ -80,11 +79,9 @@ export default function TicketConfirmationPage() {
         </div>
       </header>
 
-      {/* Scrollable ticket + actions */}
       <div className="flex-1 overflow-y-auto px-5 pb-8 pt-2">
         <TicketCard booking={booking} />
 
-        {/* Primary navigation buttons */}
         <div className="mt-6 space-y-2.5">
           <Link
             to="/bookings"
@@ -100,7 +97,6 @@ export default function TicketConfirmationPage() {
           </Link>
         </div>
 
-        {/* Demo actions for upcoming bookings */}
         {booking.status === 'upcoming' && (
           <div className="mt-5 flex items-center justify-center gap-3 border-t border-border/80 pt-5">
             <button

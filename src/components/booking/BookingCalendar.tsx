@@ -34,7 +34,6 @@ export function BookingCalendar({
     <section aria-label="August 2026 calendar">
       <h2 className="text-[15px] font-bold text-foreground">August 2026</h2>
 
-      {/* Weekday header */}
       <div className="mt-3 grid grid-cols-7 gap-1.5 text-center">
         {WEEKDAYS.map((dayLabel) => (
           <span
@@ -46,7 +45,6 @@ export function BookingCalendar({
         ))}
       </div>
 
-      {/* Day cells */}
       <div className="mt-2 grid grid-cols-7 gap-1.5">
         {cells.map((cell, idx) => {
           if (cell.day === null || !cell.iso) {

@@ -110,7 +110,6 @@ export function SlotBuilder({ slots, onChange, error }: SlotBuilderProps) {
 
   return (
     <div className="space-y-4">
-      {/* Discover Week Quick Strip */}
       <div>
         <div className="mb-2 flex items-center justify-between gap-2">
           <div className="flex items-center gap-1.5">
@@ -133,7 +132,6 @@ export function SlotBuilder({ slots, onChange, error }: SlotBuilderProps) {
           </button>
         </div>
 
-        {/* Horizontal Quick Strip (Thu 20 – Wed 26) */}
         <div className="no-scrollbar flex gap-2 overflow-x-auto pb-1">
           {DISCOVER_DATES.map((item) => {
             const isSelected = selectedDate === item.iso;
@@ -177,7 +175,6 @@ export function SlotBuilder({ slots, onChange, error }: SlotBuilderProps) {
           })}
         </div>
 
-        {/* Collapsible Full August 2026 Calendar */}
         {showFullCalendar && (
           <div className="mt-3 rounded-3xl border border-border bg-card p-3.5">
             <div className="grid grid-cols-7 gap-1 text-center">
@@ -234,7 +231,6 @@ export function SlotBuilder({ slots, onChange, error }: SlotBuilderProps) {
         )}
       </div>
 
-      {/* Time Slot Picker for Active Selected Date */}
       <div className="rounded-3xl border border-border bg-secondary/45 p-3.5">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-1.5 text-[13px] font-bold text-foreground">
@@ -248,7 +244,6 @@ export function SlotBuilder({ slots, onChange, error }: SlotBuilderProps) {
           )}
         </div>
 
-        {/* Preset Time Pills */}
         <div className="mt-2.5 grid grid-cols-3 gap-2">
           {PRESET_TIMES.map((time) => {
             const active = selectedDateTimes.includes(time);
@@ -270,7 +265,6 @@ export function SlotBuilder({ slots, onChange, error }: SlotBuilderProps) {
           })}
         </div>
 
-        {/* Custom Time Input */}
         <div className="mt-3 flex items-center gap-2">
           <input
             type="time"
@@ -299,7 +293,6 @@ export function SlotBuilder({ slots, onChange, error }: SlotBuilderProps) {
         )}
       </div>
 
-      {/* Active Schedule Summary */}
       <div className="space-y-2">
         <div className="flex items-center justify-between">
           <span className="text-[12px] font-bold uppercase tracking-[0.08em] text-muted-foreground">
