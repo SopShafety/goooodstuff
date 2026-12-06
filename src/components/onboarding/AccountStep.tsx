@@ -8,6 +8,7 @@ export interface AccountStepProps {
   onChangeName: (name: string) => void;
   onChangeContact: (contact: string) => void;
   onContinue: () => void;
+  variant?: 'explorer' | 'host';
 }
 
 function validateContact(value: string): string | null {
@@ -35,9 +36,12 @@ export function AccountStep({
   onChangeName,
   onChangeContact,
   onContinue,
+  variant = 'explorer',
 }: AccountStepProps) {
   const [nameError, setNameError] = useState<string | null>(null);
   const [contactError, setContactError] = useState<string | null>(null);
+
+  const isHost = variant === 'host';
 
   const looksLikePhone =
     contact.trim().length > 0 &&
@@ -47,7 +51,9 @@ export function AccountStep({
   const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const nextNameError = !name.trim()
-      ? 'Please enter your name so hosts know who is joining.'
+      ? isHost
+        ? 'Please enter your name so guests know who is hosting.'
+        : 'Please enter your name so hosts know who is joining.'
       : null;
     const nextContactError = validateContact(contact);
 
@@ -67,10 +73,12 @@ export function AccountStep({
     >
       <div className="flex-1 overflow-y-auto px-6 pb-6 pt-3">
         <h1 className="gs-title text-[36px] leading-[1.03] text-foreground">
-          Let&apos;s get to know you
+          {isHost ? 'Create your host account' : "Let's get to know you"}
         </h1>
         <p className="mt-2 text-[14.5px] leading-relaxed text-muted-foreground">
-          Create your local profile in seconds.
+          {isHost
+            ? 'Manage workshops, bookings, and check-ins in one place.'
+            : 'Create your local profile in seconds.'}
         </p>
 
         <div className="mt-7 space-y-5">
@@ -97,7 +105,7 @@ export function AccountStep({
                   onChangeName(e.target.value);
                   if (nameError) setNameError(null);
                 }}
-                placeholder="e.g. Mint"
+                placeholder={isHost ? 'e.g. Ploy' : 'e.g. Mint'}
                 autoComplete="name"
                 autoFocus
                 aria-invalid={Boolean(nameError)}

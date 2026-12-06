@@ -4,6 +4,8 @@ import { MobileShell } from './components/MobileShell';
 import { ToastHost } from './components/ToastHost';
 import WelcomePage from './pages/WelcomePage';
 import OnboardingPage from './pages/OnboardingPage';
+import ExplorerOnboardingPage from './pages/ExplorerOnboardingPage';
+import HostOnboardingPage from './pages/HostOnboardingPage';
 import LoginPage from './pages/LoginPage';
 import DiscoverPage from './pages/DiscoverPage';
 import ActivityDetailPage from './pages/ActivityDetailPage';
@@ -25,6 +27,8 @@ export default function App() {
           <Routes>
             <Route path="/" element={<WelcomePage />} />
             <Route path="/onboarding" element={<OnboardingPage />} />
+            <Route path="/onboarding/explore" element={<ExplorerOnboardingPage />} />
+            <Route path="/onboarding/host" element={<HostOnboardingPage />} />
             <Route path="/login" element={<LoginPage />} />
             <Route path="/discover" element={<DiscoverPage />} />
             <Route path="/activity/:slug" element={<ActivityDetailPage />} />

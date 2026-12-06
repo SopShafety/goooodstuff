@@ -16,7 +16,6 @@ export function NavDrawer({ open, onClose }: NavDrawerProps) {
   const upcomingCount = bookings.filter((b) => b.status === 'upcoming').length;
   const hostWorkshopCount = hostWorkshops.length;
   const isHostActive = pathname === '/host' || pathname.startsWith('/host/');
-  const roleShortLabel = profile.role === 'host' ? 'Host' : 'Explorer';
 
   useEffect(() => {
     if (!open) return;
@@ -76,7 +75,7 @@ export function NavDrawer({ open, onClose }: NavDrawerProps) {
                 onClick={onClose}
                 className="focus:outline-none"
               >
-                <GooodStuffLogo color="brand" size="sm" />
+                <GooodStuffLogo color="brand" size="sm" showTagline />
               </Link>
               <button
                 type="button"
@@ -88,33 +87,8 @@ export function NavDrawer({ open, onClose }: NavDrawerProps) {
               </button>
             </div>
 
-            {/* Compact signed-in user badge */}
-            <Link
-              to="/profile"
-              onClick={onClose}
-              className="mt-5 flex items-center gap-2.5 rounded-2xl border border-border bg-secondary/50 px-3 py-2.5 transition hover:bg-secondary active:scale-[0.99]"
-            >
-              <div className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-ink text-xs font-bold text-ink-foreground">
-                {(profile.name.trim()[0] || 'P').toUpperCase()}
-                {profile.isAuthenticated && (
-                  <span
-                    className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-background bg-brand"
-                    aria-hidden="true"
-                  />
-                )}
-              </div>
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-[13px] font-bold text-foreground">
-                  {profile.name}{' '}
-                  <span className="font-medium text-muted-foreground">
-                    · {roleShortLabel}
-                  </span>
-                </p>
-              </div>
-            </Link>
-
             {/* Links */}
-            <nav className="mt-5 flex flex-col gap-2" aria-label="Main">
+            <nav className="mt-7 flex flex-col gap-2" aria-label="Main">
               {navItems.map(({ to, label, icon: Icon, badge }) => {
                 const isActive =
                   pathname === to ||

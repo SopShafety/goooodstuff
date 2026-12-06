@@ -244,13 +244,11 @@ export default function BookingPayPage() {
   const location = useLocation();
   const navigate = useNavigate();
   const origin = getActivityOrigin(location.state);
-  const { createBooking, getActivity, hostPromptPayQr, profile, showToast } =
-    useAppStore();
+  const { createBooking, getActivity, profile, showToast } = useAppStore();
 
   const activity = getActivity(slug);
-  const staticPromptPay = activity
-    ? (activity.promptPayQr ??
-      (activity.isHostCreated ? (hostPromptPayQr ?? undefined) : undefined))
+  const staticPromptPay = activity?.promptPayQr?.qrImageUrl
+    ? activity.promptPayQr
     : undefined;
   const isStaticPromptPay = Boolean(staticPromptPay?.qrImageUrl);
 

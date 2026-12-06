@@ -17,7 +17,10 @@ import {
 } from '../../data/activities';
 import { CategoryIcon } from '../../components/CategoryIcon';
 import { CoverPhotoPicker } from '../../components/host/CoverPhotoPicker';
-import { MapPinPicker } from '../../components/host/MapPinPicker';
+import {
+  BANGKOK_NEIGHBORHOODS,
+  MapPinPicker,
+} from '../../components/host/MapPinPicker';
 import { PromptPayQrUploader } from '../../components/host/PromptPayQrUploader';
 import { SlotBuilder } from '../../components/host/SlotBuilder';
 import type {
@@ -83,11 +86,9 @@ export default function HostWorkshopFormPage() {
   const navigate = useNavigate();
   const {
     profile,
-    hostPromptPayQr,
     getActivity,
     createHostWorkshop,
     updateHostWorkshop,
-    setHostPromptPayQr,
   } = useAppStore();
 
   const isEditMode = Boolean(slug);
@@ -96,9 +97,26 @@ export default function HostWorkshopFormPage() {
     [isEditMode, getActivity, slug]
   );
 
-  const defaultStudioName = profile.name?.trim()
-    ? `${profile.name.trim()}'s Studio`
-    : 'Panisara Studio';
+  const defaultStudioName =
+    profile.studioName?.trim() ||
+    (profile.name?.trim() ? `${profile.name.trim()}'s Studio` : 'Panisara Studio');
+
+  const defaultHostBio = profile.hostBio?.trim() || '';
+
+  const defaultCategory: ActivityCategory =
+    profile.interests?.[0] && ALL_CATEGORIES.includes(profile.interests[0])
+      ? profile.interests[0]
+      : 'Craft';
+
+  const defaultNeighborhood = profile.savedAreas?.[0]?.trim() || 'Ari';
+
+  const defaultMapPos = useMemo<{ x: number; y: number }>(() => {
+    const matched = BANGKOK_NEIGHBORHOODS.find(
+      (preset) =>
+        preset.name.toLowerCase() === defaultNeighborhood.toLowerCase()
+    );
+    return matched ? { ...matched.mapPos } : { x: 40, y: 36 };
+  }, [defaultNeighborhood]);
 
   const defaultCoverImage = useMemo<ActivityImage>(() => {
     const first = ACTIVITIES[0]?.images[0];
@@ -117,17 +135,20 @@ export default function HostWorkshopFormPage() {
   );
   const [title, setTitle] = useState(existingWorkshop?.title ?? '');
   const [category, setCategory] = useState<ActivityCategory>(
-    existingWorkshop?.category ?? 'Craft'
+    existingWorkshop?.category ?? defaultCategory
   );
   const [hostName, setHostName] = useState(
     existingWorkshop?.hostName ?? defaultStudioName
+  );
+  const [hostBio, setHostBio] = useState(
+    existingWorkshop?.hostBio ?? defaultHostBio
   );
   const [tagline, setTagline] = useState(existingWorkshop?.tagline ?? '');
   const [level, setLevel] = useState(
     existingWorkshop?.level ?? 'Beginner friendly'
   );
   const [neighborhood, setNeighborhood] = useState(
-    existingWorkshop?.neighborhood ?? 'Ari'
+    existingWorkshop?.neighborhood ?? defaultNeighborhood
   );
   const [meetingPoint, setMeetingPoint] = useState(
     existingWorkshop?.meetingPoint ?? ''
@@ -136,7 +157,7 @@ export default function HostWorkshopFormPage() {
     existingWorkshop?.meetingNote ?? ''
   );
   const [mapPos, setMapPos] = useState<{ x: number; y: number }>(
-    existingWorkshop?.mapPos ?? { x: 40, y: 36 }
+    existingWorkshop?.mapPos ?? defaultMapPos
   );
   const [priceStr, setPriceStr] = useState(
     String(existingWorkshop?.price ?? 850)
@@ -154,16 +175,7 @@ export default function HostWorkshopFormPage() {
     existingWorkshop ? { ...existingWorkshop.slots } : { ...DEFAULT_SLOTS }
   );
   const [promptPayQr, setPromptPayQr] = useState<PromptPayQrConfig | null>(() =>
-    existingWorkshop
-      ? existingWorkshop.promptPayQr
-        ? { ...existingWorkshop.promptPayQr }
-        : null
-      : hostPromptPayQr
-        ? { ...hostPromptPayQr }
-        : null
-  );
-  const [usingDefaultHostQr, setUsingDefaultHostQr] = useState<boolean>(
-    () => !isEditMode && Boolean(hostPromptPayQr)
+    existingWorkshop?.promptPayQr ? { ...existingWorkshop.promptPayQr } : null
   );
 
   // What Guests Should Know
@@ -203,6 +215,7 @@ export default function HostWorkshopFormPage() {
       setTitle(existingWorkshop.title);
       setCategory(existingWorkshop.category);
       setHostName(existingWorkshop.hostName);
+      setHostBio(existingWorkshop.hostBio ?? '');
       setTagline(existingWorkshop.tagline);
       setLevel(existingWorkshop.level ?? 'Beginner friendly');
       setNeighborhood(existingWorkshop.neighborhood);
@@ -217,7 +230,6 @@ export default function HostWorkshopFormPage() {
       setPromptPayQr(
         existingWorkshop.promptPayQr ? { ...existingWorkshop.promptPayQr } : null
       );
-      setUsingDefaultHostQr(false);
       setSteps(
         existingWorkshop.about.steps?.length
           ? existingWorkshop.about.steps.map((s) => ({ ...s }))
@@ -320,6 +332,7 @@ export default function HostWorkshopFormPage() {
       title: title.trim(),
       category,
       hostName: hostName.trim() || defaultStudioName,
+      hostBio: hostBio.trim() || undefined,
       neighborhood: cleanNeighborhood,
       meetingPoint: meetingPoint.trim(),
       meetingNote: meetingNote.trim() || undefined,
@@ -349,12 +362,6 @@ export default function HostWorkshopFormPage() {
       status: targetStatus,
       promptPayQr: promptPayQr?.qrImageUrl ? promptPayQr : undefined,
     };
-
-    // If the host uploaded a QR here while no default Host PromptPay QR exists yet,
-    // save it as their default so future workshops inherit it effortlessly.
-    if (promptPayQr?.qrImageUrl && !hostPromptPayQr) {
-      setHostPromptPayQr(promptPayQr);
-    }
 
     if (isEditMode && slug) {
       updateHostWorkshop(slug, payload);
@@ -556,8 +563,26 @@ export default function HostWorkshopFormPage() {
               type="text"
               value={hostName}
               onChange={(e) => setHostName(e.target.value)}
-              placeholder="e.g. Panisara Studio"
+              placeholder="e.g. Ari Clay Studio"
               className="mt-1.5 w-full rounded-2xl border border-border bg-white px-4 py-3 text-[14px] font-medium text-foreground placeholder:text-muted-foreground/65 focus:border-ink focus:outline-none disabled:cursor-not-allowed disabled:bg-secondary disabled:text-muted-foreground"
+            />
+          </div>
+
+          {/* Host / Studio Bio */}
+          <div>
+            <label
+              htmlFor="host-studio-bio"
+              className="block text-[12px] font-bold uppercase tracking-[0.08em] text-muted-foreground"
+            >
+              Host / Studio bio
+            </label>
+            <textarea
+              id="host-studio-bio"
+              rows={2}
+              value={hostBio}
+              onChange={(e) => setHostBio(e.target.value)}
+              placeholder="A quick intro about you or your studio shown on the workshop page."
+              className="mt-1.5 w-full resize-none rounded-2xl border border-border bg-white px-4 py-3 text-[14px] leading-relaxed text-foreground placeholder:text-muted-foreground/65 focus:border-ink focus:outline-none disabled:cursor-not-allowed disabled:bg-secondary disabled:text-muted-foreground"
             />
           </div>
 
@@ -818,39 +843,13 @@ export default function HostWorkshopFormPage() {
               PromptPay checkout QR
             </h2>
             <span className="text-[11px] font-semibold text-muted-foreground">
-              Optional · Static QR
+              Optional · Per workshop
             </span>
           </div>
 
-          {isEditMode && !promptPayQr?.qrImageUrl && hostPromptPayQr?.qrImageUrl && (
-            <div className="flex items-center justify-between gap-2 rounded-2xl border border-[#113566]/20 bg-[#113566]/5 px-3.5 py-2.5 text-[12px] text-foreground">
-              <span>
-                Checkout currently inherits your default Host PromptPay QR.
-              </span>
-              <button
-                type="button"
-                onClick={() => {
-                  setPromptPayQr({ ...hostPromptPayQr });
-                  setUsingDefaultHostQr(true);
-                }}
-                className="shrink-0 rounded-full bg-[#113566] px-2.5 py-1 text-[11px] font-bold text-white transition hover:brightness-110"
-              >
-                Load default
-              </button>
-            </div>
-          )}
-
           <PromptPayQrUploader
             value={promptPayQr}
-            onChange={(next) => {
-              setPromptPayQr(next);
-              setUsingDefaultHostQr(false);
-            }}
-            badgeText={
-              usingDefaultHostQr && promptPayQr?.qrImageUrl
-                ? 'Using your default Host QR'
-                : undefined
-            }
+            onChange={(next) => setPromptPayQr(next)}
             accountNamePlaceholder={hostName.trim() || defaultStudioName}
             idPrefix="workshop-promptpay-qr"
           />

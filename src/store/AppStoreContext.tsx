@@ -19,6 +19,7 @@ import type {
   CreateBookingInput,
   CreateHostWorkshopInput,
   DurationBucket,
+  HostOnboardingInput,
   PromptPayQrConfig,
   SignUpOnboardingInput,
   TimeOfDay,
@@ -138,6 +139,14 @@ function loadInitialState(): PersistedState {
       typeof rawProfile.contact === 'string' && rawProfile.contact.trim()
         ? rawProfile.contact.trim()
         : undefined;
+    const studioName =
+      typeof rawProfile.studioName === 'string' && rawProfile.studioName.trim()
+        ? rawProfile.studioName.trim()
+        : undefined;
+    const hostBio =
+      typeof rawProfile.hostBio === 'string' && rawProfile.hostBio.trim()
+        ? rawProfile.hostBio.trim()
+        : undefined;
 
     return {
       bookings: Array.isArray(parsed.bookings) ? parsed.bookings : [],
@@ -148,6 +157,8 @@ function loadInitialState(): PersistedState {
         role,
         isAuthenticated: Boolean(rawProfile.isAuthenticated),
         ...(contact ? { contact } : { contact: undefined }),
+        ...(studioName ? { studioName } : { studioName: undefined }),
+        ...(hostBio ? { hostBio } : { hostBio: undefined }),
         interests: Array.isArray(rawProfile.interests)
           ? rawProfile.interests
           : DEFAULT_PROFILE.interests,
@@ -398,6 +409,7 @@ export interface AppStoreContextValue {
   setHostPromptPayQr: (config: PromptPayQrConfig | null) => void;
   updateProfile: (patch: Partial<UserProfile>) => void;
   completeSignUpOnboarding: (input: SignUpOnboardingInput) => void;
+  completeHostOnboarding: (input: HostOnboardingInput) => void;
   loginUser: (contact?: string) => void;
   signOut: () => void;
   showToast: (msg: string) => void;
@@ -777,6 +789,50 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     [showToast]
   );
 
+  const completeHostOnboarding = useCallback(
+    (input: HostOnboardingInput) => {
+      const prevProfile = stateRef.current.profile;
+      const cleanName =
+        input.name.trim() || prevProfile.name || DEFAULT_PROFILE.name;
+      const cleanContact = input.contact.trim();
+      const cleanStudioName =
+        input.studioName.trim() || `${cleanName}'s Studio`;
+      const cleanHostBio = input.hostBio?.trim() || undefined;
+      const cleanPrimaryArea = input.primaryArea.trim() || 'Ari';
+      const teachingCategories = Array.from(new Set(input.teachingCategories));
+
+      const contactSync: Partial<UserProfile> = {};
+      if (cleanContact) {
+        contactSync.contact = cleanContact;
+        if (cleanContact.includes('@')) {
+          contactSync.email = cleanContact;
+        } else if (/^[+\d]/.test(cleanContact)) {
+          contactSync.phone = cleanContact;
+        }
+      }
+
+      setState((prev) => ({
+        ...prev,
+        profile: {
+          ...prev.profile,
+          ...contactSync,
+          name: cleanName,
+          role: 'host',
+          studioName: cleanStudioName,
+          hostBio: cleanHostBio,
+          savedAreas: [cleanPrimaryArea],
+          interests: teachingCategories,
+          tagline: `${cleanStudioName} · Bangkok host`,
+          isAuthenticated: true,
+          onboardingCompleted: true,
+        },
+      }));
+
+      clearToast();
+    },
+    [clearToast]
+  );
+
   const loginUser = useCallback(
     (contact?: string) => {
       const cleanContact = contact?.trim() || '';
@@ -862,6 +918,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       setHostPromptPayQr,
       updateProfile,
       completeSignUpOnboarding,
+      completeHostOnboarding,
       loginUser,
       signOut,
       showToast,
@@ -892,6 +949,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       setHostPromptPayQr,
       updateProfile,
       completeSignUpOnboarding,
+      completeHostOnboarding,
       loginUser,
       signOut,
       showToast,

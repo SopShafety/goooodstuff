@@ -194,6 +194,15 @@ export interface SignUpOnboardingInput {
   savedAreas: string[];
 }
 
+export interface HostOnboardingInput {
+  name: string;
+  contact: string;
+  studioName: string;
+  hostBio?: string;
+  primaryArea: string;
+  teachingCategories: ActivityCategory[];
+}
+
 export interface UserProfile {
   name: string;
   tagline: string;
@@ -201,6 +210,8 @@ export interface UserProfile {
   phone: string;
   contact?: string;
   role?: UserRole;
+  studioName?: string;
+  hostBio?: string;
   isAuthenticated?: boolean;
   interests: ActivityCategory[];
   savedAreas: string[];

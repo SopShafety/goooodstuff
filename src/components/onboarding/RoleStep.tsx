@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import { ArrowRight, Check, Compass, Store } from 'lucide-react';
 import type { UserRole } from '../../types';
 
@@ -5,6 +6,7 @@ export interface RoleStepProps {
   role: UserRole;
   onSelectRole: (role: UserRole) => void;
   onContinue: () => void;
+  showLoginLink?: boolean;
 }
 
 interface RoleOption {
@@ -20,7 +22,7 @@ const ROLE_OPTIONS: RoleOption[] = [
     value: 'explorer',
     title: "I'm here to explore",
     description:
-      'Discover hands-on workshops, pop-ups, and Bangkok socials.',
+      'Discover hands-on workshops, socials, and local Bangkok experiences.',
     highlights: ['Tailored For You feed', 'Instant e-tickets'],
     icon: Compass,
   },
@@ -28,13 +30,18 @@ const ROLE_OPTIONS: RoleOption[] = [
     value: 'host',
     title: 'I want to host workshops',
     description:
-      'Publish workshops to Discover, upload your PromptPay QR, and manage guests.',
+      'List workshops on Discover, accept PromptPay, and manage guest lists.',
     highlights: ['Host Studio', 'PromptPay QR & check-ins'],
     icon: Store,
   },
 ];
 
-export function RoleStep({ role, onSelectRole, onContinue }: RoleStepProps) {
+export function RoleStep({
+  role,
+  onSelectRole,
+  onContinue,
+  showLoginLink = true,
+}: RoleStepProps) {
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex-1 overflow-y-auto px-6 pb-6 pt-3">
@@ -42,12 +49,12 @@ export function RoleStep({ role, onSelectRole, onContinue }: RoleStepProps) {
           How will you use Goooodstuff?
         </h1>
         <p className="mt-2 text-[14.5px] leading-relaxed text-muted-foreground">
-          You can switch anytime from the menu.
+          Choose your path to get a tailored setup.
         </p>
 
         <div
           role="radiogroup"
-          aria-label="Choose your role"
+          aria-label="Choose your path"
           className="mt-7 space-y-3.5"
         >
           {ROLE_OPTIONS.map((option) => {
@@ -127,6 +134,18 @@ export function RoleStep({ role, onSelectRole, onContinue }: RoleStepProps) {
           <span>Continue</span>
           <ArrowRight size={17} strokeWidth={2.4} aria-hidden="true" />
         </button>
+
+        {showLoginLink && (
+          <p className="mt-3.5 text-center text-[13px] text-muted-foreground">
+            Already have an account?{' '}
+            <Link
+              to="/login"
+              className="font-bold text-foreground underline decoration-[var(--brand)] decoration-2 underline-offset-4 transition hover:opacity-80"
+            >
+              Log in
+            </Link>
+          </p>
+        )}
       </div>
     </div>
   );
