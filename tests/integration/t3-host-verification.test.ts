@@ -1,0 +1,349 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import {
+  createAdminClient,
+  TestUserRegistry,
+  type TestUserContext,
+} from './helpers/supabaseTestClients';
+import { createMockEmailTransport } from '../../src/lib/emailTransport';
+import {
+  approveStudio,
+  fetchMyStudio,
+  listStudioApplications,
+  rejectStudio,
+  submitHostApplication,
+} from '../../src/services/studioService';
+
+describe('T3 (#41): Host Onboarding, Studio Verification Service & /admin RLS Queue', () => {
+  const adminClient = createAdminClient();
+  const registry = new TestUserRegistry(adminClient);
+  const mockEmail = createMockEmailTransport();
+  const adminNotificationEmail = 'ops-admin@goooodstuff.test';
+
+  let hostA: TestUserContext;
+  let hostB: TestUserContext;
+  let guestUser: TestUserContext;
+  let adminUser: TestUserContext;
+
+  let hostAStudioId = '';
+  let hostBStudioId = '';
+
+  beforeAll(async () => {
+    hostA = await registry.createUser({
+      label: 't3-host-a',
+      displayName: 'Ploy Ari',
+    });
+    hostB = await registry.createUser({
+      label: 't3-host-b',
+      displayName: 'Nok Thonglor',
+    });
+    guestUser = await registry.createUser({
+      label: 't3-guest',
+      displayName: 'Mint Guest',
+    });
+    adminUser = await registry.createUser({
+      label: 't3-admin',
+      displayName: 'Platform Admin',
+      isAdmin: true,
+    });
+
+    // Save Thai phone / LINE contact on Host profiles so admin queue join can verify them
+    await hostA.client
+      .from('profiles')
+      .update({
+        contact_phone_or_line: '089-111-2233 / @ploy_clay',
+        onboarding_completed: true,
+      })
+      .eq('id', hostA.id);
+
+    await hostB.client
+      .from('profiles')
+      .update({
+        contact_phone_or_line: '@nok_matcha_bkk',
+        onboarding_completed: true,
+      })
+      .eq('id', hostB.id);
+  });
+
+  afterAll(async () => {
+    await registry.cleanupAll();
+  });
+
+  it('submits a newly signed-up User Studio application as pending and dispatches an admin notification via emailTransport', async () => {
+    mockEmail.clear();
+
+    const beforeRes = await fetchMyStudio({ client: hostA.client });
+    expect(beforeRes.error).toBeNull();
+    expect(beforeRes.studio).toBeNull();
+
+    const submitRes = await submitHostApplication(
+      {
+        name: 'Ari Clay Collective · สตูดิโอดินเผา',
+        bio: 'Small-group stoneware wheel-throwing in a sunlit Ari shophouse.',
+        primaryNeighborhood: 'Ari',
+        teachingCategories: ['Craft'],
+        customCategories: ['Wheel Throwing', 'Glazing'],
+      },
+      {
+        client: hostA.client,
+        emailTransport: mockEmail.transport,
+        adminEmail: adminNotificationEmail,
+      }
+    );
+
+    expect(submitRes.error).toBeNull();
+    expect(submitRes.isUpdate).toBe(false);
+    expect(submitRes.studio).not.toBeNull();
+    expect(submitRes.studio).toMatchObject({
+      owner_id: hostA.id,
+      name: 'Ari Clay Collective · สตูดิโอดินเผา',
+      primary_neighborhood: 'Ari',
+      teaching_categories: ['Craft'],
+      custom_categories: ['Wheel Throwing', 'Glazing'],
+      verification_status: 'pending',
+      rejection_note: null,
+      verified_at: null,
+    });
+    expect(submitRes.notification).toEqual({ sent: true, mode: 'mock' });
+
+    hostAStudioId = submitRes.studio!.id;
+
+    // Verify admin notification email was sent via mocked transport
+    expect(mockEmail.sentMessages).toHaveLength(1);
+    const adminAlert = mockEmail.sentMessages[0];
+    expect(adminAlert.to).toBe(adminNotificationEmail);
+    expect(adminAlert.subject).toContain('Ari Clay Collective');
+    expect(adminAlert.html).toContain('Ploy Ari');
+    expect(adminAlert.tags).toContainEqual({
+      name: 'event',
+      value: 'host_applied',
+    });
+
+    // Host A can fetch their own pending Studio
+    const myStudioRes = await fetchMyStudio({ client: hostA.client });
+    expect(myStudioRes.error).toBeNull();
+    expect(myStudioRes.studio?.id).toBe(hostAStudioId);
+    expect(myStudioRes.studio?.verification_status).toBe('pending');
+
+    // Also submit Host B's Studio for subsequent rejection tests
+    const submitB = await submitHostApplication(
+      {
+        name: 'Thonglor Matcha Lab',
+        bio: 'Whisking ceremonial matcha.',
+        primaryNeighborhood: 'Thonglor',
+        teachingCategories: ['Food'],
+        customCategories: ['Matcha'],
+      },
+      {
+        client: hostB.client,
+        emailTransport: mockEmail.transport,
+        adminEmail: adminNotificationEmail,
+      }
+    );
+
+    expect(submitB.error).toBeNull();
+    expect(submitB.studio?.verification_status).toBe('pending');
+    hostBStudioId = submitB.studio!.id;
+  });
+
+  it('blocks non-admin Users from listing other pending Studios and from calling approveStudio or rejectStudio', async () => {
+    mockEmail.clear();
+
+    // Non-admin cannot list studio applications via studioService
+    const guestListRes = await listStudioApplications('pending', {
+      client: guestUser.client,
+    });
+    expect(guestListRes.error).toMatch(/forbidden/i);
+    expect(guestListRes.applications).toEqual([]);
+
+    // Direct Postgres query also enforces RLS (guestUser sees 0 pending studios)
+    const { data: directPending, error: directPendingError } =
+      await guestUser.client
+        .from('studios')
+        .select('id, name')
+        .in('id', [hostAStudioId, hostBStudioId]);
+    expect(directPendingError).toBeNull();
+    expect(directPending).toEqual([]);
+
+    // Non-admin (guestUser) cannot approve Host A's Studio
+    const guestApproveRes = await approveStudio(hostAStudioId, {
+      client: guestUser.client,
+      emailTransport: mockEmail.transport,
+    });
+    expect(guestApproveRes.error).not.toBeNull();
+    expect(guestApproveRes.studio).toBeNull();
+
+    // Non-admin (guestUser) cannot reject Host A's Studio
+    const guestRejectRes = await rejectStudio(
+      hostAStudioId,
+      'Unauthorized reject attempt',
+      {
+        client: guestUser.client,
+        emailTransport: mockEmail.transport,
+      }
+    );
+    expect(guestRejectRes.error).not.toBeNull();
+    expect(guestRejectRes.studio).toBeNull();
+
+    // Host A cannot self-approve their own Studio (blocked by Postgres trigger)
+    const selfApproveRes = await approveStudio(hostAStudioId, {
+      client: hostA.client,
+      emailTransport: mockEmail.transport,
+    });
+    expect(selfApproveRes.error).toMatch(/forbidden|only platform admins/i);
+    expect(selfApproveRes.studio).toBeNull();
+
+    // No approval/rejection emails should have been sent
+    expect(mockEmail.sentMessages).toHaveLength(0);
+
+    // Confirm Host A's Studio is still pending in Postgres
+    const verifyPending = await fetchMyStudio({ client: hostA.client });
+    expect(verifyPending.studio?.verification_status).toBe('pending');
+    expect(verifyPending.studio?.verified_at).toBeNull();
+  });
+
+  it('allows an Admin to list pending Studios with owner details and approve a Studio with host approval email', async () => {
+    mockEmail.clear();
+
+    const pendingRes = await listStudioApplications('pending', {
+      client: adminUser.client,
+    });
+    expect(pendingRes.error).toBeNull();
+
+    const hostAEntry = pendingRes.applications.find(
+      (app) => app.id === hostAStudioId
+    );
+    const hostBEntry = pendingRes.applications.find(
+      (app) => app.id === hostBStudioId
+    );
+
+    expect(hostAEntry).toBeDefined();
+    expect(hostAEntry?.owner).toMatchObject({
+      id: hostA.id,
+      display_name: 'Ploy Ari',
+      email: hostA.email,
+      contact_phone_or_line: '089-111-2233 / @ploy_clay',
+    });
+    expect(typeof hostAEntry?.draftListingCount).toBe('number');
+    expect(hostBEntry).toBeDefined();
+
+    // Admin approves Host A's Studio
+    const approveRes = await approveStudio(hostAStudioId, {
+      client: adminUser.client,
+      emailTransport: mockEmail.transport,
+    });
+
+    expect(approveRes.error).toBeNull();
+    expect(approveRes.studio).not.toBeNull();
+    expect(approveRes.studio?.verification_status).toBe('approved');
+    expect(approveRes.studio?.verified_at).toBeTruthy();
+    expect(approveRes.studio?.rejection_note).toBeNull();
+    expect(approveRes.notification).toEqual({ sent: true, mode: 'mock' });
+
+    // Host approval email sent to Host A via mocked emailTransport
+    expect(mockEmail.sentMessages).toHaveLength(1);
+    const approvalEmail = mockEmail.sentMessages[0];
+    expect(approvalEmail.to).toBe(hostA.email);
+    expect(approvalEmail.subject).toContain('Ari Clay Collective');
+    expect(approvalEmail.tags).toContainEqual({
+      name: 'event',
+      value: 'host_approved',
+    });
+
+    // Confirm persisted state via fetchMyStudio
+    const hostAStudio = await fetchMyStudio({ client: hostA.client });
+    expect(hostAStudio.studio?.verification_status).toBe('approved');
+    expect(hostAStudio.studio?.verified_at).toBeTruthy();
+  });
+
+  it('requires a non-empty rejection note, rejects a Studio with host email, supports Host detail updates, and allows Admin reconsideration', async () => {
+    mockEmail.clear();
+
+    // Empty rejection note is rejected cleanly before hitting DB
+    const emptyNoteRes = await rejectStudio(hostBStudioId, '   ', {
+      client: adminUser.client,
+      emailTransport: mockEmail.transport,
+    });
+    expect(emptyNoteRes.error).toMatch(/rejection note is required/i);
+    expect(emptyNoteRes.studio).toBeNull();
+    expect(mockEmail.sentMessages).toHaveLength(0);
+
+    // Admin rejects Host B's Studio with an explanatory note
+    const note =
+      'Please expand your studio bio and include your exact Bangkok Soi or BTS landmark.';
+    const rejectRes = await rejectStudio(hostBStudioId, note, {
+      client: adminUser.client,
+      emailTransport: mockEmail.transport,
+    });
+
+    expect(rejectRes.error).toBeNull();
+    expect(rejectRes.studio).toMatchObject({
+      id: hostBStudioId,
+      verification_status: 'rejected',
+      rejection_note: note,
+      verified_at: null,
+    });
+    expect(rejectRes.notification).toEqual({ sent: true, mode: 'mock' });
+
+    // Host rejection email sent with the rejection note
+    expect(mockEmail.sentMessages).toHaveLength(1);
+    const rejectionEmail = mockEmail.sentMessages[0];
+    expect(rejectionEmail.to).toBe(hostB.email);
+    expect(rejectionEmail.html).toContain(note);
+    expect(rejectionEmail.text).toContain(note);
+    expect(rejectionEmail.tags).toContainEqual({
+      name: 'event',
+      value: 'host_rejected',
+    });
+
+    // Host B sees their rejection_note via fetchMyStudio
+    const myRejected = await fetchMyStudio({ client: hostB.client });
+    expect(myRejected.studio?.verification_status).toBe('rejected');
+    expect(myRejected.studio?.rejection_note).toBe(note);
+
+    // Host B updates their Studio details via submitHostApplication (resubmission alert to admin)
+    mockEmail.clear();
+    const updateRes = await submitHostApplication(
+      {
+        name: 'Thonglor Matcha Atelier',
+        bio: 'Intimate 6-seat ceremonial Uji matcha & wagashi workshop, 5 min walk from BTS Thong Lo (Soi 13).',
+        primaryNeighborhood: 'Thonglor',
+        teachingCategories: ['Food', 'Culture'],
+        customCategories: ['Ceremonial Matcha'],
+      },
+      {
+        client: hostB.client,
+        emailTransport: mockEmail.transport,
+        adminEmail: adminNotificationEmail,
+      }
+    );
+
+    expect(updateRes.error).toBeNull();
+    expect(updateRes.isUpdate).toBe(true);
+    expect(updateRes.studio?.name).toBe('Thonglor Matcha Atelier');
+    expect(updateRes.studio?.bio).toContain('BTS Thong Lo');
+    expect(mockEmail.sentMessages).toHaveLength(1);
+    expect(mockEmail.sentMessages[0].to).toBe(adminNotificationEmail);
+    expect(mockEmail.sentMessages[0].subject).toContain('Updated Host Verification');
+
+    // Admin sees Host B in rejected filter and approves upon reconsideration
+    const rejectedList = await listStudioApplications('rejected', {
+      client: adminUser.client,
+    });
+    expect(rejectedList.error).toBeNull();
+    expect(rejectedList.applications.some((s) => s.id === hostBStudioId)).toBe(
+      true
+    );
+
+    mockEmail.clear();
+    const reconsiderRes = await approveStudio(hostBStudioId, {
+      client: adminUser.client,
+      emailTransport: mockEmail.transport,
+    });
+    expect(reconsiderRes.error).toBeNull();
+    expect(reconsiderRes.studio?.verification_status).toBe('approved');
+    expect(reconsiderRes.studio?.rejection_note).toBeNull();
+    expect(reconsiderRes.studio?.verified_at).toBeTruthy();
+    expect(mockEmail.sentMessages).toHaveLength(1);
+    expect(mockEmail.sentMessages[0].to).toBe(hostB.email);
+  });
+});

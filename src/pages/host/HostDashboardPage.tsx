@@ -1,15 +1,21 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
+  AlertCircle,
+  AlertTriangle,
   ArrowRight,
   CheckCircle2,
+  Clock,
   ExternalLink,
+  Hourglass,
+  Loader2,
   Menu,
   Pause,
   Pencil,
   Play,
   Plus,
   QrCode,
+  ShieldAlert,
   Sparkles,
   Store,
   Trash2,
@@ -17,55 +23,109 @@ import {
   X,
 } from 'lucide-react';
 import { useAppStore } from '../../store/AppStoreContext';
+import { useAuth } from '../../store/AuthContext';
+import { isSupabaseConfigured, type StudioRow } from '../../lib/supabase';
+import {
+  deleteListing,
+  fetchMyStudioListings,
+  toggleListingStatus,
+} from '../../services/hostListingsService';
+import {
+  fetchHostStudioBookingSummaries,
+  type HostListingBookingSummary,
+} from '../../services/hostGuestsService';
 import { formatPrice } from '../../data/activities';
 import { NavDrawer } from '../../components/NavDrawer';
-import { CategoryIcon } from '../../components/CategoryIcon';
+import {
+  CategoryIcon,
+  getActivityCategoryLabel,
+} from '../../components/CategoryIcon';
 import { DeleteWorkshopModal } from '../../components/host/DeleteWorkshopModal';
-import { PromptPayQrUploader } from '../../components/host/PromptPayQrUploader';
 import { createActivityNavState } from '../../utils/navigation';
-import type { Activity, PromptPayQrConfig } from '../../types';
+import type { Activity, Listing } from '../../types';
 
 type StatusFilter = 'all' | 'published' | 'paused';
 
+function getCancellationChipLabel(workshop: Activity): string {
+  if (
+    workshop.cancellationPolicyCode === 'non_refundable' ||
+    /non-refundable/i.test(workshop.cancellationPolicy)
+  ) {
+    return 'Non-refundable';
+  }
+  return '24h free cancel';
+}
+
 export default function HostDashboardPage() {
   const {
-    hostWorkshops,
-    hostPromptPayQr,
-    profile,
+    hostWorkshops: localHostWorkshops,
     getBookingsForActivity,
-    toggleHostWorkshopStatus,
-    deleteHostWorkshop,
-    setHostPromptPayQr,
+    toggleHostWorkshopStatus: toggleLocalWorkshopStatus,
+    deleteHostWorkshop: deleteLocalWorkshop,
+    refreshPublicListings,
+    showToast,
   } = useAppStore();
+  const { user, dbStudio, authLoading } = useAuth();
 
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [filter, setFilter] = useState<StatusFilter>('all');
   const [workshopToDelete, setWorkshopToDelete] = useState<Activity | null>(null);
-  const [qrModalOpen, setQrModalOpen] = useState(false);
-  const [draftQr, setDraftQr] = useState<PromptPayQrConfig | null>(null);
 
-  const openQrModal = () => {
-    setDraftQr(hostPromptPayQr ? { ...hostPromptPayQr } : null);
-    setQrModalOpen(true);
-  };
+  const [dbListings, setDbListings] = useState<Listing[]>([]);
+  const [studio, setStudio] = useState<StudioRow | null>(dbStudio);
+  const [bookingSummaries, setBookingSummaries] = useState<
+    Record<string, HostListingBookingSummary>
+  >({});
+  const [loading, setLoading] = useState<boolean>(isSupabaseConfigured);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [busyListingId, setBusyListingId] = useState<string | null>(null);
+
+  const loadHostStudio = useCallback(async () => {
+    if (!isSupabaseConfigured) {
+      setLoading(false);
+      return;
+    }
+    if (authLoading) return;
+    if (!user) {
+      setStudio(null);
+      setDbListings([]);
+      setLoading(false);
+      return;
+    }
+
+    setLoading(true);
+    const result = await fetchMyStudioListings();
+    if (result.error) {
+      setActionError(result.error);
+    } else {
+      setStudio(result.studio);
+      setDbListings(result.listings);
+      if (result.studio?.id) {
+        const summariesRes = await fetchHostStudioBookingSummaries(
+          result.studio.id
+        );
+        if (!summariesRes.error) {
+          setBookingSummaries(summariesRes.summariesByListingId);
+        }
+      } else {
+        setBookingSummaries({});
+      }
+    }
+    setLoading(false);
+  }, [authLoading, user]);
 
   useEffect(() => {
-    if (!qrModalOpen) return;
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setQrModalOpen(false);
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [qrModalOpen]);
+    void loadHostStudio();
+  }, [loadHostStudio]);
 
-  const handleSaveHostQr = () => {
-    if (draftQr?.qrImageUrl) {
-      setHostPromptPayQr(draftQr);
-    } else if (hostPromptPayQr) {
-      setHostPromptPayQr(null);
+  // Keep studio synced with AuthContext if updated during onboarding
+  useEffect(() => {
+    if (dbStudio && !studio) {
+      setStudio(dbStudio);
     }
-    setQrModalOpen(false);
-  };
+  }, [dbStudio, studio]);
+
+  const hostWorkshops = isSupabaseConfigured ? dbListings : localHostWorkshops;
 
   const counts = useMemo(() => {
     const published = hostWorkshops.filter((w) => w.status !== 'paused').length;
@@ -85,8 +145,21 @@ export default function HostDashboardPage() {
     return hostWorkshops.filter((w) => w.status === 'paused');
   }, [hostWorkshops, filter]);
 
-  const getGuestMetrics = (slug: string) => {
-    const activityBookings = getBookingsForActivity(slug);
+  const getGuestMetrics = (workshop: Activity) => {
+    if (isSupabaseConfigured) {
+      const liveSummary = workshop.id ? bookingSummaries[workshop.id] : undefined;
+      const bookedFromSessions = Array.isArray(workshop.sessions)
+        ? workshop.sessions.reduce((sum, s) => sum + (s.bookedSeats || 0), 0)
+        : 0;
+      return {
+        bookedGuests: liveSummary?.bookedSeats ?? bookedFromSessions,
+        checkedInGuests: liveSummary?.checkedInSeats ?? 0,
+        pendingSlipsCount: liveSummary?.pendingSlipsCount ?? 0,
+        overdueSlipsCount: liveSummary?.overdueSlipsCount ?? 0,
+      };
+    }
+
+    const activityBookings = getBookingsForActivity(workshop.slug);
     let bookedGuests = 0;
     let checkedInGuests = 0;
 
@@ -99,16 +172,75 @@ export default function HostDashboardPage() {
       }
     }
 
-    return { bookedGuests, checkedInGuests };
+    return {
+      bookedGuests,
+      checkedInGuests,
+      pendingSlipsCount: 0,
+      overdueSlipsCount: 0,
+    };
   };
 
   const deleteModalGuestCount = workshopToDelete
-    ? getGuestMetrics(workshopToDelete.slug).bookedGuests
+    ? getGuestMetrics(workshopToDelete).bookedGuests
     : 0;
 
-  const handleConfirmDelete = (slug: string) => {
-    deleteHostWorkshop(slug);
+  const handleToggleStatus = async (workshop: Activity) => {
+    setActionError(null);
+    if (!isSupabaseConfigured) {
+      toggleLocalWorkshopStatus(workshop.slug);
+      return;
+    }
+
+    if (!workshop.id) return;
+    const nextStatus = workshop.status === 'paused' ? 'published' : 'paused';
+    setBusyListingId(workshop.id);
+
+    const { listing, error } = await toggleListingStatus(workshop.id, nextStatus);
+    setBusyListingId(null);
+
+    if (error || !listing) {
+      const msg = error || 'Unable to update listing status.';
+      setActionError(msg);
+      showToast(msg);
+      return;
+    }
+
+    setDbListings((prev) =>
+      prev.map((item) => (item.id === listing.id ? listing : item))
+    );
+    await refreshPublicListings();
+    showToast(
+      nextStatus === 'published'
+        ? 'Workshop published to Discover'
+        : 'Workshop paused'
+    );
+  };
+
+  const handleConfirmDelete = async (slug: string) => {
+    setActionError(null);
+    if (!isSupabaseConfigured) {
+      deleteLocalWorkshop(slug);
+      setWorkshopToDelete(null);
+      return;
+    }
+
+    const target = dbListings.find((w) => w.slug === slug);
     setWorkshopToDelete(null);
+    if (!target?.id) return;
+
+    setBusyListingId(target.id);
+    const { error } = await deleteListing(target.id);
+    setBusyListingId(null);
+
+    if (error) {
+      setActionError(error);
+      showToast(error);
+      return;
+    }
+
+    setDbListings((prev) => prev.filter((item) => item.id !== target.id));
+    await refreshPublicListings();
+    showToast('Workshop deleted');
   };
 
   const filterTabs: Array<{ id: StatusFilter; label: string; count: number }> = [
@@ -117,8 +249,14 @@ export default function HostDashboardPage() {
     { id: 'paused', label: 'Paused', count: counts.paused },
   ];
 
+  const verificationStatus = studio?.verification_status;
+  const needsAuth = isSupabaseConfigured && !authLoading && !user;
+  const needsStudioOnboarding =
+    isSupabaseConfigured && !authLoading && !loading && Boolean(user) && !studio;
+
   return (
     <div className="flex min-h-0 flex-1 flex-col bg-background">
+      {/* Header */}
       <header className="relative flex shrink-0 items-center justify-between px-5 pb-3 pt-5">
         <button
           type="button"
@@ -132,7 +270,7 @@ export default function HostDashboardPage() {
         <h1 className="gs-title text-[26px] text-foreground">Host Studio</h1>
 
         <Link
-          to="/host/new"
+          to={needsStudioOnboarding ? '/onboarding/host' : '/host/new'}
           className="inline-flex h-10 items-center gap-1 rounded-full bg-brand px-3.5 text-[12px] font-extrabold uppercase tracking-wider text-brand-foreground shadow-xs transition hover:brightness-95 active:scale-95"
         >
           <Plus size={15} strokeWidth={2.75} />
@@ -140,77 +278,126 @@ export default function HostDashboardPage() {
         </Link>
       </header>
 
-      <div className="shrink-0 px-5 pb-3 pt-1">
-        <div className="flex items-center justify-between gap-3 rounded-3xl border border-border bg-card px-3.5 py-3 shadow-2xs">
-          {hostPromptPayQr ? (
-            <>
-              <div className="flex min-w-0 items-center gap-3">
-                <div className="h-11 w-11 shrink-0 overflow-hidden rounded-2xl border border-border bg-white p-1 shadow-2xs">
-                  <img
-                    src={hostPromptPayQr.qrImageUrl}
-                    alt="Host PromptPay QR"
-                    className="h-full w-full rounded-lg object-contain"
-                  />
-                </div>
-                <div className="min-w-0">
-                  <div className="flex items-center gap-1.5">
-                    <span className="text-[13px] font-bold text-foreground">
-                      PromptPay Payout QR
-                    </span>
-                    <span className="inline-flex items-center gap-1 rounded-full bg-brand/25 px-2 py-0.5 text-[10px] font-extrabold text-brand-foreground">
-                      <span className="h-1.5 w-1.5 rounded-full bg-[#19c42e]" />
-                      Active
-                    </span>
-                  </div>
-                  <p className="mt-0.5 truncate text-[12px] font-medium text-muted-foreground">
-                    {[
-                      hostPromptPayQr.accountName ||
-                        (profile.name ? `${profile.name}'s Studio` : 'Static QR ready'),
-                      hostPromptPayQr.promptPayId,
-                    ]
-                      .filter(Boolean)
-                      .join(' · ')}
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={openQrModal}
-                className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-border bg-secondary px-3.5 text-[12px] font-bold text-foreground transition hover:bg-border/70 active:scale-95"
-              >
-                <Pencil size={12} />
-                <span>Edit QR</span>
-              </button>
-            </>
-          ) : (
-            <>
-              <div className="flex min-w-0 items-center gap-3">
-                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#113566] text-sky-300 shadow-2xs">
-                  <QrCode size={20} />
-                </div>
-                <div className="min-w-0">
-                  <p className="text-[13px] font-bold text-foreground">
-                    PromptPay Payout QR
-                  </p>
-                  <p className="mt-0.5 truncate text-[12px] text-muted-foreground">
-                    Upload your static QR for guest checkout
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={openQrModal}
-                className="inline-flex h-9 shrink-0 items-center gap-1 rounded-full bg-[#113566] px-3.5 text-[12px] font-bold text-white shadow-xs transition hover:brightness-110 active:scale-95"
-              >
-                <QrCode size={13} />
-                <span>Upload QR</span>
-              </button>
-            </>
-          )}
+      {/* Studio Verification Status Banner */}
+      {isSupabaseConfigured && verificationStatus === 'pending' && (
+        <div className="shrink-0 px-5 pb-2.5">
+          <div
+            role="status"
+            className="flex items-start gap-2.5 rounded-2xl border border-amber-300/80 bg-amber-50 px-3.5 py-3 text-[12px] leading-relaxed text-amber-950"
+          >
+            <Clock size={16} className="mt-0.5 shrink-0 text-amber-700" />
+            <p className="font-semibold">
+              Host Verification pending — you can draft workshops now and
+              publish once approved
+            </p>
+          </div>
         </div>
-      </div>
+      )}
 
-      {hostWorkshops.length === 0 ? (
+      {isSupabaseConfigured && verificationStatus === 'rejected' && (
+        <div className="shrink-0 px-5 pb-2.5">
+          <div
+            role="alert"
+            className="rounded-2xl border border-destructive/30 bg-destructive/5 px-3.5 py-3 text-[12px] leading-relaxed text-foreground"
+          >
+            <div className="flex items-start gap-2.5">
+              <ShieldAlert
+                size={16}
+                className="mt-0.5 shrink-0 text-destructive"
+              />
+              <div className="min-w-0 flex-1">
+                <p className="font-bold text-destructive">
+                  Host Verification needs updates
+                </p>
+                {studio?.rejection_note && (
+                  <p className="mt-1 text-foreground/85">
+                    {studio.rejection_note}
+                  </p>
+                )}
+                <Link
+                  to="/onboarding/host"
+                  className="mt-2 inline-flex items-center gap-1 font-bold text-ink underline underline-offset-2 hover:opacity-80"
+                >
+                  <span>Update Studio in Host Onboarding</span>
+                  <ArrowRight size={12} />
+                </Link>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Action / Mutation Error Banner */}
+      {actionError && (
+        <div className="shrink-0 px-5 pb-2.5">
+          <div
+            role="alert"
+            className="flex items-start gap-2.5 rounded-2xl border border-destructive/30 bg-destructive/5 px-3.5 py-2.5 text-[12px] font-semibold text-destructive"
+          >
+            <AlertCircle size={15} className="mt-0.5 shrink-0" />
+            <p className="flex-1">{actionError}</p>
+            <button
+              type="button"
+              onClick={() => setActionError(null)}
+              aria-label="Dismiss error"
+              className="shrink-0 rounded-full p-0.5 hover:bg-destructive/10"
+            >
+              <X size={14} />
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Main Content */}
+      {loading || (isSupabaseConfigured && authLoading) ? (
+        <div className="flex flex-1 flex-col items-center justify-center px-5 pb-10 text-center">
+          <Loader2 size={28} className="animate-spin text-muted-foreground" />
+          <p className="mt-3 text-[13px] font-semibold text-muted-foreground">
+            Loading your Host Studio...
+          </p>
+        </div>
+      ) : needsAuth ? (
+        <div className="flex flex-1 flex-col items-center justify-center overflow-y-auto px-5 pb-10 pt-2">
+          <div className="w-full rounded-[32px] border border-border bg-secondary/45 px-6 py-9 text-center">
+            <h2 className="gs-title text-[30px] leading-[1.06] text-foreground">
+              Sign in to manage your Studio
+            </h2>
+            <p className="mx-auto mt-3 max-w-[280px] text-[14px] leading-relaxed text-muted-foreground">
+              Sign in to draft workshops, manage sessions, and track guest
+              bookings in Bangkok.
+            </p>
+            <Link
+              to="/login"
+              className="gs-btn mt-7 w-full bg-brand px-6 text-brand-foreground shadow-sm hover:brightness-[0.98]"
+            >
+              SIGN IN
+            </Link>
+          </div>
+        </div>
+      ) : needsStudioOnboarding ? (
+        <div className="flex flex-1 flex-col items-center justify-center overflow-y-auto px-5 pb-10 pt-2">
+          <div className="w-full rounded-[32px] border border-border bg-secondary/45 px-6 py-9 text-center">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-brand/25 px-3 py-1 text-[11px] font-extrabold uppercase tracking-[0.12em] text-brand-foreground">
+              <Sparkles size={12} />
+              HOST ONBOARDING
+            </span>
+            <h2 className="gs-title mt-5 text-[30px] leading-[1.06] text-foreground">
+              Set up your Studio first
+            </h2>
+            <p className="mx-auto mt-3 max-w-[285px] text-[14px] leading-relaxed text-muted-foreground">
+              Tell us your Studio name and Bangkok neighborhood to start
+              drafting workshops.
+            </p>
+            <Link
+              to="/onboarding/host"
+              className="gs-btn mt-7 w-full bg-brand px-6 text-brand-foreground shadow-sm hover:brightness-[0.98]"
+            >
+              START HOST ONBOARDING
+            </Link>
+          </div>
+        </div>
+      ) : hostWorkshops.length === 0 ? (
+        /* Empty State */
         <div className="flex flex-1 flex-col items-center justify-center overflow-y-auto px-5 pb-10 pt-2">
           <div className="w-full rounded-[32px] border border-border bg-secondary/45 px-6 py-9 text-center">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-brand/25 px-3 py-1 text-[11px] font-extrabold uppercase tracking-[0.12em] text-brand-foreground">
@@ -218,6 +405,7 @@ export default function HostDashboardPage() {
               HOST CRM
             </span>
 
+            {/* Crisp Icon Illustration */}
             <div className="relative mx-auto mt-6 flex h-20 w-20 items-center justify-center rounded-[26px] bg-ink text-brand shadow-md">
               <Store size={32} strokeWidth={1.8} />
               <span
@@ -253,10 +441,12 @@ export default function HostDashboardPage() {
           </div>
         </div>
       ) : (
+        /* Populated State */
         <>
+          {/* Compact Status Filter Pills */}
           <div className="shrink-0 px-5 pb-3 pt-1">
             <div
-              className="grid grid-cols-3 rounded-full border border-border bg-card p-1"
+              className="grid grid-cols-3 rounded-full border border-border bg-white p-1"
               role="tablist"
               aria-label="Filter host workshops by status"
             >
@@ -269,10 +459,10 @@ export default function HostDashboardPage() {
                     role="tab"
                     aria-selected={active}
                     onClick={() => setFilter(id)}
-                    className={`flex items-center justify-center gap-1.5 rounded-full py-2 text-[13px] font-bold transition ${
+                    className={`flex items-center justify-center gap-1.5 rounded-full border py-2 text-[13px] font-bold transition ${
                       active
-                        ? 'bg-ink text-ink-foreground shadow-xs'
-                        : 'text-muted-foreground hover:text-foreground'
+                        ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--ink-foreground)] shadow-xs'
+                        : 'border-transparent text-muted-foreground hover:text-foreground'
                     }`}
                   >
                     <span>{label}</span>
@@ -291,6 +481,7 @@ export default function HostDashboardPage() {
             </div>
           </div>
 
+          {/* Scrollable Workshop List */}
           <div className="flex-1 overflow-y-auto px-5 pb-8 pt-1">
             {filteredWorkshops.length === 0 ? (
               <div className="mt-6 rounded-3xl border border-dashed border-border bg-secondary/40 px-6 py-10 text-center">
@@ -314,16 +505,25 @@ export default function HostDashboardPage() {
               <div className="space-y-4">
                 {filteredWorkshops.map((workshop) => {
                   const isPaused = workshop.status === 'paused';
-                  const { bookedGuests, checkedInGuests } = getGuestMetrics(
-                    workshop.slug
+                  const isFree = workshop.price === 0;
+                  const isBusy = Boolean(
+                    workshop.id && busyListingId === workshop.id
                   );
+                  const {
+                    bookedGuests,
+                    checkedInGuests,
+                    pendingSlipsCount,
+                    overdueSlipsCount,
+                  } = getGuestMetrics(workshop);
                   const coverUrl = workshop.images[0]?.url ?? '';
+                  const policyChip = getCancellationChipLabel(workshop);
 
                   return (
                     <article
-                      key={workshop.slug}
+                      key={workshop.id ?? workshop.slug}
                       className="rounded-3xl border border-border bg-white p-4 shadow-xs"
                     >
+                      {/* Top row */}
                       <div className="flex items-start gap-3.5">
                         <div className="relative h-[78px] w-[78px] shrink-0 overflow-hidden rounded-2xl bg-secondary">
                           {coverUrl ? (
@@ -351,7 +551,7 @@ export default function HostDashboardPage() {
                                 category={workshop.category}
                                 size={11}
                               />
-                              {workshop.category}
+                              {getActivityCategoryLabel(workshop)}
                             </span>
 
                             {isPaused ? (
@@ -366,12 +566,42 @@ export default function HostDashboardPage() {
                               </span>
                             )}
 
-                            {(workshop.promptPayQr?.qrImageUrl ||
-                              hostPromptPayQr?.qrImageUrl) && (
+                            {isFree && (
+                              <span className="inline-flex items-center rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-extrabold text-emerald-700">
+                                Free
+                              </span>
+                            )}
+
+                            <span className="inline-flex items-center rounded-full border border-border bg-secondary/50 px-2 py-0.5 text-[10px] font-bold text-muted-foreground">
+                              {policyChip}
+                            </span>
+
+                            {Boolean(workshop.promptPayQr?.qrImageUrl) && (
                               <span className="inline-flex items-center gap-1 rounded-full bg-[#113566]/10 px-2 py-0.5 text-[11px] font-bold text-[#113566]">
                                 <QrCode size={10} />
                                 PromptPay QR
                               </span>
+                            )}
+
+                            {pendingSlipsCount > 0 && (
+                              <Link
+                                to={`/host/${workshop.slug}/guests`}
+                                className="inline-flex items-center gap-1 rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-[11px] font-extrabold text-amber-900 transition hover:bg-amber-100"
+                              >
+                                <Hourglass size={10} />
+                                {pendingSlipsCount} pending{' '}
+                                {pendingSlipsCount === 1 ? 'slip' : 'slips'}
+                              </Link>
+                            )}
+
+                            {overdueSlipsCount > 0 && (
+                              <Link
+                                to={`/host/${workshop.slug}/guests`}
+                                className="inline-flex items-center gap-1 rounded-full border border-orange-300 bg-orange-100 px-2 py-0.5 text-[10px] font-extrabold text-orange-950 transition hover:bg-orange-200"
+                              >
+                                <AlertTriangle size={10} />
+                                Overdue (&gt;12h)
+                              </Link>
                             )}
                           </div>
 
@@ -388,6 +618,7 @@ export default function HostDashboardPage() {
                         </div>
                       </div>
 
+                      {/* Live Guest Metrics Strip */}
                       <div className="mt-3.5 flex items-center justify-between gap-2 rounded-2xl bg-secondary/75 px-3.5 py-2.5 text-[12px]">
                         <span className="flex items-center gap-1.5 font-semibold text-foreground">
                           <Users size={14} className="text-muted-foreground" />
@@ -410,6 +641,7 @@ export default function HostDashboardPage() {
                         </span>
                       </div>
 
+                      {/* Action Bar */}
                       <div className="mt-3.5 flex items-center gap-2">
                         <Link
                           to={`/host/${workshop.slug}/guests`}
@@ -432,26 +664,34 @@ export default function HostDashboardPage() {
 
                         <button
                           type="button"
-                          onClick={() => toggleHostWorkshopStatus(workshop.slug)}
+                          disabled={isBusy}
+                          onClick={() => void handleToggleStatus(workshop)}
                           aria-label={
                             isPaused
                               ? `Publish ${workshop.title}`
                               : `Pause ${workshop.title}`
                           }
-                          className={`inline-flex h-10 items-center justify-center gap-1 rounded-full border px-3 text-[12px] font-bold transition active:scale-95 ${
+                          className={`inline-flex h-10 items-center justify-center gap-1 rounded-full border px-3 text-[12px] font-bold transition active:scale-95 disabled:opacity-50 ${
                             isPaused
                               ? 'border-brand/60 bg-brand/20 text-brand-foreground hover:bg-brand/30'
                               : 'border-border bg-card text-foreground hover:bg-secondary'
                           }`}
                         >
-                          {isPaused ? <Play size={12} /> : <Pause size={12} />}
+                          {isBusy ? (
+                            <Loader2 size={12} className="animate-spin" />
+                          ) : isPaused ? (
+                            <Play size={12} />
+                          ) : (
+                            <Pause size={12} />
+                          )}
                           <span>{isPaused ? 'Publish' : 'Pause'}</span>
                         </button>
                       </div>
 
+                      {/* Subtle secondary links row for View & Delete */}
                       <div className="mt-2 flex items-center justify-between border-t border-border/70 pt-2">
                         <Link
-                          to={`/activity/${workshop.slug}`}
+                          to={`/listings/${workshop.slug}`}
                           state={createActivityNavState('/host')}
                           className="inline-flex items-center gap-1.5 rounded-full px-2 py-1 text-[12px] font-semibold text-muted-foreground transition hover:bg-secondary hover:text-foreground"
                         >
@@ -461,9 +701,10 @@ export default function HostDashboardPage() {
 
                         <button
                           type="button"
+                          disabled={isBusy}
                           onClick={() => setWorkshopToDelete(workshop)}
                           aria-label={`Delete ${workshop.title}`}
-                          className="inline-flex items-center gap-1 rounded-full px-2 py-1 text-[12px] font-semibold text-muted-foreground transition hover:bg-destructive/10 hover:text-destructive"
+                          className="inline-flex items-center gap-1 rounded-full px-2 py-1 text-[12px] font-semibold text-muted-foreground transition hover:bg-destructive/10 hover:text-destructive disabled:opacity-50"
                         >
                           <Trash2 size={13} />
                           <span>Delete</span>
@@ -478,93 +719,16 @@ export default function HostDashboardPage() {
         </>
       )}
 
+      {/* Navigation Drawer */}
       <NavDrawer open={drawerOpen} onClose={() => setDrawerOpen(false)} />
 
+      {/* Delete Workshop Confirmation Modal */}
       <DeleteWorkshopModal
         workshop={workshopToDelete}
         activeGuestCount={deleteModalGuestCount}
         onClose={() => setWorkshopToDelete(null)}
-        onConfirm={handleConfirmDelete}
+        onConfirm={(s) => void handleConfirmDelete(s)}
       />
-
-      {qrModalOpen && (
-        <div
-          className="fixed inset-0 z-50 flex justify-center"
-          role="dialog"
-          aria-modal="true"
-          aria-label="PromptPay Payout QR settings"
-        >
-          <div className="relative flex h-full w-full max-w-md items-end justify-center p-3 sm:items-center">
-            <button
-              type="button"
-              aria-label="Close PromptPay QR modal"
-              onClick={() => setQrModalOpen(false)}
-              className="absolute inset-0 bg-ink/50 backdrop-blur-[2px]"
-            />
-
-            <div className="relative z-10 flex max-h-[90vh] w-full flex-col overflow-hidden rounded-[28px] bg-background shadow-2xl">
-              <div className="flex items-center justify-between border-b border-border/70 px-5 pb-3.5 pt-5">
-                <div className="flex items-center gap-2.5">
-                  <span className="flex h-9 w-9 items-center justify-center rounded-2xl bg-[#113566] text-sky-300">
-                    <QrCode size={18} />
-                  </span>
-                  <div>
-                    <h2 className="gs-title text-[24px] leading-none text-foreground">
-                      PromptPay Payout QR
-                    </h2>
-                    <p className="mt-1 text-[11px] font-medium text-muted-foreground">
-                      Default static QR for your workshops
-                    </p>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setQrModalOpen(false)}
-                  aria-label="Close"
-                  className="flex h-9 w-9 items-center justify-center rounded-full bg-secondary text-foreground transition hover:bg-border/70 active:scale-95"
-                >
-                  <X size={17} />
-                </button>
-              </div>
-
-              <div className="flex-1 overflow-y-auto px-5 py-4">
-                <PromptPayQrUploader
-                  value={draftQr}
-                  onChange={setDraftQr}
-                  accountNamePlaceholder={
-                    profile.name ? `${profile.name}'s Studio` : 'Panisara Studio'
-                  }
-                  idPrefix="host-default-qr"
-                />
-              </div>
-
-              <div className="flex items-center gap-2.5 border-t border-border/70 bg-background px-5 pb-5 pt-3.5">
-                <button
-                  type="button"
-                  onClick={() => setQrModalOpen(false)}
-                  className="gs-btn flex-[0.85] border border-border bg-background px-4 text-[13px] text-foreground hover:bg-secondary"
-                >
-                  CANCEL
-                </button>
-                <button
-                  type="button"
-                  disabled={!draftQr?.qrImageUrl && !hostPromptPayQr}
-                  onClick={handleSaveHostQr}
-                  className={`gs-btn flex-[1.35] px-4 text-[13px] shadow-sm transition ${
-                    !draftQr?.qrImageUrl && hostPromptPayQr
-                      ? 'bg-destructive text-white hover:brightness-95'
-                      : 'bg-brand text-brand-foreground hover:brightness-[0.98]'
-                  }`}
-                >
-                  {!draftQr?.qrImageUrl && hostPromptPayQr
-                    ? 'REMOVE QR'
-                    : 'SAVE QR'}
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

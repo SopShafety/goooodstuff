@@ -1,0 +1,65 @@
+# Goooodstuff
+
+A local discovery and booking platform in Thailand connecting people who want to attend hands-on local gatherings with independent hosts who run them.
+
+## Language
+
+### People & Identities
+
+**User**:
+A registered person with a single Goooodstuff login who can act as a **Guest**, a **Host**, or both.
+_Avoid_: Account, Member
+
+**Guest**:
+A **User** (or **Walk-in Guest**) who books and attends a **Listing**.
+_Avoid_: Explorer, Participant, Customer, Attendee
+
+**Walk-in Guest**:
+A **Guest** added directly to a **Session**'s guest list by a **Host** outside the online checkout flow.
+
+**Host**:
+A **User** who has completed Host onboarding to operate a **Studio** and publish **Listings**.
+_Avoid_: Organizer, Teacher, Vendor
+
+**Studio**:
+The brand or collective identity under which a **Host** publishes **Listings** and receives payments.
+
+**Host Verification**:
+One-time platform approval of a **Host** and **Studio** required before their **Listings** can be published publicly on Discover.
+
+### Offerings & Scheduling
+
+**Listing**:
+A reusable catalog entry for any host-led local gathering (hands-on classes, socials, walks, wellness sessions, or outdoor outings), defining its content, location, pricing, **Cancellation Policy**, and **Static PromptPay QR**. User-facing brand copy may still say "workshop" for marketing voice, while the domain model and code always use **Listing**.
+_Avoid_: Activity, Experience, Workshop (in domain/code)
+
+**Session**:
+A specific scheduled occurrence (date, start time, duration, and seat capacity) of a **Listing** that **Guests** book into.
+_Avoid_: Slot, Time slot, Instance
+
+**Cancellation Policy**:
+A per-**Listing** rule chosen by the **Host** that determines whether **Guests** may self-cancel up to 24 hours before a **Session** or whether bookings are non-refundable.
+
+**Review**:
+A verified rating (1–5 stars) and optional comment submitted by a **Guest** for a **Listing** after check-in or after their confirmed **Session** ends (at most one per **User** per **Listing**).
+
+### Bookings & Payments
+
+**Booking**:
+A **Guest**'s reservation of one or more seats in a specific **Session**, tracking payment verification, check-in, and cancellation/refund state.
+_Avoid_: Order, Reservation, Registration
+
+**Seat Hold**:
+A reservation of seats in a **Session** placed immediately when a **Guest** uploads a **Transfer Slip**, preventing overbooking while the **Booking** awaits **Host** verification.
+
+**Ticket**:
+The check-in pass (with unique code and QR) issued to a **Guest** once a **Booking** is confirmed.
+_Avoid_: Pass, Voucher, Receipt
+
+**Static PromptPay QR**:
+A **Host**-uploaded Thai PromptPay QR image that transfers funds directly into the **Host**'s bank account without an embedded transaction amount.
+_Avoid_: Dynamic QR, Platform QR
+
+**Transfer Slip**:
+An image of a Thai bank transfer confirmation uploaded by a **Guest** as proof of payment to a **Host**'s **Static PromptPay QR**.
+_Avoid_: Receipt, Payment proof

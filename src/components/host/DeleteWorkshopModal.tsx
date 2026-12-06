@@ -35,6 +35,7 @@ export function DeleteWorkshopModal({
       aria-label="Delete workshop confirmation"
     >
       <div className="relative flex h-full w-full max-w-md items-end justify-center p-4 sm:items-center">
+        {/* Scrim */}
         <button
           type="button"
           aria-label="Close modal"
@@ -42,6 +43,7 @@ export function DeleteWorkshopModal({
           className="absolute inset-0 bg-ink/50 backdrop-blur-[2px]"
         />
 
+        {/* Modal card */}
         <div className="relative z-10 w-full rounded-[28px] bg-background p-6 shadow-2xl">
           <button
             type="button"

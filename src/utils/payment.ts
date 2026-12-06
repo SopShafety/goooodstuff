@@ -1,12 +1,18 @@
 import type { PaymentMethod } from '../types';
 
-// Saved bookings can hold the legacy 'apple-pay' or 'paypal' values
+/**
+ * Normalizes persisted payment methods (including legacy values like 'apple-pay'
+ * or 'paypal') safely to the active Thailand payment methods.
+ */
 export function normalizePaymentMethod(raw: unknown): PaymentMethod {
   if (raw === 'card') return 'card';
   return 'promptpay';
 }
 
-// Legacy saved values still get a label, so old bookings render
+/**
+ * Formats a booking's payment method cleanly for UI display on tickets and
+ * booking cards, safely handling legacy localStorage values without crashing.
+ */
 export function formatPaymentMethodLabel(
   paymentMethod?: string | null,
   cardLast4?: string | null

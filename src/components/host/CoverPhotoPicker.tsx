@@ -8,7 +8,9 @@ import {
   Upload,
   X,
 } from 'lucide-react';
-import { ACTIVITIES } from '../../data/activities';
+import { PRESET_COVER_PHOTOS } from '../../data/activities';
+import { isSupabaseConfigured } from '../../lib/supabase';
+import { uploadListingAsset } from '../../services/hostListingsService';
 import type { ActivityImage } from '../../types';
 
 type PickerTab = 'preset' | 'url' | 'upload';
@@ -90,13 +92,10 @@ export function CoverPhotoPicker({
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const presetPhotos = useMemo(() => {
-    return ACTIVITIES.flatMap((activity) =>
-      activity.images.map((img, idx) => ({
-        ...img,
-        groupLabel: activity.category,
-        key: `${activity.slug}-${idx}`,
-      }))
-    );
+    return PRESET_COVER_PHOTOS.map((img) => ({
+      ...img,
+      groupLabel: img.category,
+    }));
   }, []);
 
   const canAddMore = images.length < MAX_PHOTOS;
@@ -205,11 +204,26 @@ export function CoverPhotoPicker({
     setIsUploading(true);
     try {
       const dataUrl = await compressImageToDataUrl(file);
+      let finalUrl = dataUrl;
+      if (isSupabaseConfigured) {
+        const uploaded = await uploadListingAsset(
+          'listing-covers',
+          dataUrl,
+          file.name
+        );
+        if (uploaded.error || !uploaded.url) {
+          setUploadError(
+            uploaded.error || 'Failed to upload cover photo to storage.'
+          );
+          return;
+        }
+        finalUrl = uploaded.url;
+      }
       const cleanName = file.name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ');
       onChange([
         ...images,
         {
-          url: dataUrl,
+          url: finalUrl,
           alt: cleanName || 'Uploaded workshop photo',
         },
       ]);
@@ -224,6 +238,7 @@ export function CoverPhotoPicker({
 
   return (
     <div className="space-y-3.5">
+      {/* Selected Photos Strip (1-3 slots) */}
       <div className="grid grid-cols-3 gap-2.5">
         {Array.from({ length: MAX_PHOTOS }).map((_, idx) => {
           const photo = images[idx];
@@ -252,6 +267,7 @@ export function CoverPhotoPicker({
                 className="h-full w-full object-cover"
               />
 
+              {/* Remove button */}
               <button
                 type="button"
                 onClick={() => handleRemove(idx)}
@@ -261,6 +277,7 @@ export function CoverPhotoPicker({
                 <X size={13} strokeWidth={2.5} />
               </button>
 
+              {/* Cover badge or Make cover button */}
               {idx === 0 ? (
                 <span className="absolute bottom-1.5 left-1.5 inline-flex items-center gap-1 rounded-full bg-brand px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-brand-foreground shadow-xs">
                   <Star size={10} fill="currentColor" />
@@ -284,9 +301,10 @@ export function CoverPhotoPicker({
         <p className="text-[12px] font-semibold text-destructive">{error}</p>
       )}
 
+      {/* Picker Tabs */}
       <div className="rounded-3xl border border-border bg-secondary/45 p-3">
         <div
-          className="grid grid-cols-3 rounded-full border border-border bg-card p-1"
+          className="grid grid-cols-3 rounded-full border border-border bg-white p-1"
           role="tablist"
           aria-label="Cover photo source"
         >
@@ -305,10 +323,10 @@ export function CoverPhotoPicker({
                 role="tab"
                 aria-selected={active}
                 onClick={() => setActiveTab(id)}
-                className={`flex items-center justify-center gap-1 rounded-full px-2 py-2 text-[11px] font-bold transition ${
+                className={`flex items-center justify-center gap-1 rounded-full border px-2 py-2 text-[11px] font-bold transition ${
                   active
-                    ? 'bg-ink text-ink-foreground shadow-xs'
-                    : 'text-muted-foreground hover:text-foreground'
+                    ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--ink-foreground)] shadow-xs'
+                    : 'border-transparent text-muted-foreground hover:text-foreground'
                 }`}
               >
                 <Icon size={13} />
@@ -318,6 +336,7 @@ export function CoverPhotoPicker({
           })}
         </div>
 
+        {/* Tab 1: Preset Gallery */}
         {activeTab === 'preset' && (
           <div className="mt-3">
             <div className="mb-2 flex items-center justify-between text-[11px] font-medium text-muted-foreground">
@@ -342,8 +361,8 @@ export function CoverPhotoPicker({
                     aria-label={`${isSelected ? 'Deselect' : 'Select'} ${photo.alt}`}
                     className={`relative aspect-[4/3] overflow-hidden rounded-xl border transition active:scale-95 ${
                       isSelected
-                        ? 'border-brand ring-2 ring-brand'
-                        : 'border-border/80 hover:border-foreground/40'
+                        ? 'border-[var(--ink)] ring-2 ring-[var(--ink)]'
+                        : 'border-border bg-white hover:border-[var(--ink)]/40'
                     } ${disabled ? 'cursor-not-allowed opacity-45' : ''}`}
                   >
                     <img
@@ -353,7 +372,7 @@ export function CoverPhotoPicker({
                       className="h-full w-full object-cover"
                     />
                     {isSelected && (
-                      <span className="absolute right-1 top-1 flex h-5 w-5 items-center justify-center rounded-full bg-brand text-[10px] font-extrabold text-brand-foreground shadow-sm">
+                      <span className="absolute right-1 top-1 flex h-5 w-5 items-center justify-center rounded-full bg-[var(--ink)] text-[10px] font-extrabold text-[var(--brand)] shadow-sm">
                         <Check size={12} strokeWidth={3} />
                       </span>
                     )}
@@ -364,6 +383,7 @@ export function CoverPhotoPicker({
           </div>
         )}
 
+        {/* Tab 2: Paste URL */}
         {activeTab === 'url' && (
           <div className="mt-3 space-y-2.5">
             <input
@@ -372,7 +392,7 @@ export function CoverPhotoPicker({
               onChange={(e) => handleUrlChange(e.target.value)}
               placeholder="https://images.unsplash.com/..."
               aria-label="Image URL"
-              className="w-full rounded-2xl border border-border bg-card px-3.5 py-2.5 text-[13px] font-medium text-foreground placeholder:text-muted-foreground/65 focus:border-ink focus:outline-none"
+              className="w-full rounded-2xl border border-border bg-white px-3.5 py-2.5 text-[13px] font-medium text-foreground placeholder:text-muted-foreground/65 focus:border-ink focus:outline-none disabled:cursor-not-allowed disabled:bg-secondary disabled:text-muted-foreground"
             />
             <input
               type="text"
@@ -380,9 +400,10 @@ export function CoverPhotoPicker({
               onChange={(e) => setCaptionInput(e.target.value)}
               placeholder="Short caption (optional)"
               aria-label="Photo caption"
-              className="w-full rounded-2xl border border-border bg-card px-3.5 py-2.5 text-[13px] text-foreground placeholder:text-muted-foreground/65 focus:border-ink focus:outline-none"
+              className="w-full rounded-2xl border border-border bg-white px-3.5 py-2.5 text-[13px] text-foreground placeholder:text-muted-foreground/65 focus:border-ink focus:outline-none disabled:cursor-not-allowed disabled:bg-secondary disabled:text-muted-foreground"
             />
 
+            {/* Live Image Preview */}
             {trimmedUrl && isUrlSyntaxValid && (
               <div className="overflow-hidden rounded-2xl border border-border bg-card">
                 <div className="relative h-28 w-full bg-secondary">
@@ -427,6 +448,7 @@ export function CoverPhotoPicker({
           </div>
         )}
 
+        {/* Tab 3: Upload File */}
         {activeTab === 'upload' && (
           <div className="mt-3 space-y-2.5">
             <input
@@ -447,7 +469,9 @@ export function CoverPhotoPicker({
               </div>
               <p className="mt-2.5 text-[13px] font-bold text-foreground">
                 {isUploading
-                  ? 'Optimizing photo...'
+                  ? isSupabaseConfigured
+                    ? 'Uploading photo...'
+                    : 'Optimizing photo...'
                   : canAddMore
                     ? 'Tap to choose a photo from device'
                     : `Maximum ${MAX_PHOTOS} photos added`}

@@ -8,7 +8,13 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { ACTIVITIES, DISCOVER_DATES } from '../data/activities';
+import {
+  ALL_CATEGORIES,
+  DISCOVER_DATES,
+  getPresetPhotoForCategory,
+} from '../data/activities';
+import { fetchPublishedListings } from '../services/listingsService';
+import { useAuth, type ProfileDbPatch } from './AuthContext';
 import type {
   Activity,
   ActivityCategory,
@@ -19,6 +25,8 @@ import type {
   CreateBookingInput,
   CreateHostWorkshopInput,
   DurationBucket,
+  HostOnboardingInput,
+  Listing,
   PromptPayQrConfig,
   SignUpOnboardingInput,
   TimeOfDay,
@@ -37,6 +45,36 @@ export const FAVORITE_NEIGHBORHOODS: string[] = [
   'Phra Nakhon',
 ];
 
+export function parseCustomCategories(raw: string): string[] {
+  const seen = new Set<string>();
+  const result: string[] = [];
+  for (const part of raw.split(',')) {
+    const trimmed = part.trim();
+    if (!trimmed) continue;
+    const key = trimmed.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    result.push(trimmed);
+  }
+  return result;
+}
+
+function sanitizeCustomCategories(raw: unknown): string[] | undefined {
+  if (!Array.isArray(raw)) return undefined;
+  const seen = new Set<string>();
+  const cleaned: string[] = [];
+  for (const item of raw) {
+    if (typeof item !== 'string') continue;
+    const trimmed = item.trim();
+    if (!trimmed) continue;
+    const key = trimmed.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    cleaned.push(trimmed);
+  }
+  return cleaned.length > 0 ? cleaned : undefined;
+}
+
 export interface PersonalizationScore {
   score: number;
   matchedInterest: boolean;
@@ -47,9 +85,37 @@ export function getPersonalizationScore(
   activity: Activity,
   profile: UserProfile
 ): PersonalizationScore {
-  const matchedInterest = Array.isArray(profile.interests)
+  const matchedPresetInterest = Array.isArray(profile.interests)
     ? profile.interests.includes(activity.category)
     : false;
+
+  const customLabelNorm =
+    activity.customCategoryLabel?.trim().toLowerCase() ?? '';
+  const titleNorm = activity.title.trim().toLowerCase();
+  const taglineNorm = activity.tagline.trim().toLowerCase();
+
+  const matchedCustomInterest =
+    Array.isArray(profile.customCategories) &&
+    profile.customCategories.length > 0 &&
+    profile.customCategories.some((rawCustom) => {
+      const customNorm = rawCustom.trim().toLowerCase();
+      if (!customNorm) return false;
+      if (
+        customLabelNorm &&
+        (customLabelNorm.includes(customNorm) ||
+          customNorm.includes(customLabelNorm))
+      ) {
+        return true;
+      }
+      if (activity.category === 'Other') {
+        return (
+          titleNorm.includes(customNorm) || taglineNorm.includes(customNorm)
+        );
+      }
+      return false;
+    });
+
+  const matchedInterest = matchedPresetInterest || matchedCustomInterest;
 
   const activityArea = activity.neighborhood.trim().toLowerCase();
   const matchedArea = Array.isArray(profile.savedAreas)
@@ -138,6 +204,17 @@ function loadInitialState(): PersistedState {
       typeof rawProfile.contact === 'string' && rawProfile.contact.trim()
         ? rawProfile.contact.trim()
         : undefined;
+    const studioName =
+      typeof rawProfile.studioName === 'string' && rawProfile.studioName.trim()
+        ? rawProfile.studioName.trim()
+        : undefined;
+    const hostBio =
+      typeof rawProfile.hostBio === 'string' && rawProfile.hostBio.trim()
+        ? rawProfile.hostBio.trim()
+        : undefined;
+    const customCategories = sanitizeCustomCategories(
+      rawProfile.customCategories
+    );
 
     return {
       bookings: Array.isArray(parsed.bookings) ? parsed.bookings : [],
@@ -148,9 +225,14 @@ function loadInitialState(): PersistedState {
         role,
         isAuthenticated: Boolean(rawProfile.isAuthenticated),
         ...(contact ? { contact } : { contact: undefined }),
+        ...(studioName ? { studioName } : { studioName: undefined }),
+        ...(hostBio ? { hostBio } : { hostBio: undefined }),
         interests: Array.isArray(rawProfile.interests)
           ? rawProfile.interests
           : DEFAULT_PROFILE.interests,
+        ...(customCategories
+          ? { customCategories }
+          : { customCategories: undefined }),
         savedAreas: Array.isArray(rawProfile.savedAreas)
           ? rawProfile.savedAreas
           : DEFAULT_PROFILE.savedAreas,
@@ -189,11 +271,12 @@ function slugifyTitle(title: string): string {
 
 function generateUniqueSlug(
   title: string,
-  existingWorkshops: Activity[]
+  existingWorkshops: Activity[],
+  publicListings: Listing[] = []
 ): string {
   const base = slugifyTitle(title);
   const taken = new Set<string>([
-    ...ACTIVITIES.map((a) => a.slug),
+    ...publicListings.map((a) => a.slug),
     ...existingWorkshops.map((w) => w.slug),
   ]);
   if (!taken.has(base)) return base;
@@ -266,12 +349,7 @@ function getFallbackImageForCategory(
   category: ActivityCategory,
   title: string
 ): ActivityImage {
-  const match =
-    ACTIVITIES.find((a) => a.category === category) ?? ACTIVITIES[0];
-  return {
-    url: match.images[0]?.url ?? '',
-    alt: title || match.title,
-  };
+  return getPresetPhotoForCategory(category, title);
 }
 
 function buildHostWorkshopActivity(
@@ -313,19 +391,29 @@ function buildHostWorkshopActivity(
 
   const neighborhood = input.neighborhood.trim() || 'Bangkok';
   const hostName = input.hostName.trim() || 'Local Host';
+  const customCategoryLabel =
+    input.category === 'Other'
+      ? input.customCategoryLabel?.trim() || undefined
+      : undefined;
+  const displayCategoryLower = (
+    customCategoryLabel || input.category
+  ).toLowerCase();
 
   return {
     slug,
     title: cleanTitle,
-    tagline: input.tagline.trim() || `Hands-on ${input.category.toLowerCase()} workshop in ${neighborhood}.`,
+    tagline:
+      input.tagline.trim() ||
+      `Hands-on ${displayCategoryLower} workshop in ${neighborhood}.`,
     category: input.category,
+    customCategoryLabel,
     neighborhood,
     meetingPoint: input.meetingPoint.trim() || neighborhood,
     meetingNote: input.meetingNote?.trim() || undefined,
     hostName,
     hostBio:
       input.hostBio?.trim() ||
-      `Local ${input.category.toLowerCase()} host sharing hands-on sessions in ${neighborhood}, Bangkok.`,
+      `Local ${displayCategoryLower} host sharing hands-on sessions in ${neighborhood}, Bangkok.`,
     price: cleanPrice,
     youthPrice,
     youthAllowed: input.youthAllowed,
@@ -377,6 +465,9 @@ export interface AppStoreContextValue {
   hostWorkshops: Activity[];
   publishedHostWorkshops: Activity[];
   allActivities: Activity[];
+  listingsLoading: boolean;
+  listingsError: string | null;
+  refreshPublicListings: () => Promise<void>;
   hostPromptPayQr: PromptPayQrConfig | null;
   toast: string | null;
   getActivity: (slug: string | undefined) => Activity | undefined;
@@ -398,6 +489,7 @@ export interface AppStoreContextValue {
   setHostPromptPayQr: (config: PromptPayQrConfig | null) => void;
   updateProfile: (patch: Partial<UserProfile>) => void;
   completeSignUpOnboarding: (input: SignUpOnboardingInput) => void;
+  completeHostOnboarding: (input: HostOnboardingInput) => void;
   loginUser: (contact?: string) => void;
   signOut: () => void;
   showToast: (msg: string) => void;
@@ -407,13 +499,61 @@ export interface AppStoreContextValue {
 const AppStoreContext = createContext<AppStoreContextValue | null>(null);
 
 export function AppStoreProvider({ children }: { children: ReactNode }) {
+  const {
+    isSupabaseConfigured,
+    authLoading,
+    user,
+    dbProfile,
+    dbStudio,
+    saveProfileToDb,
+    saveStudioToDb,
+    signOutAuth,
+  } = useAuth();
+
   const [state, setState] = useState<PersistedState>(() => loadInitialState());
   const stateRef = useRef(state);
   stateRef.current = state;
 
+  const [publicListings, setPublicListings] = useState<Listing[]>([]);
+  const publicListingsRef = useRef(publicListings);
+  publicListingsRef.current = publicListings;
+  const [listingsLoading, setListingsLoading] = useState<boolean>(
+    isSupabaseConfigured
+  );
+  const [listingsError, setListingsError] = useState<string | null>(null);
+
   const [toast, setToast] = useState<string | null>(null);
   const toastTimerRef = useRef<number | null>(null);
   const isFirstPersistRef = useRef(true);
+
+  const refreshPublicListings = useCallback(async () => {
+    if (!isSupabaseConfigured) {
+      setPublicListings([]);
+      setListingsLoading(false);
+      setListingsError(null);
+      return;
+    }
+
+    setListingsLoading(true);
+    setListingsError(null);
+    const { listings, error } = await fetchPublishedListings();
+    if (error) {
+      setListingsError(error);
+    } else {
+      setPublicListings(listings);
+    }
+    setListingsLoading(false);
+  }, [isSupabaseConfigured]);
+
+  // Load published Listings & upcoming Sessions directly from Postgres on mount
+  // (works publicly via anon key without logging in)
+  useEffect(() => {
+    if (!isSupabaseConfigured) {
+      setListingsLoading(false);
+      return;
+    }
+    void refreshPublicListings();
+  }, [isSupabaseConfigured, refreshPublicListings]);
 
   const clearToast = useCallback(() => {
     if (toastTimerRef.current !== null) {
@@ -433,6 +573,75 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       toastTimerRef.current = null;
     }, 2600);
   }, []);
+
+  // Hydrate AppStore profile from Supabase Auth + public.profiles / public.studios
+  useEffect(() => {
+    if (!isSupabaseConfigured || authLoading) return;
+
+    if (!user) {
+      setState((prev) => {
+        if (!prev.profile.id) return prev;
+        return {
+          ...prev,
+          profile: {
+            ...prev.profile,
+            id: undefined,
+            isAdmin: false,
+            studioId: undefined,
+            studioVerificationStatus: undefined,
+            studioRejectionNote: undefined,
+            isAuthenticated: false,
+          },
+        };
+      });
+      return;
+    }
+
+    if (!dbProfile) return;
+
+    const validCategories = new Set<string>(ALL_CATEGORIES);
+    const hydratedInterests = (dbProfile.interests ?? []).filter(
+      (item): item is ActivityCategory => validCategories.has(item)
+    );
+    const hydratedCustom = sanitizeCustomCategories(dbProfile.custom_categories);
+    const hydratedAreas = Array.isArray(dbProfile.favorite_neighborhoods)
+      ? dbProfile.favorite_neighborhoods
+      : [];
+    const dbContact = dbProfile.contact_phone_or_line?.trim() || undefined;
+    const dbEmail = dbProfile.email?.trim() || user.email || '';
+    const displayName =
+      dbProfile.display_name.trim() ||
+      dbEmail.split('@')[0] ||
+      DEFAULT_PROFILE.name;
+
+    setState((prev) => ({
+      ...prev,
+      profile: {
+        ...prev.profile,
+        id: user.id,
+        name: displayName,
+        email: dbEmail || prev.profile.email,
+        phone:
+          dbContact && /^[+\d]/.test(dbContact) ? dbContact : prev.profile.phone,
+        contact: dbContact ?? (dbEmail || undefined),
+        isAdmin: Boolean(dbProfile.is_admin),
+        role: dbStudio ? 'host' : 'explorer',
+        studioId: dbStudio?.id,
+        studioName: dbStudio?.name,
+        hostBio: dbStudio?.bio || undefined,
+        studioVerificationStatus: dbStudio?.verification_status,
+        studioRejectionNote: dbStudio?.rejection_note ?? null,
+        tagline: dbStudio
+          ? `${dbStudio.name} · Bangkok host`
+          : 'Bangkok · Curious explorer',
+        interests: hydratedInterests,
+        customCategories: hydratedCustom,
+        savedAreas: hydratedAreas,
+        isAuthenticated: true,
+        onboardingCompleted: Boolean(dbProfile.onboarding_completed),
+      },
+    }));
+  }, [isSupabaseConfigured, authLoading, user, dbProfile, dbStudio]);
 
   useEffect(() => {
     try {
@@ -458,20 +667,24 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     [state.hostWorkshops]
   );
 
+  // When Supabase is configured, public Discover loads 100% from Postgres (zero hardcoded samples).
   const allActivities = useMemo(
-    () => [...publishedHostWorkshops, ...ACTIVITIES],
-    [publishedHostWorkshops]
+    () => (isSupabaseConfigured ? publicListings : publishedHostWorkshops),
+    [isSupabaseConfigured, publicListings, publishedHostWorkshops]
   );
 
   const getActivity = useCallback(
     (slug: string | undefined): Activity | undefined => {
       if (!slug) return undefined;
-      return (
-        state.hostWorkshops.find((w) => w.slug === slug) ??
-        ACTIVITIES.find((a) => a.slug === slug)
-      );
+      if (isSupabaseConfigured) {
+        return (
+          publicListings.find((l) => l.slug === slug) ??
+          state.hostWorkshops.find((w) => w.slug === slug)
+        );
+      }
+      return state.hostWorkshops.find((w) => w.slug === slug);
     },
-    [state.hostWorkshops]
+    [isSupabaseConfigured, publicListings, state.hostWorkshops]
   );
 
   const toggleSave = useCallback((slug: string): boolean => {
@@ -568,7 +781,8 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     (input: CreateHostWorkshopInput): Activity => {
       const slug = generateUniqueSlug(
         input.title,
-        stateRef.current.hostWorkshops
+        stateRef.current.hostWorkshops,
+        publicListingsRef.current
       );
       const created = buildHostWorkshopActivity(slug, input);
       setState((prev) => ({
@@ -641,9 +855,10 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   const addWalkInGuest = useCallback(
     (input: AddWalkInGuestInput): Booking => {
       const activity =
+        publicListingsRef.current.find((l) => l.slug === input.activitySlug) ??
         stateRef.current.hostWorkshops.find(
           (w) => w.slug === input.activitySlug
-        ) ?? ACTIVITIES.find((a) => a.slug === input.activitySlug);
+        );
 
       const rawAdults = Math.max(0, Math.round(input.adults));
       const rawYouths =
@@ -669,6 +884,10 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
         activityTitle: activity?.title ?? input.activitySlug,
         activityImage: activity?.images[0]?.url ?? '',
         category: activity?.category ?? 'Craft',
+        customCategoryLabel:
+          activity?.category === 'Other'
+            ? activity.customCategoryLabel?.trim() || undefined
+            : undefined,
         neighborhood: activity?.neighborhood ?? 'Bangkok',
         meetingPoint: activity?.meetingPoint ?? 'Studio',
         hostName: activity?.hostName ?? 'Host',
@@ -721,15 +940,47 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     [showToast]
   );
 
-  const updateProfile = useCallback((patch: Partial<UserProfile>) => {
-    setState((prev) => ({
-      ...prev,
-      profile: {
-        ...prev.profile,
-        ...patch,
-      },
-    }));
-  }, []);
+  const updateProfile = useCallback(
+    (patch: Partial<UserProfile>) => {
+      setState((prev) => ({
+        ...prev,
+        profile: {
+          ...prev.profile,
+          ...patch,
+        },
+      }));
+
+      if (isSupabaseConfigured && user) {
+        const dbPatch: ProfileDbPatch = {};
+        if (patch.name !== undefined) {
+          dbPatch.display_name = patch.name.trim();
+        }
+        if (patch.contact !== undefined) {
+          dbPatch.contact_phone_or_line = patch.contact.trim() || null;
+        }
+        if (patch.interests !== undefined) {
+          dbPatch.interests = patch.interests;
+        }
+        if ('customCategories' in patch) {
+          dbPatch.custom_categories = patch.customCategories ?? [];
+        }
+        if (patch.savedAreas !== undefined) {
+          dbPatch.favorite_neighborhoods = patch.savedAreas;
+        }
+        if (patch.onboardingCompleted !== undefined) {
+          dbPatch.onboarding_completed = patch.onboardingCompleted;
+        }
+        if (Object.keys(dbPatch).length > 0) {
+          void saveProfileToDb(dbPatch).then(({ error }) => {
+            if (error) {
+              showToast('Could not sync profile changes — please retry');
+            }
+          });
+        }
+      }
+    },
+    [isSupabaseConfigured, user, saveProfileToDb, showToast]
+  );
 
   const completeSignUpOnboarding = useCallback(
     (input: SignUpOnboardingInput) => {
@@ -742,6 +993,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
           ? 'Bangkok · Workshop host'
           : 'Bangkok · Curious explorer';
       const interests = Array.from(new Set(input.interests));
+      const customCategories = sanitizeCustomCategories(input.customCategories);
       const savedAreas = Array.from(
         new Set(input.savedAreas.map((a) => a.trim()).filter(Boolean))
       );
@@ -765,16 +1017,97 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
           tagline,
           role,
           interests,
+          customCategories,
           savedAreas,
-          isAuthenticated: true,
+          isAuthenticated: isSupabaseConfigured ? Boolean(user) : true,
           onboardingCompleted: true,
         },
       }));
 
+      if (isSupabaseConfigured && user) {
+        void saveProfileToDb({
+          display_name: cleanName,
+          contact_phone_or_line: cleanContact || null,
+          interests,
+          custom_categories: customCategories ?? [],
+          favorite_neighborhoods: savedAreas,
+          onboarding_completed: true,
+        }).then(({ error }) => {
+          if (error) {
+            showToast('Could not save onboarding profile to Supabase');
+          }
+        });
+      }
+
       const firstName = cleanName.split(/\s+/)[0] || cleanName;
       showToast(`Welcome to GOOOODSTUFF, ${firstName}!`);
     },
-    [showToast]
+    [isSupabaseConfigured, user, saveProfileToDb, showToast]
+  );
+
+  const completeHostOnboarding = useCallback(
+    (input: HostOnboardingInput) => {
+      const prevProfile = stateRef.current.profile;
+      const cleanName =
+        input.name.trim() || prevProfile.name || DEFAULT_PROFILE.name;
+      const cleanContact = input.contact.trim();
+      const cleanStudioName =
+        input.studioName.trim() || `${cleanName}'s Studio`;
+      const cleanHostBio = input.hostBio?.trim() || undefined;
+      const cleanPrimaryArea = input.primaryArea.trim() || 'Ari';
+      const teachingCategories = Array.from(new Set(input.teachingCategories));
+      const customCategories = sanitizeCustomCategories(input.customCategories);
+
+      const contactSync: Partial<UserProfile> = {};
+      if (cleanContact) {
+        contactSync.contact = cleanContact;
+        if (cleanContact.includes('@')) {
+          contactSync.email = cleanContact;
+        } else if (/^[+\d]/.test(cleanContact)) {
+          contactSync.phone = cleanContact;
+        }
+      }
+
+      setState((prev) => ({
+        ...prev,
+        profile: {
+          ...prev.profile,
+          ...contactSync,
+          name: cleanName,
+          role: 'host',
+          studioName: cleanStudioName,
+          hostBio: cleanHostBio,
+          studioVerificationStatus: prev.profile.studioVerificationStatus ?? 'pending',
+          savedAreas: [cleanPrimaryArea],
+          interests: teachingCategories,
+          customCategories,
+          tagline: `${cleanStudioName} · Bangkok host`,
+          isAuthenticated: isSupabaseConfigured ? Boolean(user) : true,
+          onboardingCompleted: true,
+        },
+      }));
+
+      if (isSupabaseConfigured && user) {
+        void saveProfileToDb({
+          display_name: cleanName,
+          contact_phone_or_line: cleanContact || null,
+          interests: teachingCategories,
+          custom_categories: customCategories ?? [],
+          favorite_neighborhoods: [cleanPrimaryArea],
+          onboarding_completed: true,
+        });
+        void saveStudioToDb({
+          name: cleanStudioName,
+          bio: cleanHostBio ?? '',
+          primary_neighborhood: cleanPrimaryArea,
+          teaching_categories: teachingCategories,
+          custom_categories: customCategories ?? [],
+        });
+      }
+
+      clearToast();
+    },
+    [isSupabaseConfigured, user, saveProfileToDb, saveStudioToDb, clearToast]
   );
 
   const loginUser = useCallback(
@@ -788,6 +1121,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
             ...DEFAULT_PROFILE,
             contact: DEFAULT_PROFILE.email,
             interests: [...DEFAULT_PROFILE.interests],
+            customCategories: undefined,
             savedAreas: [...DEFAULT_PROFILE.savedAreas],
             isAuthenticated: true,
             onboardingCompleted: true,
@@ -825,16 +1159,24 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   );
 
   const signOut = useCallback(() => {
+    if (isSupabaseConfigured && user) {
+      void signOutAuth();
+    }
     setState((prev) => ({
       ...prev,
       profile: {
         ...prev.profile,
+        id: undefined,
+        isAdmin: false,
+        studioId: undefined,
+        studioVerificationStatus: undefined,
+        studioRejectionNote: undefined,
         isAuthenticated: false,
         onboardingCompleted: false,
       },
     }));
     showToast('Signed out');
-  }, [showToast]);
+  }, [isSupabaseConfigured, user, signOutAuth, showToast]);
 
   const value = useMemo<AppStoreContextValue>(
     () => ({
@@ -844,6 +1186,9 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       hostWorkshops: state.hostWorkshops,
       publishedHostWorkshops,
       allActivities,
+      listingsLoading,
+      listingsError,
+      refreshPublicListings,
       hostPromptPayQr: state.hostPromptPayQr,
       toast,
       getActivity,
@@ -862,6 +1207,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       setHostPromptPayQr,
       updateProfile,
       completeSignUpOnboarding,
+      completeHostOnboarding,
       loginUser,
       signOut,
       showToast,
@@ -874,6 +1220,9 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       state.hostWorkshops,
       publishedHostWorkshops,
       allActivities,
+      listingsLoading,
+      listingsError,
+      refreshPublicListings,
       state.hostPromptPayQr,
       toast,
       getActivity,
@@ -892,6 +1241,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       setHostPromptPayQr,
       updateProfile,
       completeSignUpOnboarding,
+      completeHostOnboarding,
       loginUser,
       signOut,
       showToast,

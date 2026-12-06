@@ -43,6 +43,7 @@ export function GooodStuffLogo({
         role="img"
         aria-hidden="true"
       >
+        {/* Top word: bouncy staggered "Gooood" */}
         <g
           fill={fill}
           stroke={fill}
@@ -74,6 +75,7 @@ export function GooodStuffLogo({
             d
           </text>
 
+          {/* Bottom word: chunky playful "stuff" */}
           <text x="34" y="118" fontSize="64" transform="rotate(-3 108 106)">
             stuff
           </text>
@@ -106,6 +108,7 @@ export function CatRunningIllustration({ className = 'w-64 h-auto' }: Illustrati
       role="img"
       aria-label="Adventurous cat running with a backpack and red bandana"
     >
+      {/* Speed lines */}
       <line
         x1="46"
         y1="114"
@@ -134,6 +137,7 @@ export function CatRunningIllustration({ className = 'w-64 h-auto' }: Illustrati
         strokeLinecap="round"
       />
 
+      {/* Fluffy curved tail */}
       <path
         d="M118 82 C96 66, 66 66, 64 80 C62 92, 84 95, 108 98"
         fill="#FFFFFF"
@@ -143,6 +147,7 @@ export function CatRunningIllustration({ className = 'w-64 h-auto' }: Illustrati
         strokeLinejoin="round"
       />
 
+      {/* Far front paw (reaching forward right) */}
       <path
         d="M210 118 C224 114, 238 116, 240 125 C242 134, 226 140, 206 141"
         fill="#FFFFFF"
@@ -152,6 +157,7 @@ export function CatRunningIllustration({ className = 'w-64 h-auto' }: Illustrati
         strokeLinejoin="round"
       />
 
+      {/* Main leaping cat body + back leg + front leg */}
       <path
         d="M114 96
            C102 108, 92 122, 76 130
@@ -170,6 +176,7 @@ export function CatRunningIllustration({ className = 'w-64 h-auto' }: Illustrati
         strokeLinejoin="round"
       />
 
+      {/* Secondary back leg tuck */}
       <path
         d="M108 148 C110 156, 120 158, 128 151"
         fill="#FFFFFF"
@@ -179,6 +186,7 @@ export function CatRunningIllustration({ className = 'w-64 h-auto' }: Illustrati
         strokeLinejoin="round"
       />
 
+      {/* Little adventure backpack on back */}
       <g>
         <path
           d="M116 95 C106 102, 104 118, 114 125 C124 132, 144 124, 152 110 C156 102, 150 86, 138 82 C128 79, 121 88, 116 95 Z"
@@ -188,18 +196,21 @@ export function CatRunningIllustration({ className = 'w-64 h-auto' }: Illustrati
           strokeLinecap="round"
           strokeLinejoin="round"
         />
+        {/* Backpack flap */}
         <path
           d="M116 95 C124 103, 138 102, 149 94"
           stroke="#111111"
           strokeWidth="3.6"
           strokeLinecap="round"
         />
+        {/* Backpack front pocket detail */}
         <path
           d="M114 112 C120 118, 132 117, 138 111"
           stroke="#111111"
           strokeWidth="3.4"
           strokeLinecap="round"
         />
+        {/* Top loop / bedroll */}
         <path
           d="M126 83 C132 74, 148 76, 153 84"
           fill="#FFFFFF"
@@ -210,6 +221,7 @@ export function CatRunningIllustration({ className = 'w-64 h-auto' }: Illustrati
         />
       </g>
 
+      {/* Red bandana around neck */}
       <path
         d="M150 96 C158 114, 186 126, 212 120 C216 119, 222 126, 216 131 C198 139, 162 132, 146 110 C142 104, 145 96, 150 96 Z"
         fill="#E62626"
@@ -218,6 +230,7 @@ export function CatRunningIllustration({ className = 'w-64 h-auto' }: Illustrati
         strokeLinecap="round"
         strokeLinejoin="round"
       />
+      {/* Bandana knot & tails */}
       <path
         d="M196 128 C191 138, 182 146, 175 144 C172 142, 177 132, 186 125"
         fill="#E62626"
@@ -243,6 +256,7 @@ export function CatRunningIllustration({ className = 'w-64 h-auto' }: Illustrati
         strokeWidth="3.8"
       />
 
+      {/* Cat head & ears */}
       <path
         d="M161 73
            L164 46
@@ -262,6 +276,7 @@ export function CatRunningIllustration({ className = 'w-64 h-auto' }: Illustrati
         strokeLinejoin="round"
       />
 
+      {/* Happy eyes */}
       <path
         d="M184 82 C188 76, 195 77, 195 83"
         stroke="#111111"
@@ -275,6 +290,7 @@ export function CatRunningIllustration({ className = 'w-64 h-auto' }: Illustrati
         strokeLinecap="round"
       />
 
+      {/* Cute nose & :3 mouth */}
       <path
         d="M203 91 L208 91 L205.5 94.5 Z"
         fill="#111111"
@@ -290,6 +306,7 @@ export function CatRunningIllustration({ className = 'w-64 h-auto' }: Illustrati
         strokeLinejoin="round"
       />
 
+      {/* Whiskers */}
       <path
         d="M174 91 L164 90 M174 98 L165 100"
         stroke="#111111"
@@ -316,6 +333,7 @@ export function CatOnHillIllustration({ className = 'w-72 h-auto' }: Illustratio
       role="img"
       aria-label="Adventurous cat standing on a hill waving a flag"
     >
+      {/* Rocky hill contour lines */}
       <g>
         <path
           d="M36 238
@@ -329,6 +347,7 @@ export function CatOnHillIllustration({ className = 'w-72 h-auto' }: Illustratio
           strokeLinecap="round"
           strokeLinejoin="round"
         />
+        {/* Hill interior contour details */}
         <path
           d="M108 214 C122 204, 136 200, 152 200"
           stroke="#111111"
@@ -355,7 +374,9 @@ export function CatOnHillIllustration({ className = 'w-72 h-auto' }: Illustratio
         />
       </g>
 
+      {/* Breathing hero cat + flag group */}
       <g className="animate-hill-breathe">
+        {/* Flagpole */}
         <path
           d="M224 44 L211 190"
           stroke="#111111"
@@ -368,8 +389,10 @@ export function CatOnHillIllustration({ className = 'w-72 h-auto' }: Illustratio
           strokeWidth="3.4"
           strokeLinecap="round"
         />
+        {/* Flagpole finial */}
         <circle cx="224" cy="40" r="5" fill="#111111" />
 
+        {/* Waving white triangular pennant flag */}
         <g className="animate-flag-wave">
           <path
             d="M226 48
@@ -383,6 +406,7 @@ export function CatOnHillIllustration({ className = 'w-72 h-auto' }: Illustratio
           />
         </g>
 
+        {/* Backpack peeking behind left side */}
         <path
           d="M104 114 C82 114, 70 132, 68 154 C66 168, 76 176, 92 174"
           fill="#FFFFFF"
@@ -398,6 +422,7 @@ export function CatOnHillIllustration({ className = 'w-72 h-auto' }: Illustratio
           strokeLinecap="round"
         />
 
+        {/* Cat body standing heroically on hill */}
         <path
           d="M106 122
              C94 140, 86 164, 86 184
@@ -418,6 +443,7 @@ export function CatOnHillIllustration({ className = 'w-72 h-auto' }: Illustratio
           strokeLinejoin="round"
         />
 
+        {/* Left paw tucked by backpack strap */}
         <path
           d="M102 142 C96 154, 100 166, 110 166 C118 166, 122 156, 118 148"
           fill="#FFFFFF"
@@ -427,6 +453,7 @@ export function CatOnHillIllustration({ className = 'w-72 h-auto' }: Illustratio
           strokeLinejoin="round"
         />
 
+        {/* Right paw gripping flagpole */}
         <path
           d="M214 113 C224 112, 229 122, 222 130 C217 135, 211 133, 210 128"
           fill="#FFFFFF"
@@ -436,6 +463,7 @@ export function CatOnHillIllustration({ className = 'w-72 h-auto' }: Illustratio
           strokeLinejoin="round"
         />
 
+        {/* Red bandana */}
         <path
           d="M100 116 C118 134, 158 136, 186 118 C188 128, 182 136, 168 140 C144 146, 114 142, 98 128 Z"
           fill="#E62626"
@@ -444,6 +472,7 @@ export function CatOnHillIllustration({ className = 'w-72 h-auto' }: Illustratio
           strokeLinecap="round"
           strokeLinejoin="round"
         />
+        {/* Bandana knotted tails */}
         <path
           d="M138 138 C130 146, 124 156, 130 160 C136 163, 144 154, 146 142"
           fill="#E62626"
@@ -469,6 +498,7 @@ export function CatOnHillIllustration({ className = 'w-72 h-auto' }: Illustratio
           strokeWidth="3.8"
         />
 
+        {/* Headband fluttering ribbon tails on left */}
         <path
           d="M90 78 C78 72, 70 72, 66 80 C68 88, 78 88, 88 86"
           fill="#FFFFFF"
@@ -486,6 +516,7 @@ export function CatOnHillIllustration({ className = 'w-72 h-auto' }: Illustratio
           strokeLinejoin="round"
         />
 
+        {/* Cat head & ears */}
         <path
           d="M96 76
              L98 48
@@ -505,6 +536,7 @@ export function CatOnHillIllustration({ className = 'w-72 h-auto' }: Illustratio
           strokeLinejoin="round"
         />
 
+        {/* White headband across forehead */}
         <path
           d="M93 74 C118 65, 154 64, 178 74 L181 86 C155 77, 118 77, 90 86 Z"
           fill="#FFFFFF"
@@ -514,6 +546,7 @@ export function CatOnHillIllustration({ className = 'w-72 h-auto' }: Illustratio
           strokeLinejoin="round"
         />
 
+        {/* Happy eyes */}
         <path
           d="M120 96 C122 90, 128 90, 128 96"
           stroke="#111111"
@@ -527,6 +560,7 @@ export function CatOnHillIllustration({ className = 'w-72 h-auto' }: Illustratio
           strokeLinecap="round"
         />
 
+        {/* Nose & open happy cat smile */}
         <path
           d="M137 103 L143 103 L140 107 Z"
           fill="#111111"
@@ -549,6 +583,7 @@ export function CatOnHillIllustration({ className = 'w-72 h-auto' }: Illustratio
           strokeLinecap="round"
         />
 
+        {/* Whiskers */}
         <path
           d="M110 103 L100 102 M110 109 L101 111"
           stroke="#111111"
