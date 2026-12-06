@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Mail, MessageCircle, Phone, ShieldCheck, User } from 'lucide-react';
-import { useAuth } from '../../store/AuthContext';
+import { useAuth } from '../../store/auth';
 
 export interface AccountStepProps {
   name: string;
@@ -9,7 +9,7 @@ export interface AccountStepProps {
   onChangeName: (name: string) => void;
   onChangeContact: (contact: string) => void;
   onContinue: () => void;
-  variant?: 'explorer' | 'host';
+  variant?: 'guest' | 'host';
 }
 
 function validateContact(value: string): string | null {
@@ -43,7 +43,7 @@ export function AccountStep({
   onChangeName,
   onChangeContact,
   onContinue,
-  variant = 'explorer',
+  variant = 'guest',
 }: AccountStepProps) {
   const { isSupabaseConfigured, user } = useAuth();
   const [nameError, setNameError] = useState<string | null>(null);

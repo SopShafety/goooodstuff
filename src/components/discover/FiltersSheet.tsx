@@ -1,31 +1,17 @@
 import { useEffect, useMemo, useState } from 'react';
 import { X } from 'lucide-react';
-import { ALL_CATEGORIES } from '../../data/activities';
+import { ALL_CATEGORIES } from '../../data/listings';
 import { CategoryIcon } from '../CategoryIcon';
 import type {
-  ActivityCategory,
+  ListingCategory,
   BudgetTier,
   DurationBucket,
   TimeOfDay,
 } from '../../types';
-
-export type WhereFilter = 'all' | 'near-me';
-
-export interface SheetFilters {
-  categories: ActivityCategory[];
-  where: WhereFilter;
-  timeOfDay: TimeOfDay[];
-  budgetTiers: BudgetTier[];
-  durationBuckets: DurationBucket[];
-}
-
-export const EMPTY_SHEET_FILTERS: SheetFilters = {
-  categories: [],
-  where: 'all',
-  timeOfDay: [],
-  budgetTiers: [],
-  durationBuckets: [],
-};
+import {
+  EMPTY_SHEET_FILTERS,
+  type SheetFilters,
+} from '../../utils/discoverFilters';
 
 const TIME_OPTIONS: TimeOfDay[] = ['Morning', 'Afternoon', 'Evening'];
 const BUDGET_OPTIONS: BudgetTier[] = ['฿', '฿฿', '฿฿฿'];
@@ -38,7 +24,7 @@ function toggleInArray<T>(list: T[], item: T): T[] {
 interface FiltersSheetProps {
   open: boolean;
   filters: SheetFilters;
-  categories?: ActivityCategory[];
+  categories?: ListingCategory[];
   getMatchCount: (draft: SheetFilters) => number;
   onApply: (next: SheetFilters) => void;
   onClose: () => void;
@@ -185,22 +171,22 @@ export function FiltersSheet({
                 When
               </h3>
               <div className="mt-2.5 flex flex-wrap gap-2">
-                {TIME_OPTIONS.map((slot) => {
-                  const active = draft.timeOfDay.includes(slot);
+                {TIME_OPTIONS.map((sessionTime) => {
+                  const active = draft.timeOfDay.includes(sessionTime);
                   return (
                     <button
-                      key={slot}
+                      key={sessionTime}
                       type="button"
                       aria-pressed={active}
                       onClick={() =>
                         setDraft((prev) => ({
                           ...prev,
-                          timeOfDay: toggleInArray(prev.timeOfDay, slot),
+                          timeOfDay: toggleInArray(prev.timeOfDay, sessionTime),
                         }))
                       }
                       className={pillClass(active)}
                     >
-                      {slot}
+                      {sessionTime}
                     </button>
                   );
                 })}

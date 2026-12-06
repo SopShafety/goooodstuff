@@ -14,7 +14,7 @@ import {
   DISCOVER_DATES,
   formatDateShort,
   getBangkokDateIso,
-} from '../../data/activities';
+} from '../../data/listings';
 
 const PRESET_TIMES = ['09:00', '10:00', '14:00', '16:00', '17:30', '19:30'];
 const WEEKDAYS = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
@@ -46,28 +46,28 @@ function toIsoDate(year: number, monthIndex: number, day: number): string {
   return `${year}-${String(monthIndex + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
 }
 
-interface SlotBuilderProps {
-  slots: Record<string, string[]>;
-  onChange: (slots: Record<string, string[]>) => void;
+interface SessionBuilderProps {
+  sessionTimes: Record<string, string[]>;
+  onChange: (sessionTimes: Record<string, string[]>) => void;
   /** Optional map of `${dateIso}|${time}` -> booked seat count to protect booked sessions */
-  bookedCountsBySlot?: Record<string, number>;
+  bookedCountsBySessionTime?: Record<string, number>;
   error?: string;
 }
 
-export function SlotBuilder({
-  slots,
+export function SessionBuilder({
+  sessionTimes,
   onChange,
-  bookedCountsBySlot = {},
+  bookedCountsBySessionTime = {},
   error,
-}: SlotBuilderProps) {
+}: SessionBuilderProps) {
   const todayIso = useMemo(() => getBangkokDateIso(), []);
 
   const initialActiveDate = useMemo(() => {
-    const keys = Object.keys(slots)
-      .filter((d) => (slots[d]?.length ?? 0) > 0)
+    const keys = Object.keys(sessionTimes)
+      .filter((d) => (sessionTimes[d]?.length ?? 0) > 0)
       .sort();
     return keys[0] ?? DISCOVER_DATES[0]?.iso ?? todayIso;
-  }, [slots, todayIso]);
+  }, [sessionTimes, todayIso]);
 
   const [selectedDate, setSelectedDate] = useState<string>(initialActiveDate);
   const [calendarMonth, setCalendarMonth] = useState<{
@@ -98,24 +98,24 @@ export function SlotBuilder({
   );
 
   const activeDateEntries = useMemo(() => {
-    return Object.entries(slots)
+    return Object.entries(sessionTimes)
       .filter(([, times]) => Array.isArray(times) && times.length > 0)
       .sort(([a], [b]) => a.localeCompare(b));
-  }, [slots]);
+  }, [sessionTimes]);
 
   const totalSessions = useMemo(
     () => activeDateEntries.reduce((sum, [, times]) => sum + times.length, 0),
     [activeDateEntries]
   );
 
-  const selectedDateTimes = slots[selectedDate] ?? [];
+  const selectedDateTimes = sessionTimes[selectedDate] ?? [];
 
   const getBookedCount = (dateIso: string, time: string): number =>
-    bookedCountsBySlot[`${dateIso}|${time}`] ?? 0;
+    bookedCountsBySessionTime[`${dateIso}|${time}`] ?? 0;
 
   const toggleTimeForDate = (dateIso: string, time: string) => {
     setTimeError(null);
-    const existing = slots[dateIso] ?? [];
+    const existing = sessionTimes[dateIso] ?? [];
     const hasTime = existing.includes(time);
 
     if (hasTime) {
@@ -134,13 +134,13 @@ export function SlotBuilder({
       ? existing.filter((t) => t !== time)
       : [...existing, time].sort();
 
-    const nextSlots = { ...slots };
+    const nextSessionTimes = { ...sessionTimes };
     if (nextTimes.length === 0) {
-      delete nextSlots[dateIso];
+      delete nextSessionTimes[dateIso];
     } else {
-      nextSlots[dateIso] = nextTimes;
+      nextSessionTimes[dateIso] = nextTimes;
     }
-    onChange(nextSlots);
+    onChange(nextSessionTimes);
   };
 
   const handleAddCustomTime = () => {
@@ -156,21 +156,21 @@ export function SlotBuilder({
       return;
     }
 
-    const existing = slots[selectedDate] ?? [];
+    const existing = sessionTimes[selectedDate] ?? [];
     if (existing.includes(trimmed)) {
       setTimeError(`${trimmed} is already added for ${formatDateShort(selectedDate)}`);
       return;
     }
 
     onChange({
-      ...slots,
+      ...sessionTimes,
       [selectedDate]: [...existing, trimmed].sort(),
     });
   };
 
   const handleRemoveDate = (dateIso: string) => {
     setTimeError(null);
-    const times = slots[dateIso] ?? [];
+    const times = sessionTimes[dateIso] ?? [];
     const bookedTimes = times.filter((t) => getBookedCount(dateIso, t) > 0);
     if (bookedTimes.length > 0) {
       setTimeError(
@@ -178,9 +178,9 @@ export function SlotBuilder({
       );
       return;
     }
-    const nextSlots = { ...slots };
-    delete nextSlots[dateIso];
-    onChange(nextSlots);
+    const nextSessionTimes = { ...sessionTimes };
+    delete nextSessionTimes[dateIso];
+    onChange(nextSessionTimes);
   };
 
   const shiftMonth = (delta: number) => {
@@ -225,7 +225,7 @@ export function SlotBuilder({
         <div className="no-scrollbar flex gap-2 overflow-x-auto pb-1">
           {DISCOVER_DATES.map((item) => {
             const isSelected = selectedDate === item.iso;
-            const slotCount = slots[item.iso]?.length ?? 0;
+            const sessionTimeCount = sessionTimes[item.iso]?.length ?? 0;
 
             return (
               <button
@@ -236,7 +236,7 @@ export function SlotBuilder({
                 className={`relative flex min-w-[58px] shrink-0 flex-col items-center rounded-2xl border px-2.5 py-2.5 transition active:scale-95 ${
                   isSelected
                     ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--ink-foreground)] shadow-xs'
-                    : slotCount > 0
+                    : sessionTimeCount > 0
                       ? 'border-[var(--ink)]/35 bg-white text-foreground hover:border-[var(--ink)]/60'
                       : 'border-border bg-white text-foreground hover:border-[var(--ink)]/40'
                 }`}
@@ -253,7 +253,7 @@ export function SlotBuilder({
                 </span>
                 <span
                   className={`mt-1.5 h-1.5 w-1.5 rounded-full ${
-                    slotCount > 0
+                    sessionTimeCount > 0
                       ? isSelected
                         ? 'bg-[var(--brand)]'
                         : 'bg-[#18c83a]'
@@ -307,7 +307,7 @@ export function SlotBuilder({
                 }
 
                 const iso = cell.iso;
-                const count = slots[iso]?.length ?? 0;
+                const count = sessionTimes[iso]?.length ?? 0;
                 const isSelected = selectedDate === iso;
                 const isDiscoverDay = discoverIsoSet.has(iso);
                 const isPast = iso < todayIso && count === 0;

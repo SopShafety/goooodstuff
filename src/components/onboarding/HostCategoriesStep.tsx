@@ -1,20 +1,20 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, Check, Sparkles } from 'lucide-react';
-import { ALL_CATEGORIES } from '../../data/activities';
+import { ALL_CATEGORIES } from '../../data/listings';
 import { CategoryIcon } from '../CategoryIcon';
-import type { ActivityCategory } from '../../types';
+import type { ListingCategory } from '../../types';
 
 export interface HostCategoriesStepProps {
-  selectedCategories: ActivityCategory[];
+  selectedCategories: ListingCategory[];
   otherSelected: boolean;
   customCategoryText: string;
-  onToggleCategory: (category: ActivityCategory) => void;
+  onToggleCategory: (category: ListingCategory) => void;
   onToggleOther: () => void;
   onChangeCustomCategoryText: (value: string) => void;
   onFinish: () => void;
 }
 
-const HOST_CATEGORY_DESCRIPTIONS: Record<ActivityCategory, string> = {
+const HOST_CATEGORY_DESCRIPTIONS: Record<ListingCategory, string> = {
   Craft: 'Pottery, tufting & making',
   Food: 'Cooking classes & tastings',
   Culture: 'Guided walks & heritage',

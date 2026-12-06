@@ -1,7 +1,5 @@
 import {
-  createContext,
   useCallback,
-  useContext,
   useEffect,
   useMemo,
   useRef,
@@ -12,18 +10,17 @@ import {
   ALL_CATEGORIES,
   DISCOVER_DATES,
   getPresetPhotoForCategory,
-} from '../data/activities';
+} from '../data/listings';
 import { fetchPublishedListings } from '../services/listingsService';
-import { useAuth, type ProfileDbPatch } from './AuthContext';
+import { useAuth, type ProfileDbPatch } from './auth';
 import type {
-  Activity,
-  ActivityCategory,
-  ActivityImage,
+  ListingCategory,
+  ListingImage,
   AddWalkInGuestInput,
   Booking,
   BudgetTier,
   CreateBookingInput,
-  CreateHostWorkshopInput,
+  CreateHostListingInput,
   DurationBucket,
   HostOnboardingInput,
   Listing,
@@ -33,219 +30,17 @@ import type {
   UserProfile,
   UserRole,
 } from '../types';
-
-export const FAVORITE_NEIGHBORHOODS: string[] = [
-  'Ari',
-  'Phrom Phong',
-  'Thonglor',
-  'Sathorn',
-  'Talad Noi',
-  'Bang Krachao',
-  'Saphan Khwai',
-  'Phra Nakhon',
-];
-
-export function parseCustomCategories(raw: string): string[] {
-  const seen = new Set<string>();
-  const result: string[] = [];
-  for (const part of raw.split(',')) {
-    const trimmed = part.trim();
-    if (!trimmed) continue;
-    const key = trimmed.toLowerCase();
-    if (seen.has(key)) continue;
-    seen.add(key);
-    result.push(trimmed);
-  }
-  return result;
-}
-
-function sanitizeCustomCategories(raw: unknown): string[] | undefined {
-  if (!Array.isArray(raw)) return undefined;
-  const seen = new Set<string>();
-  const cleaned: string[] = [];
-  for (const item of raw) {
-    if (typeof item !== 'string') continue;
-    const trimmed = item.trim();
-    if (!trimmed) continue;
-    const key = trimmed.toLowerCase();
-    if (seen.has(key)) continue;
-    seen.add(key);
-    cleaned.push(trimmed);
-  }
-  return cleaned.length > 0 ? cleaned : undefined;
-}
-
-export interface PersonalizationScore {
-  score: number;
-  matchedInterest: boolean;
-  matchedArea: boolean;
-}
-
-export function getPersonalizationScore(
-  activity: Activity,
-  profile: UserProfile
-): PersonalizationScore {
-  const matchedPresetInterest = Array.isArray(profile.interests)
-    ? profile.interests.includes(activity.category)
-    : false;
-
-  const customLabelNorm =
-    activity.customCategoryLabel?.trim().toLowerCase() ?? '';
-  const titleNorm = activity.title.trim().toLowerCase();
-  const taglineNorm = activity.tagline.trim().toLowerCase();
-
-  const matchedCustomInterest =
-    Array.isArray(profile.customCategories) &&
-    profile.customCategories.length > 0 &&
-    profile.customCategories.some((rawCustom) => {
-      const customNorm = rawCustom.trim().toLowerCase();
-      if (!customNorm) return false;
-      if (
-        customLabelNorm &&
-        (customLabelNorm.includes(customNorm) ||
-          customNorm.includes(customLabelNorm))
-      ) {
-        return true;
-      }
-      if (activity.category === 'Other') {
-        return (
-          titleNorm.includes(customNorm) || taglineNorm.includes(customNorm)
-        );
-      }
-      return false;
-    });
-
-  const matchedInterest = matchedPresetInterest || matchedCustomInterest;
-
-  const activityArea = activity.neighborhood.trim().toLowerCase();
-  const matchedArea = Array.isArray(profile.savedAreas)
-    ? profile.savedAreas.some((area) => {
-        const areaNorm = area.trim().toLowerCase();
-        return (
-          areaNorm.length > 0 &&
-          (areaNorm === activityArea || activityArea.includes(areaNorm))
-        );
-      })
-    : false;
-
-  const score = (matchedInterest ? 2 : 0) + (matchedArea ? 1 : 0);
-  return { score, matchedInterest, matchedArea };
-}
-
-const STORAGE_KEY = 'goooodstuff_poc_v1';
-
-interface PersistedState {
-  bookings: Booking[];
-  savedSlugs: string[];
-  profile: UserProfile;
-  hostWorkshops: Activity[];
-  hostPromptPayQr: PromptPayQrConfig | null;
-}
-
-const DEFAULT_PROFILE: UserProfile = {
-  name: 'Panisara',
-  tagline: 'Bangkok · Curious explorer',
-  email: 'panisara@example.com',
-  phone: '+66 81 234 5678',
-  role: 'explorer',
-  isAuthenticated: false,
-  interests: ['Craft', 'Food', 'Wellness'],
-  savedAreas: ['Ari', 'Phrom Phong', 'Thonglor'],
-  onboardingCompleted: false,
-};
-
-const DEFAULT_STATE: PersistedState = {
-  bookings: [],
-  savedSlugs: [],
-  profile: DEFAULT_PROFILE,
-  hostWorkshops: [],
-  hostPromptPayQr: null,
-};
-
-export function sanitizePromptPayQr(
-  raw: unknown
-): PromptPayQrConfig | undefined {
-  if (!raw || typeof raw !== 'object') return undefined;
-  const candidate = raw as Partial<PromptPayQrConfig>;
-  const qrImageUrl =
-    typeof candidate.qrImageUrl === 'string'
-      ? candidate.qrImageUrl.trim()
-      : '';
-  if (!qrImageUrl) return undefined;
-  const accountName =
-    typeof candidate.accountName === 'string' && candidate.accountName.trim()
-      ? candidate.accountName.trim()
-      : undefined;
-  const promptPayId =
-    typeof candidate.promptPayId === 'string' && candidate.promptPayId.trim()
-      ? candidate.promptPayId.trim()
-      : undefined;
-  return {
-    qrImageUrl,
-    ...(accountName ? { accountName } : {}),
-    ...(promptPayId ? { promptPayId } : {}),
-  };
-}
+import {
+  DEFAULT_PROFILE,
+  loadInitialState,
+  sanitizeCustomCategories,
+  sanitizePromptPayQr,
+  STORAGE_KEY,
+  type PersistedState,
+} from './persistedState';
+import { AppStoreContext, type AppStoreContextValue } from './appStore';
 
 const WEEKDAYS_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-
-export function loadInitialState(): PersistedState {
-  if (typeof window === 'undefined') return DEFAULT_STATE;
-  try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) return DEFAULT_STATE;
-    const parsed = JSON.parse(raw) as Partial<PersistedState>;
-    const rawProfile =
-      parsed.profile && typeof parsed.profile === 'object'
-        ? (parsed.profile as Partial<UserProfile>)
-        : {};
-    const role: UserRole = rawProfile.role === 'host' ? 'host' : 'explorer';
-    const contact =
-      typeof rawProfile.contact === 'string' && rawProfile.contact.trim()
-        ? rawProfile.contact.trim()
-        : undefined;
-    const studioName =
-      typeof rawProfile.studioName === 'string' && rawProfile.studioName.trim()
-        ? rawProfile.studioName.trim()
-        : undefined;
-    const hostBio =
-      typeof rawProfile.hostBio === 'string' && rawProfile.hostBio.trim()
-        ? rawProfile.hostBio.trim()
-        : undefined;
-    const customCategories = sanitizeCustomCategories(
-      rawProfile.customCategories
-    );
-
-    return {
-      bookings: Array.isArray(parsed.bookings) ? parsed.bookings : [],
-      savedSlugs: Array.isArray(parsed.savedSlugs) ? parsed.savedSlugs : [],
-      profile: {
-        ...DEFAULT_PROFILE,
-        ...rawProfile,
-        role,
-        isAuthenticated: Boolean(rawProfile.isAuthenticated),
-        ...(contact ? { contact } : { contact: undefined }),
-        ...(studioName ? { studioName } : { studioName: undefined }),
-        ...(hostBio ? { hostBio } : { hostBio: undefined }),
-        interests: Array.isArray(rawProfile.interests)
-          ? rawProfile.interests
-          : DEFAULT_PROFILE.interests,
-        ...(customCategories
-          ? { customCategories }
-          : { customCategories: undefined }),
-        savedAreas: Array.isArray(rawProfile.savedAreas)
-          ? rawProfile.savedAreas
-          : DEFAULT_PROFILE.savedAreas,
-      },
-      hostWorkshops: Array.isArray(parsed.hostWorkshops)
-        ? parsed.hostWorkshops
-        : [],
-      hostPromptPayQr: sanitizePromptPayQr(parsed.hostPromptPayQr) ?? null,
-    };
-  } catch {
-    return DEFAULT_STATE;
-  }
-}
 
 function generateTicketCode(): string {
   const num = Math.floor(10000 + Math.random() * 90000);
@@ -271,13 +66,13 @@ function slugifyTitle(title: string): string {
 
 function generateUniqueSlug(
   title: string,
-  existingWorkshops: Activity[],
+  existingListings: Listing[],
   publicListings: Listing[] = []
 ): string {
   const base = slugifyTitle(title);
   const taken = new Set<string>([
     ...publicListings.map((a) => a.slug),
-    ...existingWorkshops.map((w) => w.slug),
+    ...existingListings.map((w) => w.slug),
   ]);
   if (!taken.has(base)) return base;
 
@@ -316,7 +111,7 @@ function computeTimeOfDay(timeStr: string): TimeOfDay {
   return 'Evening';
 }
 
-function formatNextSlotLabel(dateIso: string, timeStr: string): string {
+function formatNextSessionLabel(dateIso: string, timeStr: string): string {
   const parts = dateIso.split('-').map(Number);
   if (parts.length === 3 && !parts.some((n) => Number.isNaN(n))) {
     const d = new Date(parts[0], parts[1] - 1, parts[2]);
@@ -325,11 +120,11 @@ function formatNextSlotLabel(dateIso: string, timeStr: string): string {
   return timeStr;
 }
 
-function normalizeSlots(
-  rawSlots: Record<string, string[]>
+function normalizeSessionTimes(
+  rawSessionTimes: Record<string, string[]>
 ): Record<string, string[]> {
   const cleaned: Record<string, string[]> = {};
-  for (const [dateIso, times] of Object.entries(rawSlots)) {
+  for (const [dateIso, times] of Object.entries(rawSessionTimes)) {
     if (!dateIso || !Array.isArray(times)) continue;
     const validTimes = Array.from(
       new Set(times.map((t) => t.trim()).filter(Boolean))
@@ -346,28 +141,28 @@ function normalizeSlots(
 }
 
 function getFallbackImageForCategory(
-  category: ActivityCategory,
+  category: ListingCategory,
   title: string
-): ActivityImage {
+): ListingImage {
   return getPresetPhotoForCategory(category, title);
 }
 
-function buildHostWorkshopActivity(
+function buildHostListing(
   slug: string,
-  input: CreateHostWorkshopInput,
-  existing?: Activity
-): Activity {
+  input: CreateHostListingInput,
+  existing?: Listing
+): Listing {
   const cleanTitle = input.title.trim() || 'Untitled Workshop';
   const cleanPrice = Math.max(0, Math.round(input.price));
   const cleanDuration = Math.max(0.5, input.durationHours || 2);
   const cleanMaxGroup = Math.max(1, Math.round(input.maxGroupSize || 8));
-  const cleanSlots = normalizeSlots(input.slots);
-  const sortedDates = Object.keys(cleanSlots).sort();
+  const cleanSessionTimes = normalizeSessionTimes(input.slots);
+  const sortedDates = Object.keys(cleanSessionTimes).sort();
   const defaultDate = sortedDates[0] ?? DISCOVER_DATES[0]?.iso ?? '2026-08-20';
-  const defaultTime = cleanSlots[defaultDate]?.[0] ?? '14:00';
+  const defaultTime = cleanSessionTimes[defaultDate]?.[0] ?? '14:00';
 
   const validImages = input.images.filter((img) => img.url && img.url.trim());
-  const images: ActivityImage[] =
+  const images: ListingImage[] =
     validImages.length > 0
       ? validImages
       : [getFallbackImageForCategory(input.category, cleanTitle)];
@@ -381,7 +176,7 @@ function buildHostWorkshopActivity(
     y: Math.max(5, Math.min(95, input.mapPos?.y ?? 50)),
   };
 
-  // Keep newly created workshops close (0.7–1.3 km) so they match "Near me".
+  // Keep newly created listings close (0.7–1.3 km) so they match "Near me".
   const distanceKm = Number(
     (
       0.7 +
@@ -430,10 +225,10 @@ function buildHostWorkshopActivity(
     reviewCount: existing?.reviewCount ?? 0,
     distanceKm,
     timeOfDay: computeTimeOfDay(defaultTime),
-    nextSlotLabel: formatNextSlotLabel(defaultDate, defaultTime),
+    nextSlotLabel: formatNextSessionLabel(defaultDate, defaultTime),
     defaultDate,
     defaultTime,
-    slots: cleanSlots,
+    slots: cleanSessionTimes,
     mapPos,
     images,
     about: {
@@ -457,46 +252,6 @@ function buildHostWorkshopActivity(
     promptPayQr: sanitizePromptPayQr(input.promptPayQr),
   };
 }
-
-export interface AppStoreContextValue {
-  bookings: Booking[];
-  savedSlugs: string[];
-  profile: UserProfile;
-  hostWorkshops: Activity[];
-  publishedHostWorkshops: Activity[];
-  allActivities: Activity[];
-  listingsLoading: boolean;
-  listingsError: string | null;
-  refreshPublicListings: () => Promise<void>;
-  hostPromptPayQr: PromptPayQrConfig | null;
-  toast: string | null;
-  getActivity: (slug: string | undefined) => Activity | undefined;
-  toggleSave: (slug: string) => boolean;
-  isSaved: (slug: string) => boolean;
-  createBooking: (data: CreateBookingInput) => Booking;
-  cancelBooking: (id: string) => void;
-  checkInBooking: (id: string) => void;
-  getBookingById: (id: string | undefined) => Booking | undefined;
-  getBookingsForActivity: (slug: string) => Booking[];
-  createHostWorkshop: (input: CreateHostWorkshopInput) => Activity;
-  updateHostWorkshop: (
-    slug: string,
-    input: CreateHostWorkshopInput
-  ) => Activity | undefined;
-  toggleHostWorkshopStatus: (slug: string) => void;
-  deleteHostWorkshop: (slug: string) => void;
-  addWalkInGuest: (input: AddWalkInGuestInput) => Booking;
-  setHostPromptPayQr: (config: PromptPayQrConfig | null) => void;
-  updateProfile: (patch: Partial<UserProfile>) => void;
-  completeSignUpOnboarding: (input: SignUpOnboardingInput) => void;
-  completeHostOnboarding: (input: HostOnboardingInput) => void;
-  loginUser: (contact?: string) => void;
-  signOut: () => void;
-  showToast: (msg: string) => void;
-  clearToast: () => void;
-}
-
-const AppStoreContext = createContext<AppStoreContextValue | null>(null);
 
 export function AppStoreProvider({ children }: { children: ReactNode }) {
   const {
@@ -599,7 +354,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
 
     const validCategories = new Set<string>(ALL_CATEGORIES);
     const hydratedInterests = (dbProfile.interests ?? []).filter(
-      (item): item is ActivityCategory => validCategories.has(item)
+      (item): item is ListingCategory => validCategories.has(item)
     );
     const hydratedCustom = sanitizeCustomCategories(dbProfile.custom_categories);
     const hydratedAreas = Array.isArray(dbProfile.favorite_neighborhoods)
@@ -623,7 +378,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
           dbContact && /^[+\d]/.test(dbContact) ? dbContact : prev.profile.phone,
         contact: dbContact ?? (dbEmail || undefined),
         isAdmin: Boolean(dbProfile.is_admin),
-        role: dbStudio ? 'host' : 'explorer',
+        role: dbStudio ? 'host' : 'guest',
         studioId: dbStudio?.id,
         studioName: dbStudio?.name,
         hostBio: dbStudio?.bio || undefined,
@@ -660,19 +415,19 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  const publishedHostWorkshops = useMemo(
+  const publishedHostListings = useMemo(
     () => state.hostWorkshops.filter((w) => w.status !== 'paused'),
     [state.hostWorkshops]
   );
 
   // When Supabase is configured, public Discover loads 100% from Postgres (zero hardcoded samples).
-  const allActivities = useMemo(
-    () => (isSupabaseConfigured ? publicListings : publishedHostWorkshops),
-    [isSupabaseConfigured, publicListings, publishedHostWorkshops]
+  const allListings = useMemo(
+    () => (isSupabaseConfigured ? publicListings : publishedHostListings),
+    [isSupabaseConfigured, publicListings, publishedHostListings]
   );
 
-  const getActivity = useCallback(
-    (slug: string | undefined): Activity | undefined => {
+  const getListing = useCallback(
+    (slug: string | undefined): Listing | undefined => {
       if (!slug) return undefined;
       if (isSupabaseConfigured) {
         return (
@@ -705,15 +460,8 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
 
   const createBooking = useCallback((data: CreateBookingInput): Booking => {
     const fallbackName = stateRef.current.profile.name || 'Guest';
-    const paymentMethod = data.paymentMethod === 'card' ? 'card' : 'promptpay';
-    const cardLast4 =
-      paymentMethod === 'card'
-        ? data.cardLast4?.replace(/\D/g, '').slice(-4) || undefined
-        : undefined;
     const newBooking: Booking = {
       ...data,
-      paymentMethod,
-      cardLast4,
       guestName: data.guestName?.trim() || fallbackName,
       guestContact:
         data.guestContact?.trim() ||
@@ -767,7 +515,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     [state.bookings]
   );
 
-  const getBookingsForActivity = useCallback(
+  const getBookingsForListing = useCallback(
     (slug: string): Booking[] =>
       state.bookings
         .filter((b) => b.activitySlug === slug)
@@ -775,14 +523,14 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     [state.bookings]
   );
 
-  const createHostWorkshop = useCallback(
-    (input: CreateHostWorkshopInput): Activity => {
+  const createHostListing = useCallback(
+    (input: CreateHostListingInput): Listing => {
       const slug = generateUniqueSlug(
         input.title,
         stateRef.current.hostWorkshops,
         publicListingsRef.current
       );
-      const created = buildHostWorkshopActivity(slug, input);
+      const created = buildHostListing(slug, input);
       setState((prev) => ({
         ...prev,
         hostWorkshops: [created, ...prev.hostWorkshops],
@@ -797,13 +545,13 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     [showToast]
   );
 
-  const updateHostWorkshop = useCallback(
-    (slug: string, input: CreateHostWorkshopInput): Activity | undefined => {
+  const updateHostListing = useCallback(
+    (slug: string, input: CreateHostListingInput): Listing | undefined => {
       const existing = stateRef.current.hostWorkshops.find(
         (w) => w.slug === slug
       );
       if (!existing) return undefined;
-      const updated = buildHostWorkshopActivity(slug, input, existing);
+      const updated = buildHostListing(slug, input, existing);
       setState((prev) => ({
         ...prev,
         hostWorkshops: prev.hostWorkshops.map((w) =>
@@ -816,7 +564,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     [showToast]
   );
 
-  const toggleHostWorkshopStatus = useCallback(
+  const toggleHostListingStatus = useCallback(
     (slug: string) => {
       const target = stateRef.current.hostWorkshops.find(
         (w) => w.slug === slug
@@ -838,7 +586,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     [showToast]
   );
 
-  const deleteHostWorkshop = useCallback(
+  const deleteHostListing = useCallback(
     (slug: string) => {
       setState((prev) => ({
         ...prev,
@@ -852,7 +600,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
 
   const addWalkInGuest = useCallback(
     (input: AddWalkInGuestInput): Booking => {
-      const activity =
+      const listing =
         publicListingsRef.current.find((l) => l.slug === input.activitySlug) ??
         stateRef.current.hostWorkshops.find(
           (w) => w.slug === input.activitySlug
@@ -860,14 +608,14 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
 
       const rawAdults = Math.max(0, Math.round(input.adults));
       const rawYouths =
-        activity && !activity.youthAllowed
+        listing && !listing.youthAllowed
           ? 0
           : Math.max(0, Math.round(input.youth));
       const adults = rawAdults + rawYouths === 0 ? 1 : rawAdults;
       const youths = rawYouths;
 
-      const unitAdultPrice = activity?.price ?? 0;
-      const unitYouthPrice = activity?.youthPrice ?? unitAdultPrice;
+      const unitAdultPrice = listing?.price ?? 0;
+      const unitYouthPrice = listing?.youthPrice ?? unitAdultPrice;
       const totalPrice = adults * unitAdultPrice + youths * unitYouthPrice;
       const guestName = input.guestName.trim() || 'Walk-in Guest';
       const guestContact = input.guestContact?.trim() || undefined;
@@ -879,19 +627,19 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
         id: generateBookingId(),
         ticketCode: generateTicketCode(),
         activitySlug: input.activitySlug,
-        activityTitle: activity?.title ?? input.activitySlug,
-        activityImage: activity?.images[0]?.url ?? '',
-        category: activity?.category ?? 'Craft',
+        activityTitle: listing?.title ?? input.activitySlug,
+        activityImage: listing?.images[0]?.url ?? '',
+        category: listing?.category ?? 'Craft',
         customCategoryLabel:
-          activity?.category === 'Other'
-            ? activity.customCategoryLabel?.trim() || undefined
+          listing?.category === 'Other'
+            ? listing.customCategoryLabel?.trim() || undefined
             : undefined,
-        neighborhood: activity?.neighborhood ?? 'Bangkok',
-        meetingPoint: activity?.meetingPoint ?? 'Studio',
-        hostName: activity?.hostName ?? 'Host',
+        neighborhood: listing?.neighborhood ?? 'Bangkok',
+        meetingPoint: listing?.meetingPoint ?? 'Studio',
+        hostName: listing?.hostName ?? 'Host',
         date: input.dateIso,
         time: input.time,
-        durationLabel: activity?.durationLabel ?? '2 hrs',
+        durationLabel: listing?.durationLabel ?? '2 hrs',
         adults,
         youths,
         unitAdultPrice,
@@ -902,7 +650,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
         guestNote,
         notes: guestNote,
         isWalkIn: true,
-        paymentMethod: 'promptpay',
+        paymentMethod: 'walk_in',
         status: checkedIn ? 'completed' : 'upcoming',
         checkedIn,
         checkedInAt: checkedIn ? nowIso : undefined,
@@ -985,7 +733,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       const prevProfile = stateRef.current.profile;
       const cleanName = input.name.trim() || prevProfile.name || DEFAULT_PROFILE.name;
       const cleanContact = input.contact.trim();
-      const role: UserRole = input.role === 'host' ? 'host' : 'explorer';
+      const role: UserRole = input.role === 'host' ? 'host' : 'guest';
       const tagline =
         role === 'host'
           ? 'Bangkok · Workshop host'
@@ -1181,26 +929,26 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       bookings: state.bookings,
       savedSlugs: state.savedSlugs,
       profile: state.profile,
-      hostWorkshops: state.hostWorkshops,
-      publishedHostWorkshops,
-      allActivities,
+      hostListings: state.hostWorkshops,
+      publishedHostListings,
+      allListings,
       listingsLoading,
       listingsError,
       refreshPublicListings,
       hostPromptPayQr: state.hostPromptPayQr,
       toast,
-      getActivity,
+      getListing,
       toggleSave,
       isSaved,
       createBooking,
       cancelBooking,
       checkInBooking,
       getBookingById,
-      getBookingsForActivity,
-      createHostWorkshop,
-      updateHostWorkshop,
-      toggleHostWorkshopStatus,
-      deleteHostWorkshop,
+      getBookingsForListing,
+      createHostListing,
+      updateHostListing,
+      toggleHostListingStatus,
+      deleteHostListing,
       addWalkInGuest,
       setHostPromptPayQr,
       updateProfile,
@@ -1216,25 +964,25 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       state.savedSlugs,
       state.profile,
       state.hostWorkshops,
-      publishedHostWorkshops,
-      allActivities,
+      publishedHostListings,
+      allListings,
       listingsLoading,
       listingsError,
       refreshPublicListings,
       state.hostPromptPayQr,
       toast,
-      getActivity,
+      getListing,
       toggleSave,
       isSaved,
       createBooking,
       cancelBooking,
       checkInBooking,
       getBookingById,
-      getBookingsForActivity,
-      createHostWorkshop,
-      updateHostWorkshop,
-      toggleHostWorkshopStatus,
-      deleteHostWorkshop,
+      getBookingsForListing,
+      createHostListing,
+      updateHostListing,
+      toggleHostListingStatus,
+      deleteHostListing,
       addWalkInGuest,
       setHostPromptPayQr,
       updateProfile,
@@ -1254,10 +1002,3 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   );
 }
 
-export function useAppStore(): AppStoreContextValue {
-  const ctx = useContext(AppStoreContext);
-  if (!ctx) {
-    throw new Error('useAppStore must be used within an AppStoreProvider');
-  }
-  return ctx;
-}

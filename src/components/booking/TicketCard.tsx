@@ -14,14 +14,15 @@ import type { Booking } from '../../types';
 import {
   formatDateShort,
   formatPrice,
-} from '../../data/activities';
-import { getActivityCategoryLabel } from '../CategoryIcon';
+} from '../../data/listings';
+import { getListingCategoryLabel } from '../../utils/category';
 import {
   formatBookingPaymentLabel,
   getBookingStatusDisplay,
   isLiveBooking,
   type LiveBooking,
 } from '../../services/bookingsService';
+import { formatParticipantsSummary } from '../../utils/booking';
 
 interface TicketCardProps {
   booking: Booking | LiveBooking;
@@ -94,17 +95,6 @@ function buildQrMatrix(seedStr: string): boolean[][] {
   }
 
   return grid;
-}
-
-export function formatParticipantsSummary(adults: number, youths: number): string {
-  const parts: string[] = [];
-  if (adults > 0) {
-    parts.push(`${adults} ${adults === 1 ? 'Adult' : 'Adults'}`);
-  }
-  if (youths > 0) {
-    parts.push(`${youths} ${youths === 1 ? 'Youth' : 'Youths'}`);
-  }
-  return parts.join(', ') || '1 Adult';
 }
 
 export function TicketCard({ booking }: TicketCardProps) {
@@ -187,7 +177,7 @@ export function TicketCard({ booking }: TicketCardProps) {
             />
             <div className="min-w-0 flex-1">
               <p className="text-[11px] font-bold uppercase tracking-[0.1em] text-ink/65">
-                {getActivityCategoryLabel(booking)} · {booking.neighborhood}
+                {getListingCategoryLabel(booking)} · {booking.neighborhood}
               </p>
               <h2 className="gs-title mt-0.5 text-[25px] leading-[1.05] text-ink">
                 {booking.activityTitle}

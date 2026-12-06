@@ -1,13 +1,13 @@
 import { ArrowRight, MapPin, Sparkles } from 'lucide-react';
 import { CatOnHillIllustration, GooodStuffLogo } from '../Brand';
 import { CategoryIcon } from '../CategoryIcon';
-import type { ActivityCategory, UserRole } from '../../types';
+import type { ListingCategory, UserRole } from '../../types';
 
 export interface CelebrationStepProps {
   name: string;
   role: UserRole;
   studioName?: string;
-  interests: ActivityCategory[];
+  interests: ListingCategory[];
   customCategories?: string[];
   savedAreas: string[];
   onPrimaryAction: () => void;
@@ -16,7 +16,7 @@ export interface CelebrationStepProps {
 }
 
 type SummaryPill =
-  | { kind: 'interest'; label: ActivityCategory }
+  | { kind: 'interest'; label: ListingCategory }
   | { kind: 'custom'; label: string }
   | { kind: 'area'; label: string };
 

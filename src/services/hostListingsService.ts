@@ -2,7 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import {
   extractBangkokDateAndTime,
   formatDateShort,
-} from '../data/activities';
+} from '../data/listings';
 import { supabase as defaultSupabase, type StudioRow } from '../lib/supabase';
 import {
   mapDbListingToListing,
@@ -10,9 +10,9 @@ import {
   type DbSessionRow,
 } from './listingsService';
 import type {
-  ActivityAbout,
-  ActivityCategory,
-  ActivityImage,
+  ListingAbout,
+  ListingCategory,
+  ListingImage,
   CancellationPolicy,
   Listing,
   ListingStatus,
@@ -38,7 +38,7 @@ export interface HostListingInput {
   slug?: string;
   title: string;
   tagline?: string;
-  category: ActivityCategory;
+  category: ListingCategory;
   customCategoryLabel?: string;
   neighborhood: string;
   meetingPoint: string;
@@ -51,8 +51,8 @@ export interface HostListingInput {
   durationHours: number;
   maxGroupSize: number;
   cancellationPolicy: CancellationPolicy;
-  images: ActivityImage[];
-  about: ActivityAbout;
+  images: ListingImage[];
+  about: ListingAbout;
   promptPayQr?: PromptPayQrConfig | null;
   status: ListingStatus;
   slots?: Record<string, string[]>;
@@ -336,8 +336,8 @@ function slugifyListingTitle(title: string): string {
   return base || `listing-${randomShortHex(6)}`;
 }
 
-export function buildSessionRangesFromSlots(
-  slots: Record<string, string[]>,
+export function buildSessionRangesFromSessionTimes(
+  sessionTimes: Record<string, string[]>,
   durationHours: number,
   capacity: number
 ): HostSessionInput[] {
@@ -347,9 +347,9 @@ export function buildSessionRangesFromSlots(
   const results: HostSessionInput[] = [];
   const seenKeys = new Set<string>();
 
-  const sortedDates = Object.keys(slots).sort();
+  const sortedDates = Object.keys(sessionTimes).sort();
   for (const dateIso of sortedDates) {
-    const times = Array.isArray(slots[dateIso]) ? [...slots[dateIso]].sort() : [];
+    const times = Array.isArray(sessionTimes[dateIso]) ? [...sessionTimes[dateIso]].sort() : [];
     for (const rawTime of times) {
       const time = rawTime.trim();
       if (!/^\d{4}-\d{2}-\d{2}$/.test(dateIso) || !/^\d{2}:\d{2}$/.test(time)) {
@@ -390,7 +390,7 @@ function normalizeDesiredSessions(input: HostListingInput): HostSessionInput[] {
   }
 
   if (input.slots) {
-    return buildSessionRangesFromSlots(
+    return buildSessionRangesFromSessionTimes(
       input.slots,
       input.durationHours,
       input.maxGroupSize
@@ -401,10 +401,10 @@ function normalizeDesiredSessions(input: HostListingInput): HostSessionInput[] {
 }
 
 async function resolveImagesForStorage(
-  images: ActivityImage[],
+  images: ListingImage[],
   options?: HostListingServiceOptions
-): Promise<{ images: ActivityImage[]; error: string | null }> {
-  const resolved: ActivityImage[] = [];
+): Promise<{ images: ListingImage[]; error: string | null }> {
+  const resolved: ListingImage[] = [];
   for (let i = 0; i < images.length; i++) {
     const img = images[i];
     const trimmedUrl = img.url?.trim() ?? '';
@@ -481,7 +481,7 @@ async function resolvePromptPayQrForStorage(
 
 function buildListingDbPayload(
   input: HostListingInput,
-  images: ActivityImage[],
+  images: ListingImage[],
   promptPayQr: PromptPayQrConfig | null
 ) {
   const cleanTitle = input.title.trim();
@@ -823,12 +823,12 @@ export async function updateListingWithSessions(
   const desiredSessions = normalizeDesiredSessions(input);
 
   const existingById = new Map<string, DbSessionRow>();
-  const existingBySlotKey = new Map<string, DbSessionRow>();
+  const existingBySessionTimeKey = new Map<string, DbSessionRow>();
   for (const row of existingSessions) {
     existingById.set(row.id, row);
     if (row.status !== 'cancelled') {
       const { dateIso, time } = extractBangkokDateAndTime(row.starts_at);
-      existingBySlotKey.set(`${dateIso}|${time}`, row);
+      existingBySessionTimeKey.set(`${dateIso}|${time}`, row);
     }
   }
 
@@ -842,9 +842,9 @@ export async function updateListingWithSessions(
       matched = existingById.get(desired.id);
     } else {
       const { dateIso, time } = extractBangkokDateAndTime(desired.startsAt);
-      const bySlot = existingBySlotKey.get(`${dateIso}|${time}`);
-      if (bySlot && !matchedIds.has(bySlot.id)) {
-        matched = bySlot;
+      const bySessionTime = existingBySessionTimeKey.get(`${dateIso}|${time}`);
+      if (bySessionTime && !matchedIds.has(bySessionTime.id)) {
+        matched = bySessionTime;
       }
     }
 

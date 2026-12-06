@@ -7,12 +7,12 @@ import {
   formatCancellationPolicyLabel,
   formatSessionBadge,
   getPresetPhotoForCategory,
-} from '../data/activities';
+} from '../data/listings';
 import type {
-  ActivityAbout,
-  ActivityAboutStep,
-  ActivityCategory,
-  ActivityImage,
+  ListingAbout,
+  ListingAboutStep,
+  ListingCategory,
+  ListingImage,
   BudgetTier,
   CancellationPolicy,
   DurationBucket,
@@ -22,7 +22,7 @@ import type {
   SessionStatus,
   StudioVerificationStatus,
   TimeOfDay,
-  WorkshopStatus,
+  ListingStatus,
 } from '../types';
 
 export interface DbStudioSummary {
@@ -70,7 +70,7 @@ export interface DbListingRow {
   promptpay_qr_url: string | null;
   promptpay_account_name: string | null;
   promptpay_id: string | null;
-  status: WorkshopStatus;
+  status: ListingStatus;
   rating_avg: number | string;
   review_count: number;
   created_at: string;
@@ -95,9 +95,9 @@ const NEIGHBORHOOD_META: Record<
   'phra nakhon': { mapPos: { x: 18, y: 74 }, distanceKm: 4.8 },
 };
 
-function resolveCategory(raw: string): ActivityCategory {
+function resolveCategory(raw: string): ListingCategory {
   if (VALID_CATEGORIES.has(raw)) {
-    return raw as ActivityCategory;
+    return raw as ListingCategory;
   }
   return 'Other';
 }
@@ -166,11 +166,11 @@ function resolveImageUrl(rawUrl: string): string {
 
 function parseImages(
   raw: unknown,
-  category: ActivityCategory,
+  category: ListingCategory,
   title: string
-): ActivityImage[] {
+): ListingImage[] {
   if (Array.isArray(raw)) {
-    const parsed: ActivityImage[] = [];
+    const parsed: ListingImage[] = [];
     for (const item of raw) {
       if (!item || typeof item !== 'object') continue;
       const obj = item as Record<string, unknown>;
@@ -195,7 +195,7 @@ function parseImages(
 function parseAbout(
   raw: unknown,
   fallbackIntro: string
-): ActivityAbout {
+): ListingAbout {
   const obj =
     raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
 
@@ -204,7 +204,7 @@ function parseAbout(
       ? obj.intro.trim()
       : fallbackIntro;
 
-  const steps: ActivityAboutStep[] = Array.isArray(obj.steps)
+  const steps: ListingAboutStep[] = Array.isArray(obj.steps)
     ? obj.steps
         .filter((s): s is Record<string, unknown> => Boolean(s && typeof s === 'object'))
         .map((s) => ({
@@ -302,18 +302,18 @@ export function mapDbListingToListing(
     .map(mapDbSession)
     .sort((a, b) => a.startsAt.localeCompare(b.startsAt));
 
-  const slots: Record<string, string[]> = {};
+  const sessionTimes: Record<string, string[]> = {};
   for (const session of upcomingSessions) {
     if (session.status !== 'open' || session.remainingSeats <= 0) continue;
-    if (!slots[session.dateIso]) {
-      slots[session.dateIso] = [];
+    if (!sessionTimes[session.dateIso]) {
+      sessionTimes[session.dateIso] = [];
     }
-    if (!slots[session.dateIso].includes(session.startTime)) {
-      slots[session.dateIso].push(session.startTime);
+    if (!sessionTimes[session.dateIso].includes(session.startTime)) {
+      sessionTimes[session.dateIso].push(session.startTime);
     }
   }
-  for (const dateKey of Object.keys(slots)) {
-    slots[dateKey].sort();
+  for (const dateKey of Object.keys(sessionTimes)) {
+    sessionTimes[dateKey].sort();
   }
 
   const nextOpenSession = upcomingSessions.find(
@@ -323,7 +323,7 @@ export function mapDbListingToListing(
   const defaultDate =
     nextSession?.dateIso ?? DISCOVER_DATES[0]?.iso ?? '2026-12-07';
   const defaultTime = nextSession?.startTime ?? '14:00';
-  const nextSlotLabel = nextSession
+  const nextSessionLabel = nextSession
     ? formatSessionBadge(nextSession.dateIso, nextSession.startTime)
     : 'Dates TBA';
 
@@ -386,10 +386,10 @@ export function mapDbListingToListing(
     reviewCount,
     distanceKm,
     timeOfDay: computeTimeOfDay(defaultTime),
-    nextSlotLabel,
+    nextSlotLabel: nextSessionLabel,
     defaultDate,
     defaultTime,
-    slots,
+    slots: sessionTimes,
     sessions: upcomingSessions,
     nextSession,
     remainingSeats,

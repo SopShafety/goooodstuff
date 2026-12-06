@@ -11,8 +11,8 @@ import {
   Ticket,
   XCircle,
 } from 'lucide-react';
-import { useAppStore } from '../store/AppStoreContext';
-import { useAuth } from '../store/AuthContext';
+import { useAppStore } from '../store/appStore';
+import { useAuth } from '../store/auth';
 import {
   fetchBookingById,
   isLiveBooking,
@@ -24,7 +24,7 @@ import {
 } from '../services/cancellationService';
 import { TicketCard } from '../components/booking/TicketCard';
 import { CancelBookingModal } from '../components/booking/CancelBookingModal';
-import { createActivityNavState } from '../utils/navigation';
+import { createListingNavState } from '../utils/navigation';
 import type { Booking } from '../types';
 
 function resolveHeaderTitle(booking: Booking | LiveBooking): string {
@@ -286,7 +286,7 @@ export default function TicketConfirmationPage() {
             booking.activitySlug && (
               <Link
                 to={`/listings/${booking.activitySlug}`}
-                state={createActivityNavState('/bookings')}
+                state={createListingNavState('/bookings')}
                 className="gs-btn w-full gap-1.5 bg-brand px-6 text-brand-foreground shadow-sm hover:brightness-[0.97]"
               >
                 <Star size={15} aria-hidden="true" />
@@ -299,7 +299,7 @@ export default function TicketConfirmationPage() {
             booking.activitySlug && (
               <Link
                 to={`/listings/${booking.activitySlug}/book`}
-                state={createActivityNavState('/bookings')}
+                state={createListingNavState('/bookings')}
                 className="gs-btn w-full bg-brand px-6 text-brand-foreground shadow-sm hover:brightness-[0.97]"
               >
                 BOOK AGAIN
@@ -314,7 +314,7 @@ export default function TicketConfirmationPage() {
           {booking.activitySlug && (
             <Link
               to={`/listings/${booking.activitySlug}`}
-              state={createActivityNavState('/bookings')}
+              state={createListingNavState('/bookings')}
               className="gs-btn w-full border border-border bg-card px-6 text-foreground hover:bg-secondary"
             >
               <span>VIEW LISTING DETAILS</span>

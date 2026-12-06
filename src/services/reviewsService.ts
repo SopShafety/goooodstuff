@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
-import type { ActivityReview } from '../types';
+import type { ListingReview } from '../types';
 
 export interface DbReviewRow {
   id: string;
@@ -92,7 +92,7 @@ export function mapDbReviewRow(row: DbReviewRow): ListingReviewItem {
   };
 }
 
-export function toActivityReview(item: ListingReviewItem): ActivityReview {
+export function toListingReview(item: ListingReviewItem): ListingReview {
   return {
     id: item.id,
     author: item.reviewerName,

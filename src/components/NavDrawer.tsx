@@ -1,8 +1,8 @@
 import { useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { Compass, LogIn, LogOut, ShieldCheck, Store, Ticket, User, X } from 'lucide-react';
-import { useAppStore } from '../store/AppStoreContext';
-import { useAuth } from '../store/AuthContext';
+import { useAppStore } from '../store/appStore';
+import { useAuth } from '../store/auth';
 import { GooodStuffLogo } from './Brand';
 
 interface NavDrawerProps {
@@ -12,11 +12,11 @@ interface NavDrawerProps {
 
 export function NavDrawer({ open, onClose }: NavDrawerProps) {
   const { pathname } = useLocation();
-  const { bookings, hostWorkshops, profile, signOut } = useAppStore();
+  const { bookings, hostListings, profile, signOut } = useAppStore();
   const { isSupabaseConfigured, user, dbProfile } = useAuth();
 
   const upcomingCount = bookings.filter((b) => b.status === 'upcoming').length;
-  const hostWorkshopCount = hostWorkshops.length;
+  const hostListingCount = hostListings.length;
   const isHostActive = pathname === '/host' || pathname.startsWith('/host/');
   const isAdminActive = pathname === '/admin' || pathname.startsWith('/admin/');
   const isAdmin = Boolean(
@@ -148,7 +148,7 @@ export function NavDrawer({ open, onClose }: NavDrawerProps) {
                     <span>Host Studio</span>
                   </span>
                   <span className="flex items-center gap-1.5">
-                    {hostWorkshopCount > 0 && (
+                    {hostListingCount > 0 && (
                       <span
                         className={`inline-flex min-w-6 items-center justify-center rounded-full px-2 py-0.5 text-xs font-bold ${
                           isHostActive
@@ -156,7 +156,7 @@ export function NavDrawer({ open, onClose }: NavDrawerProps) {
                             : 'bg-brand/25 text-brand-foreground'
                         }`}
                       >
-                        {hostWorkshopCount}
+                        {hostListingCount}
                       </span>
                     )}
                     <span

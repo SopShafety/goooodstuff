@@ -1,4 +1,4 @@
-export type ActivityCategory =
+export type ListingCategory =
   | 'Craft'
   | 'Food'
   | 'Culture'
@@ -6,9 +6,6 @@ export type ActivityCategory =
   | 'Outdoor'
   | 'Social'
   | 'Other';
-
-export type ListingCategory = ActivityCategory;
-
 export type TimeOfDay = 'Morning' | 'Afternoon' | 'Evening';
 
 export type BudgetTier = '฿' | '฿฿' | '฿฿฿';
@@ -17,12 +14,9 @@ export type DurationBucket = 'Under 1 hr' | '1–2 hr' | '2+ hr';
 
 export type SortOption = 'for-you' | 'top-rated' | 'price-low' | 'soonest';
 
-export type UserRole = 'explorer' | 'host';
+export type UserRole = 'guest' | 'host';
 
-export type WorkshopStatus = 'published' | 'paused';
-
-export type ListingStatus = WorkshopStatus;
-
+export type ListingStatus = 'published' | 'paused';
 export type CancellationPolicy = 'free_24h' | 'non_refundable';
 
 export type SessionStatus = 'open' | 'full' | 'cancelled';
@@ -51,20 +45,18 @@ export interface PromptPayQrConfig {
   promptPayId?: string;
 }
 
-export interface ActivityImage {
+export interface ListingImage {
   url: string;
   alt: string;
   caption?: string;
 }
 
-export type ListingImage = ActivityImage;
-
-export interface PresetCoverPhoto extends ActivityImage {
+export interface PresetCoverPhoto extends ListingImage {
   key: string;
-  category: ActivityCategory;
+  category: ListingCategory;
 }
 
-export interface ActivityReview {
+export interface ListingReview {
   id: string;
   author: string;
   initials: string;
@@ -73,26 +65,20 @@ export interface ActivityReview {
   text: string;
 }
 
-export type ListingReview = ActivityReview;
-
-export interface ActivityAboutStep {
+export interface ListingAboutStep {
   title: string;
   description: string;
 }
 
-export type ListingAboutStep = ActivityAboutStep;
-
-export interface ActivityAbout {
+export interface ListingAbout {
   intro: string;
-  steps: ActivityAboutStep[];
+  steps: ListingAboutStep[];
   included: string[];
   takeHome?: string;
   goodToKnow: string[];
 }
 
-export type ListingAbout = ActivityAbout;
-
-export interface Activity {
+export interface Listing {
   /** Postgres UUID when loaded from Supabase */
   id?: string;
   /** Owning Studio UUID when loaded from Supabase */
@@ -100,7 +86,7 @@ export interface Activity {
   slug: string;
   title: string;
   tagline: string;
-  category: ActivityCategory;
+  category: ListingCategory;
   customCategoryLabel?: string;
   neighborhood: string;
   meetingPoint: string;
@@ -135,24 +121,25 @@ export interface Activity {
   remainingSeats?: number;
   /** Relative map coordinates in percent (0–100) for Bangkok map view */
   mapPos: { x: number; y: number };
-  images: ActivityImage[];
-  about: ActivityAbout;
-  reviews: ActivityReview[];
+  images: ListingImage[];
+  about: ListingAbout;
+  reviews: ListingReview[];
   cancellationPolicy: string;
   cancellationPolicyCode?: CancellationPolicy;
   level?: string;
   isHostCreated?: boolean;
-  status?: WorkshopStatus;
+  status?: ListingStatus;
   createdAt?: string;
   promptPayQr?: PromptPayQrConfig;
 }
 
-/** Canonical GLOSSARY.md alias for Activity */
-export type Listing = Activity;
+// My Bookings tab of a local Booking, not a Booking Status (see GLOSSARY.md)
+export type BookingTab = 'upcoming' | 'completed' | 'cancelled';
 
-export type BookingStatus = 'upcoming' | 'completed' | 'cancelled';
+export type PaymentMethod = 'promptpay' | 'free' | 'walk_in';
 
-export type PaymentMethod = 'promptpay' | 'card';
+// Old saved bookings can still hold these values (ADR 0001)
+export type LegacyPaymentMethod = 'card' | 'apple-pay' | 'paypal';
 
 export interface Booking {
   id: string;
@@ -160,7 +147,7 @@ export interface Booking {
   activitySlug: string;
   activityTitle: string;
   activityImage: string;
-  category: ActivityCategory;
+  category: ListingCategory;
   customCategoryLabel?: string;
   neighborhood: string;
   meetingPoint: string;
@@ -180,9 +167,9 @@ export interface Booking {
   notes?: string;
   guestNote?: string;
   isWalkIn?: boolean;
-  paymentMethod: PaymentMethod;
+  paymentMethod: PaymentMethod | LegacyPaymentMethod;
   cardLast4?: string;
-  status: BookingStatus;
+  status: BookingTab;
   checkedIn?: boolean;
   checkedInAt?: string;
   createdAt: string;
@@ -190,15 +177,24 @@ export interface Booking {
 
 export type CreateBookingInput = Omit<
   Booking,
-  'id' | 'ticketCode' | 'status' | 'createdAt' | 'checkedIn' | 'checkedInAt' | 'guestName'
+  | 'id'
+  | 'ticketCode'
+  | 'status'
+  | 'createdAt'
+  | 'checkedIn'
+  | 'checkedInAt'
+  | 'guestName'
+  | 'paymentMethod'
+  | 'cardLast4'
 > & {
   guestName?: string;
-  status?: BookingStatus;
+  paymentMethod: PaymentMethod;
+  status?: BookingTab;
 };
 
-export interface CreateHostWorkshopInput {
+export interface CreateHostListingInput {
   title: string;
-  category: ActivityCategory;
+  category: ListingCategory;
   customCategoryLabel?: string;
   hostName: string;
   hostBio?: string;
@@ -213,11 +209,11 @@ export interface CreateHostWorkshopInput {
   durationHours: number;
   maxGroupSize: number;
   mapPos: { x: number; y: number };
-  images: ActivityImage[];
+  images: ListingImage[];
   slots: Record<string, string[]>;
-  about: ActivityAbout;
+  about: ListingAbout;
   cancellationPolicy?: string;
-  status: WorkshopStatus;
+  status: ListingStatus;
   promptPayQr?: PromptPayQrConfig;
 }
 
@@ -236,7 +232,7 @@ export interface AddWalkInGuestInput {
 export interface FilterState {
   search: string;
   selectedDate: string | null;
-  categories: ActivityCategory[];
+  categories: ListingCategory[];
   timeOfDay: TimeOfDay[];
   budgetTiers: BudgetTier[];
   durationBuckets: DurationBucket[];
@@ -247,7 +243,7 @@ export interface SignUpOnboardingInput {
   name: string;
   contact: string;
   role: UserRole;
-  interests: ActivityCategory[];
+  interests: ListingCategory[];
   customCategories?: string[];
   savedAreas: string[];
 }
@@ -258,7 +254,7 @@ export interface HostOnboardingInput {
   studioName: string;
   hostBio?: string;
   primaryArea: string;
-  teachingCategories: ActivityCategory[];
+  teachingCategories: ListingCategory[];
   customCategories?: string[];
 }
 
@@ -279,7 +275,7 @@ export interface UserProfile {
   studioVerificationStatus?: StudioVerificationStatus;
   studioRejectionNote?: string | null;
   isAuthenticated?: boolean;
-  interests: ActivityCategory[];
+  interests: ListingCategory[];
   customCategories?: string[];
   savedAreas: string[];
   onboardingCompleted: boolean;

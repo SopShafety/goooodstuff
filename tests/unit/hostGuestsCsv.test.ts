@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   buildGuestListCsv,
   escapeCsvField,
-} from '../../src/pages/host/HostGuestsPage';
+} from '../../src/utils/guestListCsv';
 import type { Booking } from '../../src/types';
 
 const HEADER =

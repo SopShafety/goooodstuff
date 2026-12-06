@@ -23,15 +23,15 @@ import {
 import {
   formatDateShort,
   formatPrice,
-} from '../data/activities';
-import { useAppStore } from '../store/AppStoreContext';
-import { useAuth } from '../store/AuthContext';
+} from '../data/listings';
+import { useAppStore } from '../store/appStore';
+import { useAuth } from '../store/auth';
 import { fetchPublishedListingBySlug } from '../services/listingsService';
 import { createFreeBooking } from '../services/bookingsService';
 import type { Listing, Session } from '../types';
 import {
-  createActivityNavState,
-  getActivityOrigin,
+  createListingNavState,
+  getListingOrigin,
 } from '../utils/navigation';
 
 function resolveInitialContact(
@@ -57,9 +57,9 @@ export default function BookingReviewPage() {
   const [searchParams] = useSearchParams();
   const location = useLocation();
   const navigate = useNavigate();
-  const origin = getActivityOrigin(location.state);
+  const origin = getListingOrigin(location.state);
   const {
-    getActivity,
+    getListing,
     listingsLoading,
     profile,
     createBooking,
@@ -75,26 +75,26 @@ export default function BookingReviewPage() {
     refreshProfileAndStudio,
   } = useAuth();
 
-  const storeActivity = getActivity(slug);
-  const [liveActivity, setLiveActivity] = useState<Listing | null>(null);
+  const storeListing = getListing(slug);
+  const [liveListing, setLiveListing] = useState<Listing | null>(null);
   const [fetchingListing, setFetchingListing] = useState<boolean>(
-    isSupabaseConfigured && !storeActivity
+    isSupabaseConfigured && !storeListing
   );
 
   useEffect(() => {
     if (!isSupabaseConfigured || !slug) {
-      setLiveActivity(null);
+      setLiveListing(null);
       setFetchingListing(false);
       return;
     }
 
     let cancelled = false;
-    setFetchingListing(!storeActivity);
+    setFetchingListing(!storeListing);
 
     fetchPublishedListingBySlug(slug).then(({ listing }) => {
       if (cancelled) return;
       if (listing) {
-        setLiveActivity(listing);
+        setLiveListing(listing);
       }
       setFetchingListing(false);
     });
@@ -102,12 +102,12 @@ export default function BookingReviewPage() {
     return () => {
       cancelled = true;
     };
-  }, [isSupabaseConfigured, slug, storeActivity]);
+  }, [isSupabaseConfigured, slug, storeListing]);
 
-  const activity = liveActivity ?? storeActivity;
+  const listing = liveListing ?? storeListing;
   const sessions = useMemo(
-    () => (activity?.sessions ?? []).filter((s) => s.status !== 'cancelled'),
-    [activity]
+    () => (listing?.sessions ?? []).filter((s) => s.status !== 'cancelled'),
+    [listing]
   );
 
   const selectedSession = useMemo<Session | null>(() => {
@@ -134,34 +134,34 @@ export default function BookingReviewPage() {
 
   const selectedDate = useMemo(() => {
     if (selectedSession) return selectedSession.dateIso;
-    if (!activity) return '';
+    if (!listing) return '';
     const d = searchParams.get('date');
-    if (d && activity.slots[d]?.length) return d;
-    return activity.defaultDate;
-  }, [selectedSession, activity, searchParams]);
+    if (d && listing.slots[d]?.length) return d;
+    return listing.defaultDate;
+  }, [selectedSession, listing, searchParams]);
 
   const selectedTime = useMemo(() => {
     if (selectedSession) return selectedSession.startTime;
-    if (!activity) return '';
+    if (!listing) return '';
     const t = searchParams.get('time');
-    const slots = activity.slots[selectedDate] ?? [];
-    if (t && slots.includes(t)) return t;
-    return slots[0] ?? activity.defaultTime;
-  }, [selectedSession, activity, searchParams, selectedDate]);
+    const sessionTimes = listing.slots[selectedDate] ?? [];
+    if (t && sessionTimes.includes(t)) return t;
+    return sessionTimes[0] ?? listing.defaultTime;
+  }, [selectedSession, listing, searchParams, selectedDate]);
 
   const [adults, setAdults] = useState(() => {
     const parsed = Number.parseInt(searchParams.get('adults') ?? '1', 10);
     if (Number.isNaN(parsed)) return 1;
-    const max = activity?.maxGroupSize ?? 8;
+    const max = listing?.maxGroupSize ?? 8;
     return Math.max(0, Math.min(max, parsed));
   });
 
   const [youths, setYouths] = useState(() => {
-    if (activity && !activity.youthAllowed) return 0;
+    if (listing && !listing.youthAllowed) return 0;
     const raw = searchParams.get('youth') ?? searchParams.get('youths') ?? '0';
     const parsed = Number.parseInt(raw, 10);
     if (Number.isNaN(parsed)) return 0;
-    const max = activity?.maxGroupSize ?? 8;
+    const max = listing?.maxGroupSize ?? 8;
     return Math.max(0, Math.min(max, parsed));
   });
 
@@ -220,15 +220,15 @@ export default function BookingReviewPage() {
   ]);
 
   const maxGuests = useMemo(() => {
-    if (!activity) return 8;
+    if (!listing) return 8;
     if (selectedSession) {
       return Math.max(
         0,
-        Math.min(activity.maxGroupSize, selectedSession.remainingSeats)
+        Math.min(listing.maxGroupSize, selectedSession.remainingSeats)
       );
     }
-    return Math.max(1, activity.maxGroupSize);
-  }, [activity, selectedSession]);
+    return Math.max(1, listing.maxGroupSize);
+  }, [listing, selectedSession]);
 
   useEffect(() => {
     if (maxGuests < 1) return;
@@ -241,7 +241,7 @@ export default function BookingReviewPage() {
     }
   }, [maxGuests, adults, youths]);
 
-  if ((fetchingListing || listingsLoading) && !activity) {
+  if ((fetchingListing || listingsLoading) && !listing) {
     return (
       <div className="flex flex-1 flex-col items-center justify-center gap-3 px-8 text-center">
         <Loader2 size={24} className="animate-spin text-muted-foreground" />
@@ -252,7 +252,7 @@ export default function BookingReviewPage() {
     );
   }
 
-  if (!activity) {
+  if (!listing) {
     return (
       <div className="flex flex-1 flex-col items-center justify-center px-8 text-center">
         <h1 className="gs-title text-3xl text-foreground">
@@ -270,9 +270,9 @@ export default function BookingReviewPage() {
 
   const safeAdults = adults + youths === 0 ? 1 : adults;
   const totalGuests = safeAdults + youths;
-  const isFreeListing = activity.price === 0;
-  const adultTotal = safeAdults * activity.price;
-  const youthTotal = youths * (isFreeListing ? 0 : activity.youthPrice);
+  const isFreeListing = listing.price === 0;
+  const adultTotal = safeAdults * listing.price;
+  const youthTotal = youths * (isFreeListing ? 0 : listing.youthPrice);
   const total = adultTotal + youthTotal;
 
   const isSessionSoldOut = Boolean(
@@ -283,7 +283,7 @@ export default function BookingReviewPage() {
   const currentUrl = `${location.pathname}${location.search}`;
   const loginRedirectUrl = `/login?redirect=${encodeURIComponent(currentUrl)}`;
 
-  const isNonRefundable = activity.cancellationPolicyCode === 'non_refundable';
+  const isNonRefundable = listing.cancellationPolicyCode === 'non_refundable';
   const cancellationCopy = isNonRefundable
     ? 'Non-refundable booking. Once confirmed, this booking cannot be refunded.'
     : 'Free cancellation up to 24 hours before start time. After that the booking is non-refundable.';
@@ -341,8 +341,8 @@ export default function BookingReviewPage() {
         );
         // Refresh listing so seat counts stay accurate if sold out concurrently
         if (slug) {
-          const { listing } = await fetchPublishedListingBySlug(slug);
-          if (listing) setLiveActivity(listing);
+          const { listing: freshListing } = await fetchPublishedListingBySlug(slug);
+          if (freshListing) setLiveListing(freshListing);
         }
         return;
       }
@@ -360,17 +360,17 @@ export default function BookingReviewPage() {
 
     // Local preview fallback when Supabase env vars are absent
     const created = createBooking({
-      activitySlug: activity.slug,
-      activityTitle: activity.title,
-      activityImage: activity.images[0]?.url ?? '',
-      category: activity.category,
-      customCategoryLabel: activity.customCategoryLabel,
-      neighborhood: activity.neighborhood,
-      meetingPoint: activity.meetingPoint,
-      hostName: activity.hostName,
+      activitySlug: listing.slug,
+      activityTitle: listing.title,
+      activityImage: listing.images[0]?.url ?? '',
+      category: listing.category,
+      customCategoryLabel: listing.customCategoryLabel,
+      neighborhood: listing.neighborhood,
+      meetingPoint: listing.meetingPoint,
+      hostName: listing.hostName,
       date: selectedDate,
       time: selectedTime,
-      durationLabel: activity.durationLabel,
+      durationLabel: listing.durationLabel,
       adults: safeAdults,
       youths,
       unitAdultPrice: 0,
@@ -413,8 +413,8 @@ export default function BookingReviewPage() {
       payParams.set('guestName', guestName.trim());
     }
 
-    navigate(`/listings/${activity.slug}/pay?${payParams.toString()}`, {
-      state: createActivityNavState(origin),
+    navigate(`/listings/${listing.slug}/pay?${payParams.toString()}`, {
+      state: createListingNavState(origin),
     });
   };
 
@@ -436,9 +436,9 @@ export default function BookingReviewPage() {
         <button
           type="button"
           onClick={() =>
-            navigate(`/listings/${activity.slug}/book?${editParams.toString()}`, {
+            navigate(`/listings/${listing.slug}/book?${editParams.toString()}`, {
               replace: true,
-              state: createActivityNavState(origin),
+              state: createListingNavState(origin),
             })
           }
           aria-label="Back to date selection"
@@ -469,19 +469,19 @@ export default function BookingReviewPage() {
         <section className="rounded-3xl border border-border bg-card p-4">
           <div className="flex items-center gap-3.5">
             <img
-              src={activity.images[0]?.url}
-              alt={activity.title}
+              src={listing.images[0]?.url}
+              alt={listing.title}
               className="h-16 w-16 shrink-0 rounded-2xl object-cover"
             />
             <div className="min-w-0 flex-1">
               <h2 className="truncate text-[16px] font-bold text-foreground">
-                {activity.title}
+                {listing.title}
               </h2>
               <p className="mt-0.5 truncate text-[13px] text-muted-foreground">
-                {activity.hostName} · {activity.meetingPoint}
+                {listing.hostName} · {listing.meetingPoint}
               </p>
               <p className="mt-1 text-[14px] font-bold text-foreground">
-                {formatPrice(activity.price)}{' '}
+                {formatPrice(listing.price)}{' '}
                 {!isFreeListing && (
                   <span className="text-xs font-medium text-muted-foreground">
                     / adult
@@ -513,8 +513,8 @@ export default function BookingReviewPage() {
               )}
             </div>
             <Link
-              to={`/listings/${activity.slug}/book?${editParams.toString()}`}
-              state={createActivityNavState(origin)}
+              to={`/listings/${listing.slug}/book?${editParams.toString()}`}
+              state={createListingNavState(origin)}
               replace
               className="inline-flex items-center gap-1.5 text-[13px] font-bold text-foreground underline underline-offset-4 transition hover:opacity-75"
             >
@@ -539,7 +539,7 @@ export default function BookingReviewPage() {
                   Adult (18+)
                 </p>
                 <p className="text-[13px] text-muted-foreground">
-                  {isFreeListing ? 'Free' : `${formatPrice(activity.price)} each`}
+                  {isFreeListing ? 'Free' : `${formatPrice(listing.price)} each`}
                 </p>
               </div>
 
@@ -581,11 +581,11 @@ export default function BookingReviewPage() {
                   Youth (8–17)
                 </p>
                 <p className="text-[13px] text-muted-foreground">
-                  {activity.youthAllowed
+                  {listing.youthAllowed
                     ? isFreeListing
                       ? 'Free'
-                      : `${formatPrice(activity.youthPrice)} each`
-                    : activity.youthNote ?? 'Adults only'}
+                      : `${formatPrice(listing.youthPrice)} each`
+                    : listing.youthNote ?? 'Adults only'}
                 </p>
               </div>
 
@@ -596,7 +596,7 @@ export default function BookingReviewPage() {
                     setYouths((y) => (safeAdults + y > 1 && y > 0 ? y - 1 : y))
                   }
                   disabled={
-                    !activity.youthAllowed ||
+                    !listing.youthAllowed ||
                     youths <= 0 ||
                     totalGuests <= 1 ||
                     isSessionSoldOut
@@ -618,7 +618,7 @@ export default function BookingReviewPage() {
                     setYouths((y) => (totalGuests < maxGuests ? y + 1 : y))
                   }
                   disabled={
-                    !activity.youthAllowed ||
+                    !listing.youthAllowed ||
                     totalGuests >= maxGuests ||
                     isSessionSoldOut
                   }
@@ -700,7 +700,7 @@ export default function BookingReviewPage() {
                   id="booking-contact-hint"
                   className="mt-1 text-[11.5px] text-muted-foreground"
                 >
-                  Shared only with {activity.hostName} for session updates or directions.
+                  Shared only with {listing.hostName} for session updates or directions.
                 </p>
               )}
             </div>

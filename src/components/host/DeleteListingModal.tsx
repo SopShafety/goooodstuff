@@ -1,31 +1,31 @@
 import { useEffect } from 'react';
 import { Trash2, X } from 'lucide-react';
-import type { Activity } from '../../types';
-import { formatPrice } from '../../data/activities';
+import type { Listing } from '../../types';
+import { formatPrice } from '../../data/listings';
 
-interface DeleteWorkshopModalProps {
-  workshop: Activity | null;
+interface DeleteListingModalProps {
+  listing: Listing | null;
   activeGuestCount?: number;
   onClose: () => void;
   onConfirm: (slug: string) => void;
 }
 
-export function DeleteWorkshopModal({
-  workshop,
+export function DeleteListingModal({
+  listing,
   activeGuestCount = 0,
   onClose,
   onConfirm,
-}: DeleteWorkshopModalProps) {
+}: DeleteListingModalProps) {
   useEffect(() => {
-    if (!workshop) return;
+    if (!listing) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [workshop, onClose]);
+  }, [listing, onClose]);
 
-  if (!workshop) return null;
+  if (!listing) return null;
 
   return (
     <div
@@ -61,9 +61,9 @@ export function DeleteWorkshopModal({
           </h2>
           <p className="mt-2 text-[14px] leading-relaxed text-muted-foreground">
             <span className="font-semibold text-foreground">
-              {workshop.title}
+              {listing.title}
             </span>{' '}
-            in {workshop.neighborhood} ({formatPrice(workshop.price)}) will be
+            in {listing.neighborhood} ({formatPrice(listing.price)}) will be
             permanently removed from Host Studio and Discover.
           </p>
 
@@ -87,7 +87,7 @@ export function DeleteWorkshopModal({
           <div className="mt-6 flex flex-col gap-2.5">
             <button
               type="button"
-              onClick={() => onConfirm(workshop.slug)}
+              onClick={() => onConfirm(listing.slug)}
               className="gs-btn w-full bg-destructive text-white hover:brightness-95"
             >
               DELETE WORKSHOP

@@ -1,4 +1,4 @@
-import { useAppStore } from '../store/AppStoreContext';
+import { useAppStore } from '../store/appStore';
 
 export function ToastHost() {
   const { toast } = useAppStore();

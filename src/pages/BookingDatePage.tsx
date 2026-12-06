@@ -10,15 +10,15 @@ import { ArrowLeft, Loader2, Lock, Minus, Plus } from 'lucide-react';
 import {
   formatDateShort,
   formatPrice,
-} from '../data/activities';
-import { useAppStore } from '../store/AppStoreContext';
-import { useAuth } from '../store/AuthContext';
+} from '../data/listings';
+import { useAppStore } from '../store/appStore';
+import { useAuth } from '../store/auth';
 import { fetchPublishedListingBySlug } from '../services/listingsService';
 import { BookingCalendar } from '../components/booking/BookingCalendar';
 import type { Listing, Session } from '../types';
 import {
-  createActivityNavState,
-  getActivityOrigin,
+  createListingNavState,
+  getListingOrigin,
 } from '../utils/navigation';
 
 function isSessionOpen(session: Session): boolean {
@@ -30,30 +30,30 @@ export default function BookingDatePage() {
   const [searchParams] = useSearchParams();
   const location = useLocation();
   const navigate = useNavigate();
-  const origin = getActivityOrigin(location.state);
-  const { getActivity, listingsLoading } = useAppStore();
+  const origin = getListingOrigin(location.state);
+  const { getListing, listingsLoading } = useAppStore();
   const { isSupabaseConfigured, authLoading, user } = useAuth();
 
-  const storeActivity = getActivity(slug);
-  const [liveActivity, setLiveActivity] = useState<Listing | null>(null);
+  const storeListing = getListing(slug);
+  const [liveListing, setLiveListing] = useState<Listing | null>(null);
   const [fetchingListing, setFetchingListing] = useState<boolean>(
-    isSupabaseConfigured && !storeActivity
+    isSupabaseConfigured && !storeListing
   );
 
   useEffect(() => {
     if (!isSupabaseConfigured || !slug) {
-      setLiveActivity(null);
+      setLiveListing(null);
       setFetchingListing(false);
       return;
     }
 
     let cancelled = false;
-    setFetchingListing(!storeActivity);
+    setFetchingListing(!storeListing);
 
     fetchPublishedListingBySlug(slug).then(({ listing }) => {
       if (cancelled) return;
       if (listing) {
-        setLiveActivity(listing);
+        setLiveListing(listing);
       }
       setFetchingListing(false);
     });
@@ -61,24 +61,24 @@ export default function BookingDatePage() {
     return () => {
       cancelled = true;
     };
-  }, [isSupabaseConfigured, slug, storeActivity]);
+  }, [isSupabaseConfigured, slug, storeListing]);
 
-  const activity = liveActivity ?? storeActivity;
+  const listing = liveListing ?? storeListing;
   const sessions = useMemo(
-    () => (activity?.sessions ?? []).filter((s) => s.status !== 'cancelled'),
-    [activity]
+    () => (listing?.sessions ?? []).filter((s) => s.status !== 'cancelled'),
+    [listing]
   );
   const hasLiveSessions = sessions.length > 0;
 
   const availableDateKeys = useMemo(() => {
-    if (!activity) return [];
+    if (!listing) return [];
     if (hasLiveSessions) {
       return Array.from(new Set(sessions.map((s) => s.dateIso))).sort();
     }
-    return Object.keys(activity.slots)
-      .filter((d) => activity.slots[d]?.length > 0)
+    return Object.keys(listing.slots)
+      .filter((d) => listing.slots[d]?.length > 0)
       .sort();
-  }, [activity, hasLiveSessions, sessions]);
+  }, [listing, hasLiveSessions, sessions]);
 
   const initialSession = useMemo<Session | null>(() => {
     if (!hasLiveSessions) return null;
@@ -110,66 +110,66 @@ export default function BookingDatePage() {
   }, [hasLiveSessions, sessions, searchParams]);
 
   const initialDate = useMemo(() => {
-    if (!activity) return '';
+    if (!listing) return '';
     if (initialSession) return initialSession.dateIso;
 
     const paramDate = searchParams.get('date');
-    if (paramDate && activity.slots[paramDate]?.length) {
+    if (paramDate && listing.slots[paramDate]?.length) {
       return paramDate;
     }
-    if (activity.slots[activity.defaultDate]?.length) {
-      return activity.defaultDate;
+    if (listing.slots[listing.defaultDate]?.length) {
+      return listing.defaultDate;
     }
     return availableDateKeys[0] ?? '';
-  }, [activity, initialSession, searchParams, availableDateKeys]);
+  }, [listing, initialSession, searchParams, availableDateKeys]);
 
   const initialTime = useMemo(() => {
-    if (!activity || !initialDate) return '';
+    if (!listing || !initialDate) return '';
     if (initialSession) return initialSession.startTime;
 
-    const slotsForDate = activity.slots[initialDate] ?? [];
+    const sessionTimesForDate = listing.slots[initialDate] ?? [];
     const paramTime = searchParams.get('time');
-    if (paramTime && slotsForDate.includes(paramTime)) {
+    if (paramTime && sessionTimesForDate.includes(paramTime)) {
       return paramTime;
     }
     if (
-      initialDate === activity.defaultDate &&
-      slotsForDate.includes(activity.defaultTime)
+      initialDate === listing.defaultDate &&
+      sessionTimesForDate.includes(listing.defaultTime)
     ) {
-      return activity.defaultTime;
+      return listing.defaultTime;
     }
-    return slotsForDate[0] ?? '';
-  }, [activity, initialDate, initialSession, searchParams]);
+    return sessionTimesForDate[0] ?? '';
+  }, [listing, initialDate, initialSession, searchParams]);
 
   const initialYouth = useMemo(() => {
-    if (!activity || !activity.youthAllowed) return 0;
+    if (!listing || !listing.youthAllowed) return 0;
     const raw = Number.parseInt(
       searchParams.get('youth') ?? searchParams.get('youths') ?? '0',
       10
     );
     if (Number.isNaN(raw)) return 0;
-    return Math.max(0, Math.min(activity.maxGroupSize, raw));
-  }, [activity, searchParams]);
+    return Math.max(0, Math.min(listing.maxGroupSize, raw));
+  }, [listing, searchParams]);
 
   const initialAdults = useMemo(() => {
-    if (!activity) return 1;
+    if (!listing) return 1;
     const rawParam = searchParams.get('adults');
     if (rawParam === null) return 1;
     const raw = Number.parseInt(rawParam, 10);
     if (Number.isNaN(raw)) return 1;
-    return Math.max(0, Math.min(activity.maxGroupSize, raw));
-  }, [activity, searchParams]);
+    return Math.max(0, Math.min(listing.maxGroupSize, raw));
+  }, [listing, searchParams]);
 
   const initialPeople = useMemo(() => {
-    if (!activity) return 1;
+    if (!listing) return 1;
     const combined = initialAdults + initialYouth;
     const maxCap =
       initialSession && isSessionOpen(initialSession)
-        ? Math.min(activity.maxGroupSize, initialSession.remainingSeats)
-        : activity.maxGroupSize;
+        ? Math.min(listing.maxGroupSize, initialSession.remainingSeats)
+        : listing.maxGroupSize;
     if (combined <= 0) return 1;
     return Math.max(1, Math.min(Math.max(1, maxCap), combined));
-  }, [activity, initialAdults, initialYouth, initialSession]);
+  }, [listing, initialAdults, initialYouth, initialSession]);
 
   const [selectedDate, setSelectedDate] = useState(initialDate);
   const [selectedTime, setSelectedTime] = useState(initialTime);
@@ -210,16 +210,16 @@ export default function BookingDatePage() {
   }, [hasLiveSessions, sessions, selectedSessionId, sessionsForDate, selectedTime]);
 
   const maxSelectableSeats = useMemo(() => {
-    if (!activity) return 1;
+    if (!listing) return 1;
     if (selectedSession) {
       if (!isSessionOpen(selectedSession)) return 0;
       return Math.max(
         1,
-        Math.min(activity.maxGroupSize, selectedSession.remainingSeats)
+        Math.min(listing.maxGroupSize, selectedSession.remainingSeats)
       );
     }
-    return Math.max(1, activity.maxGroupSize);
-  }, [activity, selectedSession]);
+    return Math.max(1, listing.maxGroupSize);
+  }, [listing, selectedSession]);
 
   useEffect(() => {
     if (maxSelectableSeats >= 1 && people > maxSelectableSeats) {
@@ -227,7 +227,7 @@ export default function BookingDatePage() {
     }
   }, [maxSelectableSeats, people]);
 
-  if ((fetchingListing || listingsLoading) && !activity) {
+  if ((fetchingListing || listingsLoading) && !listing) {
     return (
       <div className="flex flex-1 flex-col items-center justify-center gap-3 px-8 text-center">
         <Loader2 size={24} className="animate-spin text-muted-foreground" />
@@ -238,7 +238,7 @@ export default function BookingDatePage() {
     );
   }
 
-  if (!activity) {
+  if (!listing) {
     return (
       <div className="flex flex-1 flex-col items-center justify-center px-8 text-center">
         <h1 className="gs-title text-3xl text-foreground">
@@ -257,7 +257,7 @@ export default function BookingDatePage() {
     );
   }
 
-  const timeSlots = activity.slots[selectedDate] ?? [];
+  const sessionStartTimes = listing.slots[selectedDate] ?? [];
   const requiresSignIn = isSupabaseConfigured && !authLoading && !user;
   const currentUrl = `${location.pathname}${location.search}`;
   const loginRedirectUrl = `/login?redirect=${encodeURIComponent(currentUrl)}`;
@@ -272,9 +272,9 @@ export default function BookingDatePage() {
       return;
     }
 
-    const nextSlots = activity.slots[isoDate] ?? [];
-    if (!nextSlots.includes(selectedTime)) {
-      setSelectedTime(nextSlots[0] ?? '');
+    const nextSessionTimes = listing.slots[isoDate] ?? [];
+    if (!nextSessionTimes.includes(selectedTime)) {
+      setSelectedTime(nextSessionTimes[0] ?? '');
     }
   };
 
@@ -285,7 +285,7 @@ export default function BookingDatePage() {
     setSelectedTime(session.startTime);
   };
 
-  const total = activity.price * people;
+  const total = listing.price * people;
   const hasBookableSelection = hasLiveSessions
     ? Boolean(selectedSession && isSessionOpen(selectedSession))
     : Boolean(selectedDate && selectedTime);
@@ -312,8 +312,8 @@ export default function BookingDatePage() {
     if (selectedSession) {
       qs.set('sessionId', selectedSession.id);
     }
-    navigate(`/listings/${activity.slug}/review?${qs.toString()}`, {
-      state: createActivityNavState(origin),
+    navigate(`/listings/${listing.slug}/review?${qs.toString()}`, {
+      state: createListingNavState(origin),
     });
   };
 
@@ -323,9 +323,9 @@ export default function BookingDatePage() {
         <button
           type="button"
           onClick={() =>
-            navigate(`/listings/${activity.slug}`, {
+            navigate(`/listings/${listing.slug}`, {
               replace: true,
-              state: createActivityNavState(origin),
+              state: createListingNavState(origin),
             })
           }
           aria-label="Back to listing details"
@@ -338,7 +338,7 @@ export default function BookingDatePage() {
             Select date &amp; time
           </h1>
           <p className="mt-1 truncate text-[13px] font-medium text-muted-foreground">
-            {activity.title}
+            {listing.title}
           </p>
         </div>
       </header>
@@ -368,7 +368,7 @@ export default function BookingDatePage() {
         )}
 
         <BookingCalendar
-          slots={activity.slots}
+          sessionTimes={listing.slots}
           sessions={hasLiveSessions ? sessions : undefined}
           selectedDate={selectedDate}
           onSelectDate={handleSelectDate}
@@ -440,13 +440,13 @@ export default function BookingDatePage() {
             )
           ) : (
             <div className="mt-3 flex flex-wrap gap-2.5">
-              {timeSlots.map((slot) => {
-                const active = slot === selectedTime;
+              {sessionStartTimes.map((sessionTime) => {
+                const active = sessionTime === selectedTime;
                 return (
                   <button
-                    key={slot}
+                    key={sessionTime}
                     type="button"
-                    onClick={() => setSelectedTime(slot)}
+                    onClick={() => setSelectedTime(sessionTime)}
                     aria-pressed={active}
                     className={`rounded-full border px-5 py-2.5 text-[14px] font-bold transition active:scale-95 ${
                       active
@@ -454,7 +454,7 @@ export default function BookingDatePage() {
                         : 'border-border bg-white text-foreground hover:border-[var(--ink)]/40'
                     }`}
                   >
-                    {slot}
+                    {sessionTime}
                   </button>
                 );
               })}
@@ -474,9 +474,9 @@ export default function BookingDatePage() {
                   ? isSessionOpen(selectedSession)
                     ? `${selectedSession.remainingSeats} ${
                         selectedSession.remainingSeats === 1 ? 'seat' : 'seats'
-                      } left · ${activity.groupSizeLabel.toLowerCase()}`
+                      } left · ${listing.groupSizeLabel.toLowerCase()}`
                     : 'This session is sold out'
-                  : `Small group · ${activity.groupSizeLabel.toLowerCase()}`}
+                  : `Small group · ${listing.groupSizeLabel.toLowerCase()}`}
               </p>
             </div>
 

@@ -1,18 +1,18 @@
 import { useEffect } from 'react';
 import { X } from 'lucide-react';
-import type { Activity } from '../../types';
+import type { Listing } from '../../types/index';
 
-interface AboutActivitySheetProps {
+interface AboutListingSheetProps {
   open: boolean;
-  activity: Activity;
+  listing: Listing;
   onClose: () => void;
 }
 
-export function AboutActivitySheet({
+export function AboutListingSheet({
   open,
-  activity,
+  listing,
   onClose,
-}: AboutActivitySheetProps) {
+}: AboutListingSheetProps) {
   useEffect(() => {
     if (!open) return;
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -24,14 +24,14 @@ export function AboutActivitySheet({
 
   if (!open) return null;
 
-  const { about } = activity;
+  const { about } = listing;
 
   return (
     <div
       className="fixed inset-0 z-50 flex justify-center"
       role="dialog"
       aria-modal="true"
-      aria-label={`About ${activity.title}`}
+      aria-label={`About ${listing.title}`}
     >
       <div className="relative flex h-full w-full max-w-md flex-col justify-end overflow-hidden">
         <button
@@ -48,7 +48,7 @@ export function AboutActivitySheet({
                 About this activity
               </p>
               <h2 className="gs-title mt-1 text-[28px] text-foreground">
-                {activity.title}
+                {listing.title}
               </h2>
             </div>
             <button

@@ -1,30 +1,28 @@
-export type ActivityOrigin = '/discover' | '/profile' | '/bookings' | '/host';
-export type ListingOrigin = ActivityOrigin;
+export type ListingOrigin = '/discover' | '/profile' | '/bookings' | '/host';
 
-export interface ActivityNavState {
-  from?: ActivityOrigin;
+export interface ListingNavState {
+  from?: ListingOrigin;
 }
-export type ListingNavState = ActivityNavState;
 
-const VALID_ORIGINS: ReadonlySet<string> = new Set<ActivityOrigin>([
+const VALID_ORIGINS: ReadonlySet<string> = new Set<ListingOrigin>([
   '/discover',
   '/profile',
   '/bookings',
   '/host',
 ]);
 
-// Back navigation must never loop into an /activity/* or /booking/* step, so fall back to '/discover'
-export function getActivityOrigin(state: unknown): ActivityOrigin {
+// Back navigation must never loop into a /listings/* or /booking/* step, so fall back to '/discover'
+export function getListingOrigin(state: unknown): ListingOrigin {
   if (state && typeof state === 'object' && 'from' in state) {
     const candidate = (state as { from?: unknown }).from;
     if (typeof candidate === 'string' && VALID_ORIGINS.has(candidate)) {
-      return candidate as ActivityOrigin;
+      return candidate as ListingOrigin;
     }
   }
   return '/discover';
 }
 
-export function createActivityNavState(from: ActivityOrigin): ActivityNavState {
+export function createListingNavState(from: ListingOrigin): ListingNavState {
   return { from };
 }
 

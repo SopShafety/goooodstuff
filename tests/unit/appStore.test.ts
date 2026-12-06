@@ -1,10 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import {
-  getPersonalizationScore,
-  loadInitialState,
-  sanitizePromptPayQr,
-} from '../../src/store/AppStoreContext';
-import type { Activity, UserProfile } from '../../src/types';
+import { loadInitialState } from '../../src/store/persistedState';
+import { sanitizePromptPayQr } from '../../src/store/persistedState';
+import { getPersonalizationScore } from '../../src/utils/personalization';
+import type { Listing, UserProfile } from '../../src/types';
 
 const STORAGE_KEY = 'goooodstuff_poc_v1';
 
@@ -37,7 +35,7 @@ describe('loadInitialState', () => {
     expect(state.savedSlugs).toEqual([]);
     expect(state.hostWorkshops).toEqual([]);
     expect(state.hostPromptPayQr).toBeNull();
-    expect(state.profile.role).toBe('explorer');
+    expect(state.profile.role).toBe('guest');
     expect(state.profile.isAuthenticated).toBe(false);
   });
 
@@ -69,6 +67,11 @@ describe('loadInitialState', () => {
     });
   });
 
+  it('reads the old explorer role as guest', () => {
+    save({ profile: { name: 'Nok', role: 'explorer' } });
+    expect(loadInitialState().profile.role).toBe('guest');
+  });
+
   it('fills missing and invalid fields with defaults', () => {
     save({
       bookings: 'oops',
@@ -89,7 +92,7 @@ describe('loadInitialState', () => {
     expect(state.hostWorkshops).toEqual([]);
     expect(state.hostPromptPayQr).toBeNull();
     expect(state.profile.name).toBe(defaults.profile.name);
-    expect(state.profile.role).toBe('explorer');
+    expect(state.profile.role).toBe('guest');
     expect(state.profile.interests).toEqual(defaults.profile.interests);
     expect(state.profile.savedAreas).toEqual(defaults.profile.savedAreas);
     expect(state.profile.contact).toBeUndefined();
@@ -143,14 +146,14 @@ describe('sanitizePromptPayQr', () => {
   });
 });
 
-function makeActivity(overrides: Partial<Activity> = {}): Activity {
+function makeListing(overrides: Partial<Listing> = {}): Listing {
   return {
     title: 'Wheel Pottery',
     tagline: 'Throw your first bowl',
     category: 'Craft',
     neighborhood: 'Ari',
     ...overrides,
-  } as Activity;
+  } as Listing;
 }
 
 function makeProfile(overrides: Partial<UserProfile> = {}): UserProfile {
@@ -168,7 +171,7 @@ function makeProfile(overrides: Partial<UserProfile> = {}): UserProfile {
 
 describe('getPersonalizationScore', () => {
   it('scores 0 with no match', () => {
-    expect(getPersonalizationScore(makeActivity(), makeProfile())).toEqual({
+    expect(getPersonalizationScore(makeListing(), makeProfile())).toEqual({
       score: 0,
       matchedInterest: false,
       matchedArea: false,
@@ -177,7 +180,7 @@ describe('getPersonalizationScore', () => {
 
   it('scores 2 for a preset interest match', () => {
     const result = getPersonalizationScore(
-      makeActivity(),
+      makeListing(),
       makeProfile({ interests: ['Craft'] })
     );
     expect(result).toEqual({ score: 2, matchedInterest: true, matchedArea: false });
@@ -185,7 +188,7 @@ describe('getPersonalizationScore', () => {
 
   it('scores 1 for an area match, ignoring case and spaces', () => {
     const result = getPersonalizationScore(
-      makeActivity({ neighborhood: 'Ari Soi 4' }),
+      makeListing({ neighborhood: 'Ari Soi 4' }),
       makeProfile({ savedAreas: [' ari '] })
     );
     expect(result).toEqual({ score: 1, matchedInterest: false, matchedArea: true });
@@ -193,7 +196,7 @@ describe('getPersonalizationScore', () => {
 
   it('scores 3 for an interest and area match', () => {
     const result = getPersonalizationScore(
-      makeActivity(),
+      makeListing(),
       makeProfile({ interests: ['Craft'], savedAreas: ['Ari'] })
     );
     expect(result.score).toBe(3);
@@ -201,7 +204,7 @@ describe('getPersonalizationScore', () => {
 
   it('matches a custom category against the custom label', () => {
     const result = getPersonalizationScore(
-      makeActivity({ category: 'Other', customCategoryLabel: 'Kayaking' }),
+      makeListing({ category: 'Other', customCategoryLabel: 'Kayaking' }),
       makeProfile({ customCategories: ['kayak'] })
     );
     expect(result.matchedInterest).toBe(true);
@@ -210,18 +213,18 @@ describe('getPersonalizationScore', () => {
   it('matches a custom category against the title only for Other', () => {
     const profile = makeProfile({ customCategories: ['pottery'] });
     expect(
-      getPersonalizationScore(makeActivity({ category: 'Other' }), profile)
+      getPersonalizationScore(makeListing({ category: 'Other' }), profile)
         .matchedInterest
     ).toBe(true);
     expect(
-      getPersonalizationScore(makeActivity({ category: 'Craft' }), profile)
+      getPersonalizationScore(makeListing({ category: 'Craft' }), profile)
         .matchedInterest
     ).toBe(false);
   });
 
   it('ignores empty saved areas and custom categories', () => {
     const result = getPersonalizationScore(
-      makeActivity({ category: 'Other' }),
+      makeListing({ category: 'Other' }),
       makeProfile({ savedAreas: ['  '], customCategories: ['  '] })
     );
     expect(result.score).toBe(0);

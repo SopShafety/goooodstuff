@@ -7,7 +7,7 @@ import type { UserRole } from '../types';
 
 export function OnboardingPage() {
   const navigate = useNavigate();
-  const [role, setRole] = useState<UserRole>('explorer');
+  const [role, setRole] = useState<UserRole>('guest');
 
   const handleContinue = () => {
     navigate(role === 'host' ? '/onboarding/host' : '/onboarding/explore');

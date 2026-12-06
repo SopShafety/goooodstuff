@@ -193,7 +193,7 @@ describe('T4 (#42): Host Studio Listing & Session lifecycle with Static PromptPa
   });
 
   it('allows unverified Host to create paused draft listing + sessions, but blocks publishing', async () => {
-    const slot = futureSessionRange(3, 7, 2);
+    const sessionTime = futureSessionRange(3, 7, 2);
 
     // Unverified Host CANNOT publish directly
     const publishAttempt = await createListingWithSessions(
@@ -210,7 +210,7 @@ describe('T4 (#42): Host Studio Listing & Session lifecycle with Static PromptPa
         images: [{ url: uploadedCoverUrl, alt: 'Cover' }],
         about: { intro: 'Draft intro', steps: [], included: [], goodToKnow: [] },
         status: 'published',
-        sessions: [{ ...slot, capacity: 6 }],
+        sessions: [{ ...sessionTime, capacity: 6 }],
       },
       { client: pendingHost.client }
     );
@@ -232,7 +232,7 @@ describe('T4 (#42): Host Studio Listing & Session lifecycle with Static PromptPa
         images: [{ url: uploadedCoverUrl, alt: 'Cover' }],
         about: { intro: 'Draft intro', steps: [], included: [], goodToKnow: [] },
         status: 'paused',
-        sessions: [{ ...slot, capacity: 8 }],
+        sessions: [{ ...sessionTime, capacity: 8 }],
       },
       { client: pendingHost.client }
     );
@@ -264,8 +264,8 @@ describe('T4 (#42): Host Studio Listing & Session lifecycle with Static PromptPa
   });
 
   it('allows approved Host to publish free (฿0) listing without QR, blocks paid listing without QR, and publishes paid listing with Storage QR & non_refundable policy', async () => {
-    const slot1 = futureSessionRange(4, 3, 2);
-    const slot2 = futureSessionRange(5, 7, 2);
+    const sessionTime1 = futureSessionRange(4, 3, 2);
+    const sessionTime2 = futureSessionRange(5, 7, 2);
 
     // 1. Approved Host CAN create & publish a free (฿0) listing WITHOUT a PromptPay QR
     //    (also verifies Thai UTF-8 custom category & neighborhood!)
@@ -291,7 +291,7 @@ describe('T4 (#42): Host Studio Listing & Session lifecycle with Static PromptPa
         },
         promptPayQr: null,
         status: 'published',
-        sessions: [{ ...slot1, capacity: 10 }],
+        sessions: [{ ...sessionTime1, capacity: 10 }],
       },
       { client: approvedHost.client }
     );
@@ -320,7 +320,7 @@ describe('T4 (#42): Host Studio Listing & Session lifecycle with Static PromptPa
         about: { intro: 'Tufting intro', steps: [], included: [], goodToKnow: [] },
         promptPayQr: null,
         status: 'published',
-        sessions: [{ ...slot1, capacity: 8 }],
+        sessions: [{ ...sessionTime1, capacity: 8 }],
       },
       { client: approvedHost.client }
     );
@@ -343,7 +343,7 @@ describe('T4 (#42): Host Studio Listing & Session lifecycle with Static PromptPa
         about: { intro: 'Draft intro', steps: [], included: [], goodToKnow: [] },
         promptPayQr: null,
         status: 'paused',
-        sessions: [{ ...slot1, capacity: 6 }],
+        sessions: [{ ...sessionTime1, capacity: 6 }],
       },
       { client: approvedHost.client }
     );
@@ -387,8 +387,8 @@ describe('T4 (#42): Host Studio Listing & Session lifecycle with Static PromptPa
         },
         status: 'published',
         sessions: [
-          { ...slot1, capacity: 8 },
-          { ...slot2, capacity: 8 },
+          { ...sessionTime1, capacity: 8 },
+          { ...sessionTime2, capacity: 8 },
         ],
       },
       { client: approvedHost.client }

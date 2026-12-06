@@ -653,7 +653,7 @@ test.describe('T10 (#48): Full Multi-Role Production MVP E2E Lifecycle', () => {
       .locator('#workshop-promptpay-qr-id')
       .fill('081-234-5678');
 
-    // Publish Listing (default SlotBuilder already creates 2 future Sessions)
+    // Publish Listing (default SessionBuilder already creates 2 future Sessions)
     await hostPage.getByRole('button', { name: 'PUBLISH WORKSHOP' }).click();
     await expect(hostPage).toHaveURL(/\/host$/);
     const hostListingCard = hostPage
@@ -837,7 +837,7 @@ test.describe('T10 (#48): Full Multi-Role Production MVP E2E Lifecycle', () => {
     // -------------------------------------------------------------------------
     // 7. Guest >24h Self-Cancel & Host Refund Tracking
     // -------------------------------------------------------------------------
-    // Pick the furthest future Session (SlotBuilder creates DISCOVER_DATES[3], >48h out)
+    // Pick the furthest future Session (SessionBuilder creates DISCOVER_DATES[3], >48h out)
     const { data: futureSessions, error: sessionsError } = await adminClient
       .from('sessions')
       .select('id, starts_at')

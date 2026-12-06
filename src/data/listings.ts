@@ -1,6 +1,6 @@
 import type {
-  ActivityCategory,
-  ActivityImage,
+  ListingCategory,
+  ListingImage,
   CancellationPolicy,
   DiscoverDateItem,
   PresetCoverPhoto,
@@ -11,10 +11,10 @@ const BASE_URL = RAW_BASE_URL.endsWith('/') ? RAW_BASE_URL : `${RAW_BASE_URL}/`;
 
 export const BANGKOK_TIMEZONE = 'Asia/Bangkok';
 
-const activityImage = (filename: string) =>
+const listingImage = (filename: string) =>
   `${BASE_URL}images/activities/${filename}`;
 
-export const ALL_CATEGORIES: ActivityCategory[] = [
+export const ALL_CATEGORIES: ListingCategory[] = [
   'Craft',
   'Food',
   'Culture',
@@ -28,135 +28,135 @@ export const PRESET_COVER_PHOTOS: PresetCoverPhoto[] = [
   {
     key: 'pottery-0',
     category: 'Craft',
-    url: activityImage('pottery-1.png'),
+    url: listingImage('pottery-1.png'),
     alt: 'Hands shaping wet stoneware clay on a pottery wheel in sunlit studio',
     caption: 'Guided centering and pulling on your own electric wheel',
   },
   {
     key: 'pottery-1',
     category: 'Craft',
-    url: activityImage('pottery-2.png'),
+    url: listingImage('pottery-2.png'),
     alt: 'Finished ceramic mugs and bowls drying on wooden studio shelves',
     caption: 'Pick your favorite glaze from 12 house-mixed finishes',
   },
   {
     key: 'pottery-2',
     category: 'Craft',
-    url: activityImage('pottery-3.png'),
+    url: listingImage('pottery-3.png'),
     alt: 'Cozy leafy ceramic studio in Ari with aprons and clay tools',
     caption: 'Small-group studio tucked down quiet Soi Ari 4',
   },
   {
     key: 'cooking-0',
     category: 'Food',
-    url: activityImage('cooking-1.png'),
+    url: listingImage('cooking-1.png'),
     alt: 'Fresh Thai herbs, mortar and pestle, and vibrant green curry ingredients on a wooden counter',
     caption: 'Pound aromatic curry paste from scratch in a granite mortar',
   },
   {
     key: 'cooking-1',
     category: 'Food',
-    url: activityImage('cooking-2.png'),
+    url: listingImage('cooking-2.png'),
     alt: 'Bangkok local morning market stalls overflowing with chilies, galangal, and kaffir lime',
     caption: 'Guided herb & spice tasting walk through the local market',
   },
   {
     key: 'cooking-2',
     category: 'Food',
-    url: activityImage('cooking-3.png'),
+    url: listingImage('cooking-3.png'),
     alt: 'Three freshly plated Thai dishes served family-style at a warm dining table',
     caption: 'Sit down together for the three-course meal you cooked',
   },
   {
     key: 'wine-0',
     category: 'Social',
-    url: activityImage('wine-1.png'),
+    url: listingImage('wine-1.png'),
     alt: 'Amber skin-contact and natural red wines poured in candlelight at a cozy wooden bar',
     caption: 'Curated flight of 4 natural wines — pét-nat, orange, chilled red & wild white',
   },
   {
     key: 'wine-1',
     category: 'Social',
-    url: activityImage('wine-2.png'),
+    url: listingImage('wine-2.png'),
     alt: 'Friends clinking wine glasses around an artisanal cheese and sourdough grazing board',
     caption: 'Designed for solo goers and friends looking to meet new people',
   },
   {
     key: 'wine-2',
     category: 'Social',
-    url: activityImage('wine-3.png'),
+    url: listingImage('wine-3.png'),
     alt: 'Warmly lit Thonglor loft with vinyl turntable and bottles lined along wooden shelves',
     caption: 'All-vinyl listening set all evening in our Soi 10 loft',
   },
   {
     key: 'yoga-0',
     category: 'Wellness',
-    url: activityImage('yoga-1.png'),
+    url: listingImage('yoga-1.png'),
     alt: 'Small group practicing sunset yoga on a wooden rooftop overlooking Bangkok skyline',
     caption: 'Unwind as the sky turns amber and pink over Sathorn',
   },
   {
     key: 'yoga-1',
     category: 'Wellness',
-    url: activityImage('yoga-2.png'),
+    url: listingImage('yoga-2.png'),
     alt: 'Yoga mats, cork blocks, and chilled herbal towels laid out on a breezy terrace',
     caption: 'Manduka mats, cork blocks, and cold lemongrass towels provided',
   },
   {
     key: 'yoga-2',
     category: 'Wellness',
-    url: activityImage('yoga-3.png'),
+    url: listingImage('yoga-3.png'),
     alt: 'Relaxing evening savasana with warm string lights and city skyline at dusk',
     caption: 'Closing breathwork and singing-bowl savasana under the city lights',
   },
   {
     key: 'heritage-0',
     category: 'Culture',
-    url: activityImage('heritage-1.png'),
+    url: listingImage('heritage-1.png'),
     alt: 'Sunlit narrow alley in Talad Noi with vintage shophouses, murals, and potted plants',
     caption: 'Wander 200-year-old riverside lanes before the midday heat',
   },
   {
     key: 'heritage-1',
     category: 'Culture',
-    url: activityImage('heritage-2.png'),
+    url: listingImage('heritage-2.png'),
     alt: 'Traditional Chinese courtyard mansion and ornate red shrine doorway in Bangkok Old Town',
     caption: 'Step inside tucked-away family courtyards & heritage shrines',
   },
   {
     key: 'heritage-2',
     category: 'Culture',
-    url: activityImage('heritage-3.png'),
+    url: listingImage('heritage-3.png'),
     alt: 'Traditional iced Thai coffee and warm pastry served on a wooden counter in an old shophouse',
     caption: 'Tasting stops for charcoal-roasted coffee & handmade sesame puffs',
   },
   {
     key: 'kayak-0',
     category: 'Outdoor',
-    url: activityImage('kayak-1.png'),
+    url: listingImage('kayak-1.png'),
     alt: 'Kayakers paddling quietly along a lush green palm-lined canal in Bang Krachao at morning light',
     caption: 'Glide beneath nipa palms just 15 minutes from central Bangkok',
   },
   {
     key: 'kayak-1',
     category: 'Outdoor',
-    url: activityImage('kayak-2.png'),
+    url: listingImage('kayak-2.png'),
     alt: 'Traditional wooden stilt houses and tropical gardens beside calm emerald water',
     caption: 'Spot kingfishers, water monitors, and riverside stilted gardens',
   },
   {
     key: 'kayak-2',
     category: 'Outdoor',
-    url: activityImage('kayak-3.png'),
+    url: listingImage('kayak-3.png'),
     alt: 'Fresh young coconuts and tropical fruit served at a shaded canal-side deck',
     caption: 'Mid-paddle stop for chilled Nam Hom coconut & canal-side snacks',
   },
 ];
 
 export function getPresetPhotoForCategory(
-  category: ActivityCategory,
+  category: ListingCategory,
   fallbackAlt?: string
-): ActivityImage {
+): ListingImage {
   const matched =
     PRESET_COVER_PHOTOS.find((photo) => photo.category === category) ??
     PRESET_COVER_PHOTOS[0];

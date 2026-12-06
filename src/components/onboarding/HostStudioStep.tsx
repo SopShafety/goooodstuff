@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ArrowRight, Check, MapPin, Plus, Store } from 'lucide-react';
-import { FAVORITE_NEIGHBORHOODS } from '../../store/AppStoreContext';
+import { FAVORITE_NEIGHBORHOODS } from '../../utils/personalization';
 
 export interface HostStudioStepProps {
   studioName: string;

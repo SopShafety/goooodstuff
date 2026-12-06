@@ -7,17 +7,10 @@ import {
   Users,
   UtensilsCrossed,
 } from 'lucide-react';
-import type { ActivityCategory } from '../types';
-
-export function getActivityCategoryLabel(activity: {
-  category: ActivityCategory;
-  customCategoryLabel?: string;
-}): string {
-  return activity.customCategoryLabel?.trim() || activity.category;
-}
+import type { ListingCategory } from '../types';
 
 interface CategoryIconProps {
-  category: ActivityCategory;
+  category: ListingCategory;
   size?: number;
   strokeWidth?: number;
   className?: string;

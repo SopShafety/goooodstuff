@@ -1,21 +1,21 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, Check, Sparkles } from 'lucide-react';
-import { ALL_CATEGORIES } from '../../data/activities';
-import { parseCustomCategories } from '../../store/AppStoreContext';
+import { ALL_CATEGORIES } from '../../data/listings';
+import { parseCustomCategories } from '../../utils/personalization';
 import { CategoryIcon } from '../CategoryIcon';
-import type { ActivityCategory } from '../../types';
+import type { ListingCategory } from '../../types';
 
 export interface InterestsStepProps {
-  selectedInterests: ActivityCategory[];
+  selectedInterests: ListingCategory[];
   otherSelected: boolean;
   customInterestText: string;
-  onToggleInterest: (category: ActivityCategory) => void;
+  onToggleInterest: (category: ListingCategory) => void;
   onToggleOther: () => void;
   onChangeCustomInterestText: (value: string) => void;
   onContinue: () => void;
 }
 
-const CATEGORY_VIBE_HINTS: Record<ActivityCategory, string> = {
+const CATEGORY_VIBE_HINTS: Record<ListingCategory, string> = {
   Craft: 'Pottery & making',
   Food: 'Cooking & tastings',
   Culture: 'Heritage & walks',
@@ -184,14 +184,14 @@ export function InterestsStep({
         {otherSelected && (
           <div className="mt-3">
             <label
-              htmlFor="explorer-onboarding-custom-interest"
+              htmlFor="guest-onboarding-custom-interest"
               className="mb-1.5 block text-[12.5px] font-bold tracking-tight text-foreground"
             >
               Custom workshop interest <span className="text-destructive">*</span>
             </label>
             <input
               ref={customInputRef}
-              id="explorer-onboarding-custom-interest"
+              id="guest-onboarding-custom-interest"
               type="text"
               value={customInterestText}
               onChange={(e) => {
@@ -203,7 +203,7 @@ export function InterestsStep({
               aria-invalid={Boolean(customError)}
               aria-describedby={
                 customError
-                  ? 'explorer-onboarding-custom-interest-error'
+                  ? 'guest-onboarding-custom-interest-error'
                   : undefined
               }
               className={`h-13 w-full rounded-2xl border bg-white px-4 text-[14.5px] font-medium text-foreground placeholder:text-muted-foreground/75 transition focus:outline-none focus:ring-2 disabled:cursor-not-allowed disabled:bg-secondary disabled:text-muted-foreground ${
@@ -214,7 +214,7 @@ export function InterestsStep({
             />
             {customError && (
               <p
-                id="explorer-onboarding-custom-interest-error"
+                id="guest-onboarding-custom-interest-error"
                 role="alert"
                 className="mt-1.5 text-[12.5px] font-medium text-destructive"
               >

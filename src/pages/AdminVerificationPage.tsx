@@ -21,8 +21,8 @@ import {
   User,
   XCircle,
 } from 'lucide-react';
-import { useAuth } from '../store/AuthContext';
-import { useAppStore } from '../store/AppStoreContext';
+import { useAuth } from '../store/auth';
+import { useAppStore } from '../store/appStore';
 import type { StudioVerificationStatus } from '../lib/supabase';
 import {
   approveStudio,
@@ -31,8 +31,8 @@ import {
   type StudioApplication,
 } from '../services/studioService';
 import { CategoryIcon } from '../components/CategoryIcon';
-import { ALL_CATEGORIES } from '../data/activities';
-import type { ActivityCategory } from '../types';
+import { ALL_CATEGORIES } from '../data/listings';
+import type { ListingCategory } from '../types';
 
 const VALID_CATEGORIES = new Set<string>(ALL_CATEGORIES);
 
@@ -492,7 +492,7 @@ export function AdminVerificationPage() {
                             >
                               {VALID_CATEGORIES.has(cat) && (
                                 <CategoryIcon
-                                  category={cat as ActivityCategory}
+                                  category={cat as ListingCategory}
                                   size={11}
                                   strokeWidth={2.3}
                                 />

@@ -10,7 +10,7 @@ import type { EmailTransport } from '../lib/emailTransport';
 import {
   extractBangkokDateAndTime,
   formatDateShort,
-} from '../data/activities';
+} from '../data/listings';
 import {
   mapDbBookingToLiveBooking,
   type DbBookingRow,

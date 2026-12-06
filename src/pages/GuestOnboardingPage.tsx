@@ -1,31 +1,29 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowLeft, Compass } from 'lucide-react';
-import {
-  FAVORITE_NEIGHBORHOODS,
-  parseCustomCategories,
-  useAppStore,
-} from '../store/AppStoreContext';
-import { useAuth } from '../store/AuthContext';
-import { ALL_CATEGORIES } from '../data/activities';
-import type { ActivityCategory } from '../types';
+import { useAppStore } from '../store/appStore';
+import { parseCustomCategories } from '../utils/personalization';
+import { FAVORITE_NEIGHBORHOODS } from '../utils/personalization';
+import { useAuth } from '../store/auth';
+import { ALL_CATEGORIES } from '../data/listings';
+import type { ListingCategory } from '../types';
 import { AccountStep } from '../components/onboarding/AccountStep';
 import { InterestsStep } from '../components/onboarding/InterestsStep';
 import { NeighborhoodsStep } from '../components/onboarding/NeighborhoodsStep';
 import { CelebrationStep } from '../components/onboarding/CelebrationStep';
 
-type ExplorerStep = 1 | 2 | 3 | 4;
+type GuestStep = 1 | 2 | 3 | 4;
 
-export function ExplorerOnboardingPage() {
+export function GuestOnboardingPage() {
   const navigate = useNavigate();
   const { completeSignUpOnboarding, clearToast, showToast } = useAppStore();
   const { dbProfile } = useAuth();
   const hydratedFromDbRef = useRef(false);
 
-  const [step, setStep] = useState<ExplorerStep>(1);
+  const [step, setStep] = useState<GuestStep>(1);
   const [name, setName] = useState('');
   const [contact, setContact] = useState('');
-  const [interests, setInterests] = useState<ActivityCategory[]>([]);
+  const [interests, setInterests] = useState<ListingCategory[]>([]);
   const [otherInterestSelected, setOtherInterestSelected] = useState(false);
   const [customInterestText, setCustomInterestText] = useState('');
   const [savedAreas, setSavedAreas] = useState<string[]>([]);
@@ -41,7 +39,7 @@ export function ExplorerOnboardingPage() {
     }
     const valid = new Set<string>(ALL_CATEGORIES);
     const dbInterests = (dbProfile.interests ?? []).filter(
-      (c): c is ActivityCategory => valid.has(c)
+      (c): c is ListingCategory => valid.has(c)
     );
     if (dbInterests.length > 0) {
       setInterests(dbInterests);
@@ -61,11 +59,11 @@ export function ExplorerOnboardingPage() {
       return;
     }
     if (step > 1 && step <= 3) {
-      setStep((prev) => (prev - 1) as ExplorerStep);
+      setStep((prev) => (prev - 1) as GuestStep);
     }
   };
 
-  const handleToggleInterest = (category: ActivityCategory) => {
+  const handleToggleInterest = (category: ListingCategory) => {
     setInterests((prev) =>
       prev.includes(category)
         ? prev.filter((item) => item !== category)
@@ -100,7 +98,7 @@ export function ExplorerOnboardingPage() {
     completeSignUpOnboarding({
       name: name.trim(),
       contact: contact.trim(),
-      role: 'explorer',
+      role: 'guest',
       interests,
       customCategories: parsedCustomInterests,
       savedAreas,
@@ -125,7 +123,7 @@ export function ExplorerOnboardingPage() {
     return (
       <CelebrationStep
         name={name}
-        role="explorer"
+        role="guest"
         interests={interests}
         customCategories={parsedCustomInterests}
         savedAreas={savedAreas}
@@ -193,7 +191,7 @@ export function ExplorerOnboardingPage() {
 
       {step === 1 && (
         <AccountStep
-          variant="explorer"
+          variant="guest"
           name={name}
           contact={contact}
           onChangeName={setName}
@@ -226,4 +224,4 @@ export function ExplorerOnboardingPage() {
   );
 }
 
-export default ExplorerOnboardingPage;
+export default GuestOnboardingPage;
