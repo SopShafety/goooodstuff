@@ -48,7 +48,7 @@ export function NeighborhoodsStep({
             className={`inline-flex items-center gap-2 rounded-full border px-4 py-2 text-[13px] font-bold transition active:scale-95 ${
               allSelected
                 ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--ink-foreground)] shadow-xs'
-                : 'border-border bg-card text-foreground hover:bg-secondary'
+                : 'border-border bg-white text-foreground hover:border-[var(--ink)]/40'
             }`}
           >
             {allSelected ? (
@@ -86,10 +86,10 @@ export function NeighborhoodsStep({
                 type="button"
                 aria-pressed={selected}
                 onClick={() => onToggleArea(area)}
-                className={`flex flex-col justify-between rounded-2xl border p-3.5 text-left transition-all duration-150 active:scale-[0.97] ${
+                className={`flex cursor-pointer flex-col justify-between rounded-2xl border p-3.5 text-left transition-all duration-150 active:scale-[0.97] ${
                   selected
                     ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--ink-foreground)] shadow-sm'
-                    : 'border-border/80 bg-secondary/70 text-foreground hover:bg-secondary'
+                    : 'border-border bg-white text-foreground shadow-2xs hover:border-[var(--ink)]/40'
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">
@@ -98,7 +98,7 @@ export function NeighborhoodsStep({
                     strokeWidth={2.2}
                     aria-hidden="true"
                     className={
-                      selected ? 'text-[var(--brand)]' : 'text-muted-foreground'
+                      selected ? 'text-[var(--brand)]' : 'text-foreground/75'
                     }
                   />
                   <span
@@ -106,7 +106,7 @@ export function NeighborhoodsStep({
                     className={`flex h-4.5 w-4.5 items-center justify-center rounded-full transition-all ${
                       selected
                         ? 'bg-[var(--brand)] text-[var(--brand-foreground)]'
-                        : 'border border-border bg-card/80'
+                        : 'border border-border bg-white'
                     }`}
                   >
                     {selected && <Check size={11} strokeWidth={3} />}

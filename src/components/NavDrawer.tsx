@@ -1,7 +1,8 @@
 import { useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Compass, LogOut, Store, Ticket, User, X } from 'lucide-react';
+import { Compass, LogIn, LogOut, ShieldCheck, Store, Ticket, User, X } from 'lucide-react';
 import { useAppStore } from '../store/AppStoreContext';
+import { useAuth } from '../store/AuthContext';
 import { GooodStuffLogo } from './Brand';
 
 interface NavDrawerProps {
@@ -12,11 +13,15 @@ interface NavDrawerProps {
 export function NavDrawer({ open, onClose }: NavDrawerProps) {
   const { pathname } = useLocation();
   const { bookings, hostWorkshops, profile, signOut } = useAppStore();
+  const { isSupabaseConfigured, user, dbProfile } = useAuth();
 
   const upcomingCount = bookings.filter((b) => b.status === 'upcoming').length;
   const hostWorkshopCount = hostWorkshops.length;
   const isHostActive = pathname === '/host' || pathname.startsWith('/host/');
-  const roleShortLabel = profile.role === 'host' ? 'Host' : 'Explorer';
+  const isAdminActive = pathname === '/admin' || pathname.startsWith('/admin/');
+  const isAdmin = Boolean(
+    isSupabaseConfigured && user && dbProfile?.is_admin === true
+  );
 
   useEffect(() => {
     if (!open) return;
@@ -76,7 +81,7 @@ export function NavDrawer({ open, onClose }: NavDrawerProps) {
                 onClick={onClose}
                 className="focus:outline-none"
               >
-                <GooodStuffLogo color="brand" size="sm" />
+                <GooodStuffLogo color="brand" size="sm" showTagline />
               </Link>
               <button
                 type="button"
@@ -88,37 +93,14 @@ export function NavDrawer({ open, onClose }: NavDrawerProps) {
               </button>
             </div>
 
-            {/* Compact signed-in user badge */}
-            <Link
-              to="/profile"
-              onClick={onClose}
-              className="mt-5 flex items-center gap-2.5 rounded-2xl border border-border bg-secondary/50 px-3 py-2.5 transition hover:bg-secondary active:scale-[0.99]"
-            >
-              <div className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-ink text-xs font-bold text-ink-foreground">
-                {(profile.name.trim()[0] || 'P').toUpperCase()}
-                {profile.isAuthenticated && (
-                  <span
-                    className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-background bg-brand"
-                    aria-hidden="true"
-                  />
-                )}
-              </div>
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-[13px] font-bold text-foreground">
-                  {profile.name}{' '}
-                  <span className="font-medium text-muted-foreground">
-                    · {roleShortLabel}
-                  </span>
-                </p>
-              </div>
-            </Link>
-
             {/* Links */}
-            <nav className="mt-5 flex flex-col gap-2" aria-label="Main">
+            <nav className="mt-7 flex flex-col gap-2" aria-label="Main">
               {navItems.map(({ to, label, icon: Icon, badge }) => {
                 const isActive =
                   pathname === to ||
-                  (to === '/discover' && pathname.startsWith('/activity/'));
+                  (to === '/discover' &&
+                    (pathname.startsWith('/listings/') ||
+                      pathname.startsWith('/activity/')));
 
                 return (
                   <Link
@@ -195,23 +177,70 @@ export function NavDrawer({ open, onClose }: NavDrawerProps) {
                 </Link>
               </nav>
             </div>
+
+            {/* Platform Admin section — strictly visible only for authenticated admins */}
+            {isAdmin && (
+              <div className="mt-5 border-t border-border pt-5">
+                <p className="px-4 text-[11px] font-bold uppercase tracking-[0.12em] text-muted-foreground">
+                  Platform Admin
+                </p>
+                <nav className="mt-2.5 flex flex-col gap-1.5" aria-label="Admin">
+                  <Link
+                    to="/admin"
+                    onClick={onClose}
+                    className={`flex items-center justify-between rounded-2xl px-4 py-3.5 text-[15px] font-semibold transition active:scale-[0.98] ${
+                      isAdminActive
+                        ? 'bg-ink text-ink-foreground'
+                        : 'text-foreground hover:bg-secondary'
+                    }`}
+                  >
+                    <span className="flex items-center gap-3">
+                      <ShieldCheck size={19} strokeWidth={2} />
+                      <span>Admin Verification</span>
+                    </span>
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
+                        isAdminActive
+                          ? 'bg-brand text-brand-foreground'
+                          : 'bg-brand/25 text-brand-foreground'
+                      }`}
+                    >
+                      Admin
+                    </span>
+                  </Link>
+                </nav>
+              </div>
+            )}
           </div>
 
           {/* Footer */}
           <div className="border-t border-border pt-4">
-            <Link
-              to="/"
-              onClick={() => {
-                if (profile.isAuthenticated) {
-                  signOut();
-                }
-                onClose();
-              }}
-              className="mb-3.5 inline-flex items-center gap-1.5 rounded-full bg-secondary/70 px-3 py-1.5 text-xs font-semibold text-muted-foreground transition hover:bg-secondary hover:text-foreground active:scale-95"
-            >
-              <LogOut size={13} strokeWidth={2.1} aria-hidden="true" />
-              <span>Welcome / Sign Out</span>
-            </Link>
+            {isSupabaseConfigured && !user ? (
+              <Link
+                to="/login"
+                onClick={onClose}
+                className="mb-3.5 inline-flex items-center gap-1.5 rounded-full bg-[var(--brand)] px-3.5 py-1.5 text-xs font-bold text-[var(--brand-foreground)] transition hover:opacity-90 active:scale-95"
+              >
+                <LogIn size={13} strokeWidth={2.2} aria-hidden="true" />
+                <span>Sign In / Create Account</span>
+              </Link>
+            ) : (
+              <Link
+                to="/"
+                onClick={() => {
+                  if (profile.isAuthenticated || user) {
+                    signOut();
+                  }
+                  onClose();
+                }}
+                className="mb-3.5 inline-flex items-center gap-1.5 rounded-full bg-secondary/70 px-3 py-1.5 text-xs font-semibold text-muted-foreground transition hover:bg-secondary hover:text-foreground active:scale-95"
+              >
+                <LogOut size={13} strokeWidth={2.1} aria-hidden="true" />
+                <span>
+                  {user ? `Sign Out (${user.email ?? 'Account'})` : 'Welcome / Sign Out'}
+                </span>
+              </Link>
+            )}
             <p className="gs-title text-2xl text-foreground">
               Go out. Find out.
             </p>

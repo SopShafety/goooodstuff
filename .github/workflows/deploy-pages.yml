@@ -32,7 +32,11 @@ jobs:
         run: npm ci
 
       - name: Build
-        run: VITE_BASE_PATH=/goooodstuff/ npm run build
+        env:
+          VITE_BASE_PATH: /goooodstuff/
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL || secrets.VITE_SUPABASE_URL || '' }}
+          VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY || secrets.VITE_SUPABASE_ANON_KEY || '' }}
+        run: npm run build
 
       - name: Add .nojekyll
         run: touch dist/.nojekyll

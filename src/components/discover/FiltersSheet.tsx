@@ -38,6 +38,7 @@ function toggleInArray<T>(list: T[], item: T): T[] {
 interface FiltersSheetProps {
   open: boolean;
   filters: SheetFilters;
+  categories?: ActivityCategory[];
   getMatchCount: (draft: SheetFilters) => number;
   onApply: (next: SheetFilters) => void;
   onClose: () => void;
@@ -46,6 +47,7 @@ interface FiltersSheetProps {
 export function FiltersSheet({
   open,
   filters,
+  categories = ALL_CATEGORIES,
   getMatchCount,
   onApply,
   onClose,
@@ -77,8 +79,8 @@ export function FiltersSheet({
   const pillClass = (active: boolean) =>
     `inline-flex items-center gap-1.5 rounded-full border px-3.5 py-2 text-[13px] font-semibold transition active:scale-95 ${
       active
-        ? 'border-[var(--brand)] bg-[var(--brand)] text-[var(--brand-foreground)] shadow-xs'
-        : 'border-border bg-white text-foreground hover:border-slate-300 hover:bg-secondary/60'
+        ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--ink-foreground)] shadow-xs'
+        : 'border-border bg-white text-foreground hover:border-[var(--ink)]/40'
     }`;
 
   return (
@@ -123,7 +125,7 @@ export function FiltersSheet({
                 Pick as many as you like
               </p>
               <div className="mt-2.5 flex flex-wrap gap-2">
-                {ALL_CATEGORIES.map((category) => {
+                {categories.map((category) => {
                   const active = draft.categories.includes(category);
                   return (
                     <button
@@ -138,7 +140,16 @@ export function FiltersSheet({
                       }
                       className={pillClass(active)}
                     >
-                      <CategoryIcon category={category} size={14} strokeWidth={2} />
+                      <CategoryIcon
+                        category={category}
+                        size={14}
+                        strokeWidth={2}
+                        className={
+                          active
+                            ? 'text-[var(--brand)]'
+                            : 'text-muted-foreground'
+                        }
+                      />
                       <span>{category}</span>
                     </button>
                   );
