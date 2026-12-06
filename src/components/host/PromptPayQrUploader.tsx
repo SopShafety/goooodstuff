@@ -197,9 +197,7 @@ export function PromptPayQrUploader({
       />
 
       {hasQr && value ? (
-        /* Uploaded QR Preview Card */
         <div className="overflow-hidden rounded-3xl border border-border bg-card shadow-2xs">
-          {/* Compact THAI QR mini header */}
           <div className="flex items-center justify-between bg-[#113566] px-4 py-2 text-white">
             <div className="flex items-center gap-1.5">
               <QrCode size={13} className="text-sky-300" aria-hidden="true" />
@@ -229,7 +227,6 @@ export function PromptPayQrUploader({
                 />
               </div>
 
-              {/* Action Buttons: Replace QR & Remove */}
               <div className="mt-3.5 grid w-full grid-cols-2 gap-2">
                 <button
                   type="button"
@@ -259,7 +256,6 @@ export function PromptPayQrUploader({
           </div>
         </div>
       ) : (
-        /* Empty Upload Dropzone */
         <button
           type="button"
           disabled={isProcessing}
@@ -290,7 +286,6 @@ export function PromptPayQrUploader({
         </p>
       )}
 
-      {/* Optional Account / Recipient Name & PromptPay ID */}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div>
           <label
@@ -327,7 +322,6 @@ export function PromptPayQrUploader({
         </div>
       </div>
 
-      {/* Helpful hint */}
       <p className="rounded-2xl bg-secondary/70 px-3.5 py-2.5 text-[12px] leading-relaxed text-muted-foreground">
         {hintText ||
           'Shown as a Static PromptPay QR on checkout — guests scan and enter the booking total.'}

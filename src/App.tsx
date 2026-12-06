@@ -63,12 +63,10 @@ export default function App() {
               <Route path="/onboarding/host" element={<HostOnboardingPage />} />
               <Route path="/login" element={<LoginPage />} />
               <Route path="/discover" element={<DiscoverPage />} />
-              {/* Canonical Listing routes */}
               <Route path="/listings/:slug" element={<ActivityDetailPage />} />
               <Route path="/listings/:slug/book" element={<BookingDatePage />} />
               <Route path="/listings/:slug/review" element={<BookingReviewPage />} />
               <Route path="/listings/:slug/pay" element={<BookingPayPage />} />
-              {/* Legacy /activity/* redirects preserving query string & state */}
               <Route path="/activity/:slug" element={<LegacyActivityRedirect />} />
               <Route path="/activity/:slug/:sub" element={<LegacyActivityRedirect />} />
               <Route path="/booking/:id/ticket" element={<TicketConfirmationPage />} />

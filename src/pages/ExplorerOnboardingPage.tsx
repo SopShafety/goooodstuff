@@ -142,7 +142,6 @@ export function ExplorerOnboardingPage() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col bg-background">
-      {/* Explorer Flow Top Bar (Steps 1–3) */}
       <header className="shrink-0 px-5 pb-3 pt-5">
         <div className="flex items-center justify-between gap-3">
           <button
@@ -177,7 +176,6 @@ export function ExplorerOnboardingPage() {
           )}
         </div>
 
-        {/* Slim animated neon-green progress bar */}
         <div
           role="progressbar"
           aria-label="Explorer sign up progress"
@@ -193,7 +191,6 @@ export function ExplorerOnboardingPage() {
         </div>
       </header>
 
-      {/* Active Step Body */}
       {step === 1 && (
         <AccountStep
           variant="explorer"

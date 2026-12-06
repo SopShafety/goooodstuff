@@ -916,7 +916,6 @@ export async function updateListingWithSessions(
     };
   }
 
-  // Apply locked RPC updates for matched sessions
   for (const { existing, desired } of toUpdate) {
     const nextStatus: SessionStatus =
       existing.status === 'cancelled'
@@ -941,7 +940,6 @@ export async function updateListingWithSessions(
     }
   }
 
-  // Insert newly added sessions
   if (toInsert.length > 0) {
     const { error: insertError } = await client.from('sessions').insert(
       toInsert.map((s) => ({
@@ -961,7 +959,6 @@ export async function updateListingWithSessions(
     }
   }
 
-  // Delete removed unbooked sessions
   if (toDelete.length > 0) {
     const { error: deleteError } = await client
       .from('sessions')

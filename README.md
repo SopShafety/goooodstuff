@@ -8,42 +8,48 @@ Goooodstuff connects **Guests** with verified independent **Hosts** and **Studio
 
 ## Tech Stack
 
+- **Package manager**: Bun (Bun installs packages and runs scripts; `tsc` and `vite` still run on Node.js)
 - **Frontend**: React 19 + TypeScript + Vite + Tailwind CSS v4 (`Instrument Serif`, `DM Sans`, `Caveat`)
 - **Routing**: `react-router-dom` v7 (canonical `/listings/:slug` routes + legacy `/activity/:slug` redirects)
 - **Backend**: Supabase Postgres + Auth (Email OTP / Magic Link / Password + Google OAuth) + Storage (`listing-assets`, `promptpay-qrs`, `transfer-slips`) + Edge Functions (`notify-host-verification`, `notify-booking-lifecycle`)
 - **Transactional Email**: Resend REST API (with automatic dry-run fallback when `RESEND_API_KEY` is unset)
-- **Testing**: Vitest SQL/RLS integration suite (`npm run test:integration`) + Playwright multi-role E2E suite (`npm run test:e2e`)
+- **Testing**: Vitest unit tests (`bun run test`) + Vitest SQL/RLS integration suite (`bun run test:integration`) + Playwright multi-role E2E suite (`bun run test:e2e`)
 
 ## Quickstart (Local Development)
 
+Prerequisites: [Bun](https://bun.sh) (the version in the `packageManager` field of `package.json`) and Node.js 22 or later. The Node.js version is set in `.nvmrc`, so `nvm use` selects it.
+
 ```bash
-npm install
+bun install
 cp .env.example .env.local
 # Fill in VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY (plus SUPABASE_SERVICE_ROLE_KEY for tests/seeding)
-npm run dev
+bun run dev
 ```
 
 Lint the code (ESLint with the React hooks rules):
 
 ```bash
-npm run lint
+bun run lint
 ```
 
 Build for production and preview locally:
 
 ```bash
-npm run build
-npm run preview
+bun run build
+bun run preview
 ```
 
 Run tests:
 
 ```bash
+# Unit tests in tests/unit/ (no Supabase needed)
+bun run test
+
 # SQL / RLS / RPC integration suite against linked Supabase Postgres
-npm run test:integration
+bun run test:integration
 
 # Full multi-role Playwright browser E2E suite (Admin + Host + Guest)
-npm run test:e2e
+bun run test:e2e
 ```
 
 ## Production MVP Setup & Deployment
@@ -60,7 +66,7 @@ supabase db push
 Optionally seed sample Bangkok Studios, Listings, and Sessions into a non-production environment:
 
 ```bash
-npm run seed:dev
+bun run seed:dev
 ```
 
 ### 2. Supabase Edge Functions & Email Secrets
@@ -97,8 +103,8 @@ The app builds for root `/` by default (`VITE_BASE_PATH` omitted) with native SP
 
 | Provider | Config Files | Build Command | Output Dir |
 | --- | --- | --- | --- |
-| **Cloudflare Pages** | `public/_redirects`, `public/_headers` | `npm run build` | `dist` |
-| **Vercel** | `vercel.json` | `npm run build` | `dist` |
+| **Cloudflare Pages** | `public/_redirects`, `public/_headers` | `bun run build` | `dist` |
+| **Vercel** | `vercel.json` | `bun run build` | `dist` |
 
 Set these **Environment Variables** in Cloudflare Pages or Vercel (never expose `SUPABASE_SERVICE_ROLE_KEY` to the frontend):
 
@@ -130,3 +136,14 @@ Set these **Environment Variables** in Cloudflare Pages or Vercel (never expose 
 | `/host/:slug/edit` | Edit an existing **Listing**, schedule, or PromptPay QR |
 | `/host/:slug/guests` | **Host** Guest List — inspect signed **Transfer Slips**, Approve/Reject, Check-In, add **Walk-in Guests**, cancel **Session**, **Mark Refunded**, and export CSV |
 | `/admin` | Platform Admin **Host Verification** queue (approve or reject pending **Studios**) |
+
+## Contributing
+
+Read [`AGENTS.md`](AGENTS.md) before you change anything. It applies to people and AI agents, and covers:
+
+- The quality gate: the checks that must pass before a change is done.
+- The workflow from issue to pull request, branch names (`<type>/<issue-number>-<description>`) and Conventional Commits messages.
+- The git hooks in `.githooks/`. `bun install` turns them on. If they do not run, run `bun run prepare`.
+- The pull request template and the evidence that each change needs.
+
+`main` deploys on every push, so work on a branch and open a pull request.

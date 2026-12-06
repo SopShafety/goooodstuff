@@ -3,12 +3,17 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "packageManager": "bun@1.4.2",
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
     "preview": "vite preview",
     "seed:dev": "node scripts/seed-dev.ts",
+    "test": "vitest run",
     "test:integration": "vitest run --config vitest.integration.config.ts",
     "test:e2e": "playwright test",
     "prepare": "git config core.hooksPath .githooks || true"
@@ -21,6 +26,7 @@
     "react-router-dom": "^7.18.7"
   },
   "devDependencies": {
+    "@goooodstuff/eslint-config": "workspace:*",
     "@playwright/test": "^1.65.2",
     "@tailwindcss/vite": "^4.3.5",
     "@types/react": "^19.3.3",
@@ -35,10 +41,5 @@
   },
   "workspaces": [
     "tools/eslint-config"
-  ],
-  "overrides": {
-    "ts-api-utils": {
-      "typescript": "~6.0.3"
-    }
-  }
+  ]
 }

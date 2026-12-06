@@ -63,7 +63,6 @@ export function NavDrawer({ open, onClose }: NavDrawerProps) {
       aria-label="Navigation menu"
     >
       <div className="relative flex h-full w-full max-w-md overflow-hidden">
-        {/* Scrim */}
         <button
           type="button"
           aria-label="Close navigation menu"
@@ -71,10 +70,8 @@ export function NavDrawer({ open, onClose }: NavDrawerProps) {
           className="absolute inset-0 bg-ink/45 backdrop-blur-[2px] transition-opacity"
         />
 
-        {/* Slide-over panel */}
         <aside className="relative z-10 flex h-full w-[78%] max-w-[310px] flex-col justify-between bg-background px-6 pb-8 pt-6 shadow-2xl">
           <div>
-            {/* Top bar */}
             <div className="flex items-start justify-between">
               <Link
                 to="/discover"
@@ -93,7 +90,6 @@ export function NavDrawer({ open, onClose }: NavDrawerProps) {
               </button>
             </div>
 
-            {/* Links */}
             <nav className="mt-7 flex flex-col gap-2" aria-label="Main">
               {navItems.map(({ to, label, icon: Icon, badge }) => {
                 const isActive =
@@ -133,7 +129,6 @@ export function NavDrawer({ open, onClose }: NavDrawerProps) {
               })}
             </nav>
 
-            {/* For Hosts section */}
             <div className="mt-6 border-t border-border pt-5">
               <p className="px-4 text-[11px] font-bold uppercase tracking-[0.12em] text-muted-foreground">
                 For Hosts
@@ -178,7 +173,6 @@ export function NavDrawer({ open, onClose }: NavDrawerProps) {
               </nav>
             </div>
 
-            {/* Platform Admin section — strictly visible only for authenticated admins */}
             {isAdmin && (
               <div className="mt-5 border-t border-border pt-5">
                 <p className="px-4 text-[11px] font-bold uppercase tracking-[0.12em] text-muted-foreground">
@@ -213,7 +207,6 @@ export function NavDrawer({ open, onClose }: NavDrawerProps) {
             )}
           </div>
 
-          {/* Footer */}
           <div className="border-t border-border pt-4">
             {isSupabaseConfigured && !user ? (
               <Link

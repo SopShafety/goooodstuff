@@ -15,7 +15,6 @@ export function OnboardingPage() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col bg-background">
-      {/* Clean top bar with back button & mini brand mark */}
       <header className="shrink-0 px-5 pb-2 pt-5">
         <div className="flex items-center justify-between gap-3">
           <button

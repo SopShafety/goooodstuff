@@ -98,7 +98,6 @@ export function HostStudioStep({
         </p>
 
         <div className="mt-6 space-y-5">
-          {/* Studio or Brand Name */}
           <div>
             <label
               htmlFor="host-onboarding-studio-name"
@@ -145,7 +144,6 @@ export function HostStudioStep({
             )}
           </div>
 
-          {/* Primary Bangkok Neighborhood */}
           <div>
             <span className="mb-2.5 block text-[13px] font-bold tracking-tight text-foreground">
               Primary Bangkok Neighborhood
@@ -190,7 +188,6 @@ export function HostStudioStep({
                 );
               })}
 
-              {/* Other custom neighborhood pill */}
               <button
                 type="button"
                 role="radio"
@@ -272,7 +269,6 @@ export function HostStudioStep({
             )}
           </div>
 
-          {/* Short Host Bio */}
           <div>
             <div className="mb-2 flex items-baseline justify-between gap-2">
               <label
@@ -297,7 +293,6 @@ export function HostStudioStep({
         </div>
       </div>
 
-      {/* Sticky bottom CTA */}
       <div className="shrink-0 border-t border-border/60 bg-background/95 px-6 pb-7 pt-4 backdrop-blur-sm">
         <button
           type="submit"

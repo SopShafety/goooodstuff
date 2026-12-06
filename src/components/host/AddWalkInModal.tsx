@@ -81,7 +81,6 @@ export function AddWalkInModal({
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  // Reset form cleanly whenever the modal opens
   useEffect(() => {
     if (!open) return;
     const nextDate = initialDate;
@@ -116,7 +115,6 @@ export function AddWalkInModal({
     workshop.defaultTime,
   ]);
 
-  // Close on Escape
   useEffect(() => {
     if (!open) return;
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -267,7 +265,6 @@ export function AddWalkInModal({
       aria-label="Add walk-in guest"
     >
       <div className="relative flex h-full w-full max-w-md items-end justify-center">
-        {/* Scrim */}
         <button
           type="button"
           aria-label="Close modal"
@@ -276,9 +273,7 @@ export function AddWalkInModal({
           className="absolute inset-0 bg-ink/50 backdrop-blur-[2px]"
         />
 
-        {/* Slide-up bottom sheet */}
         <div className="relative z-10 flex max-h-[92vh] w-full flex-col rounded-t-[28px] bg-background shadow-2xl">
-          {/* Handle + Header */}
           <div className="shrink-0 px-5 pb-3 pt-3">
             <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-border" />
             <div className="flex items-start justify-between gap-3">
@@ -307,7 +302,6 @@ export function AddWalkInModal({
             </div>
           </div>
 
-          {/* Form body */}
           <form
             onSubmit={(e) => void handleSubmit(e)}
             className="flex min-h-0 flex-1 flex-col"
@@ -323,7 +317,6 @@ export function AddWalkInModal({
                 </div>
               )}
 
-              {/* Guest Name */}
               <div>
                 <label
                   htmlFor="walkin-guest-name"
@@ -355,7 +348,6 @@ export function AddWalkInModal({
                 )}
               </div>
 
-              {/* Phone or LINE ID */}
               <div>
                 <label
                   htmlFor="walkin-guest-contact"
@@ -377,7 +369,6 @@ export function AddWalkInModal({
                 />
               </div>
 
-              {/* Session Date */}
               <div>
                 <p className="text-[13px] font-bold text-foreground">
                   Session Date
@@ -412,7 +403,6 @@ export function AddWalkInModal({
                 )}
               </div>
 
-              {/* Session Time Slot */}
               {availableDates.length > 0 && (
                 <div>
                   <p className="text-[13px] font-bold text-foreground">
@@ -482,7 +472,6 @@ export function AddWalkInModal({
                 </div>
               )}
 
-              {/* Participants */}
               <div>
                 <div className="flex items-baseline justify-between">
                   <p className="text-[13px] font-bold text-foreground">
@@ -498,7 +487,6 @@ export function AddWalkInModal({
                 </div>
 
                 <div className="mt-2 space-y-3 rounded-3xl border border-border bg-secondary/50 p-4">
-                  {/* Adult stepper */}
                   <div className="flex items-center justify-between gap-3">
                     <div>
                       <p className="text-[14px] font-bold text-foreground">
@@ -540,7 +528,6 @@ export function AddWalkInModal({
                     </div>
                   </div>
 
-                  {/* Youth stepper (shown if youthAllowed) */}
                   {workshop.youthAllowed && (
                     <div className="flex items-center justify-between gap-3 border-t border-border/70 pt-3">
                       <div>
@@ -584,7 +571,6 @@ export function AddWalkInModal({
                     </div>
                   )}
 
-                  {/* Live total preview */}
                   <div className="flex items-center justify-between border-t border-border/70 pt-3">
                     <span className="text-[13px] font-semibold text-muted-foreground">
                       Estimated total
@@ -596,7 +582,6 @@ export function AddWalkInModal({
                 </div>
               </div>
 
-              {/* Notes */}
               <div>
                 <label
                   htmlFor="walkin-guest-note"
@@ -618,7 +603,6 @@ export function AddWalkInModal({
                 />
               </div>
 
-              {/* Check in immediately toggle */}
               <div className="flex items-center justify-between gap-3 rounded-2xl border border-border bg-card px-4 py-3">
                 <div className="flex items-center gap-2.5">
                   <CheckCircle2
@@ -660,7 +644,6 @@ export function AddWalkInModal({
               </div>
             </div>
 
-            {/* Sticky CTA footer */}
             <div className="shrink-0 border-t border-border bg-background/95 px-5 py-3.5 backdrop-blur-md">
               <button
                 type="submit"

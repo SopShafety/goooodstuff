@@ -162,7 +162,7 @@ const DEFAULT_STATE: PersistedState = {
   hostPromptPayQr: null,
 };
 
-function sanitizePromptPayQr(
+export function sanitizePromptPayQr(
   raw: unknown
 ): PromptPayQrConfig | undefined {
   if (!raw || typeof raw !== 'object') return undefined;
@@ -189,7 +189,7 @@ function sanitizePromptPayQr(
 
 const WEEKDAYS_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
-function loadInitialState(): PersistedState {
+export function loadInitialState(): PersistedState {
   if (typeof window === 'undefined') return DEFAULT_STATE;
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
@@ -545,8 +545,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     setListingsLoading(false);
   }, [isSupabaseConfigured]);
 
-  // Load published Listings & upcoming Sessions directly from Postgres on mount
-  // (works publicly via anon key without logging in)
+  // Public Discover works without login through the anon key
   useEffect(() => {
     if (!isSupabaseConfigured) {
       setListingsLoading(false);
@@ -574,7 +573,6 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     }, 2600);
   }, []);
 
-  // Hydrate AppStore profile from Supabase Auth + public.profiles / public.studios
   useEffect(() => {
     if (!isSupabaseConfigured || authLoading) return;
 

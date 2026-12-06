@@ -68,7 +68,6 @@ export function ReviewsList({
 
   return (
     <div className="space-y-4">
-      {/* Overall rating summary + verified status pill */}
       <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
         <div className="flex items-center gap-2">
           <Star
@@ -93,7 +92,6 @@ export function ReviewsList({
         )}
       </div>
 
-      {/* Inline Write a Review card for eligible verified guests */}
       {canSubmitReview && !hasReviewed && onSubmitReview && (
         <form
           onSubmit={handleSubmit}
@@ -115,7 +113,6 @@ export function ReviewsList({
             )}
           </div>
 
-          {/* Interactive 1–5 star selector */}
           <div
             className="mt-3.5 flex items-center gap-1.5"
             role="group"
@@ -150,7 +147,6 @@ export function ReviewsList({
             })}
           </div>
 
-          {/* Optional UTF-8 comment input */}
           <div className="mt-3.5">
             <label
               htmlFor="listing-review-comment"
@@ -188,7 +184,6 @@ export function ReviewsList({
         </form>
       )}
 
-      {/* Loading skeleton */}
       {loading ? (
         <div className="space-y-3.5" aria-label="Loading reviews">
           {[1, 2].map((idx) => (
@@ -255,7 +250,6 @@ export function ReviewsList({
                     </div>
                   </div>
 
-                  {/* Black rating pill badge */}
                   <span className="inline-flex items-center gap-1 rounded-full bg-ink px-2.5 py-1 text-xs font-bold text-ink-foreground">
                     <Star
                       size={11}
