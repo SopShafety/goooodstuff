@@ -127,3 +127,14 @@ Set these **Environment Variables** in Cloudflare Pages or Vercel (never expose 
 | `/host/:slug/edit` | Edit an existing **Listing**, schedule, or PromptPay QR |
 | `/host/:slug/guests` | **Host** Guest List — inspect signed **Transfer Slips**, Approve/Reject, Check-In, add **Walk-in Guests**, cancel **Session**, **Mark Refunded**, and export CSV |
 | `/admin` | Platform Admin **Host Verification** queue (approve or reject pending **Studios**) |
+
+## Contributing
+
+Read [`AGENTS.md`](AGENTS.md) before you change anything. It applies to people and AI agents, and covers:
+
+- The quality gate: the checks that must pass before a change is done.
+- The workflow from issue to pull request, branch names (`<type>/<issue-number>-<description>`) and Conventional Commits messages.
+- The git hooks in `.githooks/`. `bun install` turns them on. If they do not run, run `bun run prepare`.
+- The pull request template and the evidence that each change needs.
+
+`main` deploys on every push, so work on a branch and open a pull request.
