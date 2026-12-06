@@ -17,7 +17,7 @@ Goooodstuff connects **Guests** with verified independent **Hosts** and **Studio
 
 ## Quickstart (Local Development)
 
-Prerequisites: [Bun](https://bun.sh) (the version in the `packageManager` field of `package.json`) and Node.js 22.
+Prerequisites: [Bun](https://bun.sh) (the version in the `packageManager` field of `package.json`) and Node.js 22 or later. The Node.js version is set in `.nvmrc`, so `nvm use` selects it.
 
 ```bash
 bun install
