@@ -16,6 +16,8 @@ Goooodstuff is a fast, high-craft interactive prototype built for Bangkok's inde
 
 ## Quickstart
 
+Requires Node.js 22 or later. The version is set in `.nvmrc`, so `nvm use` selects it.
+
 ```bash
 npm install
 npm run dev
