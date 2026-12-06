@@ -34,7 +34,6 @@ export function AboutActivitySheet({
       aria-label={`About ${activity.title}`}
     >
       <div className="relative flex h-full w-full max-w-md flex-col justify-end overflow-hidden">
-        {/* Scrim */}
         <button
           type="button"
           aria-label="Close about sheet"
@@ -42,9 +41,7 @@ export function AboutActivitySheet({
           className="absolute inset-0 bg-ink/45 backdrop-blur-[2px]"
         />
 
-        {/* Slide-up sheet */}
         <div className="relative z-10 flex max-h-[88dvh] flex-col rounded-t-[28px] bg-background shadow-2xl">
-          {/* Header */}
           <div className="flex items-start justify-between gap-4 px-6 pb-4 pt-6">
             <div>
               <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
@@ -64,13 +61,11 @@ export function AboutActivitySheet({
             </button>
           </div>
 
-          {/* Scrollable content */}
           <div className="flex-1 overflow-y-auto px-6 pb-10">
             <p className="text-[15px] leading-relaxed text-foreground">
               {about.intro}
             </p>
 
-            {/* What will I do? */}
             <div className="mt-6 border-t border-border pt-6">
               <h3 className="gs-title text-[22px] text-foreground">
                 What will I do?
@@ -94,7 +89,6 @@ export function AboutActivitySheet({
               </ol>
             </div>
 
-            {/* What's included? */}
             <div className="mt-6 border-t border-border pt-6">
               <h3 className="gs-title text-[22px] text-foreground">
                 What&apos;s included?
@@ -111,7 +105,6 @@ export function AboutActivitySheet({
               </ul>
             </div>
 
-            {/* What will I take home? */}
             {about.takeHome && (
               <div className="mt-6 border-t border-border pt-6">
                 <h3 className="gs-title text-[22px] text-foreground">
@@ -123,7 +116,6 @@ export function AboutActivitySheet({
               </div>
             )}
 
-            {/* Good to know */}
             <div className="mt-6 border-t border-border pt-6">
               <h3 className="gs-title text-[22px] text-foreground">
                 Good to know

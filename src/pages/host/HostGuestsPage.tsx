@@ -232,7 +232,6 @@ export default function HostGuestsPage() {
   const [walkInOpen, setWalkInOpen] = useState(false);
   const [bookingToCancel, setBookingToCancel] = useState<Booking | null>(null);
 
-  // Cancel Session modal state
   const [sessionToCancel, setSessionToCancel] = useState<Session | null>(null);
   const [sessionCancelReason, setSessionCancelReason] = useState('');
   const [sessionCancelError, setSessionCancelError] = useState<string | null>(
@@ -240,7 +239,6 @@ export default function HostGuestsPage() {
   );
   const [cancellingSession, setCancellingSession] = useState(false);
 
-  // Transfer Slip signed-URL viewer modal state
   const [slipBooking, setSlipBooking] = useState<HostGuestBooking | null>(null);
   const [slipSignedUrl, setSlipSignedUrl] = useState<string | null>(null);
   const [slipLoading, setSlipLoading] = useState(false);
@@ -300,7 +298,6 @@ export default function HostGuestsPage() {
     void loadLiveGuestList();
   }, [loadLiveGuestList]);
 
-  // Reset filters when switching workshops
   useEffect(() => {
     setSelectedDate('all');
     setStatusFilter('all');
@@ -313,7 +310,6 @@ export default function HostGuestsPage() {
     setSessionCancelError(null);
   }, [slug]);
 
-  // Escape to close modals
   useEffect(() => {
     if (!bookingToCancel && !slipBooking && !sessionToCancel) return;
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -339,7 +335,6 @@ export default function HostGuestsPage() {
     return workshop ? getBookingsForActivity(workshop.slug) : [];
   }, [liveBookings, workshop, getBookingsForActivity]);
 
-  // Scheduled dates merged with any extra booking dates, sorted ascending
   const sessionDates = useMemo(() => {
     if (!workshop) return [];
     const dateSet = new Set<string>(Object.keys(workshop.slots));
@@ -383,7 +378,6 @@ export default function HostGuestsPage() {
     return allBookings.filter((b) => b.date === selectedDate);
   }, [allBookings, selectedDate]);
 
-  // Summary metrics scoped to active date filter
   const summaryStats = useMemo(() => {
     let bookedSeats = 0;
     let checkedInBookings = 0;
@@ -438,7 +432,7 @@ export default function HostGuestsPage() {
     };
   }, [dateScopedBookings, workshop, selectedDate]);
 
-  // Search-filtered bookings (before status filter so tab badges reflect live matches)
+  // Before the status filter, so the tab badges count every search match
   const searchScopedBookings = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     if (!q) return dateScopedBookings;
@@ -776,7 +770,6 @@ export default function HostGuestsPage() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col bg-background">
-      {/* Header */}
       <header className="flex shrink-0 items-center justify-between gap-2 px-5 pb-3 pt-5">
         <button
           type="button"
@@ -807,9 +800,7 @@ export default function HostGuestsPage() {
         </button>
       </header>
 
-      {/* Scrollable body */}
       <div className="flex-1 space-y-4 overflow-y-auto px-5 pb-8 pt-1">
-        {/* Load error banner */}
         {loadError && (
           <div
             role="alert"
@@ -830,7 +821,6 @@ export default function HostGuestsPage() {
           </div>
         )}
 
-        {/* Overdue Transfer Slip alert banner */}
         {summaryStats.overdueCount > 0 && (
           <div
             role="status"
@@ -865,7 +855,6 @@ export default function HostGuestsPage() {
           </div>
         )}
 
-        {/* Refund Pending alert banner */}
         {summaryStats.refundPendingCount > 0 && (
           <div
             role="status"
@@ -902,7 +891,6 @@ export default function HostGuestsPage() {
           </div>
         )}
 
-        {/* Workshop & Guest Summary Card */}
         <section
           aria-label="Workshop guest summary"
           className="rounded-3xl border border-border bg-card p-4 shadow-2xs"
@@ -950,7 +938,6 @@ export default function HostGuestsPage() {
             </div>
           </div>
 
-          {/* 3 mini stat tiles */}
           <div className="mt-3.5 grid grid-cols-3 gap-2">
             <div className="rounded-2xl bg-secondary px-3 py-2.5">
               <p className="text-[11px] font-semibold text-muted-foreground">
@@ -984,7 +971,6 @@ export default function HostGuestsPage() {
           </div>
         </section>
 
-        {/* Session Date Filter Strip */}
         <section aria-label="Filter by session date">
           <div className="no-scrollbar -mx-5 flex gap-2 overflow-x-auto px-5 py-0.5">
             <button
@@ -1039,7 +1025,6 @@ export default function HostGuestsPage() {
             })}
           </div>
 
-          {/* Selected Date Session Actions (Cancel Session / Cancelled Status) */}
           {isSupabaseConfigured &&
             selectedDate !== 'all' &&
             sessionsForSelectedDate.length > 0 && (
@@ -1102,9 +1087,7 @@ export default function HostGuestsPage() {
             )}
         </section>
 
-        {/* Search, Status Filter & CSV Export Controls */}
         <section aria-label="Search and filter guests" className="space-y-3">
-          {/* Search input */}
           <div className="relative">
             <Search
               size={16}
@@ -1131,7 +1114,6 @@ export default function HostGuestsPage() {
             )}
           </div>
 
-          {/* Status filter pills (unified dark --ink active states) */}
           <div
             className="no-scrollbar -mx-5 flex gap-1.5 overflow-x-auto px-5"
             role="tablist"
@@ -1181,7 +1163,6 @@ export default function HostGuestsPage() {
             })}
           </div>
 
-          {/* CSV Actions bar */}
           <div className="flex items-center justify-between gap-2 rounded-2xl bg-secondary/65 px-3.5 py-2">
             <span className="text-[12px] font-semibold text-muted-foreground">
               {filteredBookings.length}{' '}
@@ -1222,7 +1203,6 @@ export default function HostGuestsPage() {
           </div>
         </section>
 
-        {/* Guest List or Empty States */}
         <section aria-label="Guest list">
           {allBookings.length === 0 ? (
             <div className="rounded-3xl border border-border bg-secondary/45 px-6 py-10 text-center">
@@ -1298,7 +1278,6 @@ export default function HostGuestsPage() {
         </section>
       </div>
 
-      {/* Add Walk-in Guest Modal */}
       <AddWalkInModal
         open={walkInOpen}
         workshop={workshop}
@@ -1307,7 +1286,6 @@ export default function HostGuestsPage() {
         onAdded={(info) => void handleWalkInAdded(info)}
       />
 
-      {/* Private Signed-URL Transfer Slip Viewer Modal */}
       {slipBooking && (
         <div
           className="fixed inset-0 z-50 flex justify-center"
@@ -1325,7 +1303,6 @@ export default function HostGuestsPage() {
             />
 
             <div className="relative z-10 flex max-h-[92vh] w-full flex-col overflow-hidden rounded-[28px] bg-background shadow-2xl">
-              {/* Modal header */}
               <div className="flex items-start justify-between gap-3 border-b border-border px-5 py-4">
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-1.5">
@@ -1359,7 +1336,6 @@ export default function HostGuestsPage() {
                 </button>
               </div>
 
-              {/* Slip image area */}
               <div className="flex-1 overflow-y-auto px-5 py-4">
                 <div className="flex min-h-[260px] items-center justify-center overflow-hidden rounded-2xl border border-border bg-secondary/45 p-2">
                   {slipLoading ? (
@@ -1460,7 +1436,6 @@ export default function HostGuestsPage() {
                 )}
               </div>
 
-              {/* Sticky Approve / Reject footer */}
               {slipBooking.dbStatus === 'pending_verification' && (
                 <div className="flex shrink-0 items-center gap-2 border-t border-border bg-background px-5 py-3.5">
                   <button
@@ -1492,7 +1467,6 @@ export default function HostGuestsPage() {
         </div>
       )}
 
-      {/* Host Cancel Session Confirmation Modal */}
       {sessionToCancel && (
         <div
           className="fixed inset-0 z-50 flex justify-center"
@@ -1640,7 +1614,6 @@ export default function HostGuestsPage() {
         </div>
       )}
 
-      {/* Local-preview Host Cancel / Refund Confirmation Modal */}
       {bookingToCancel && (
         <div
           className="fixed inset-0 z-50 flex justify-center"

@@ -150,7 +150,6 @@ export function GuestRowCard({
               : 'border-border shadow-2xs'
       }`}
     >
-      {/* Top row: avatar + guest identity + status pills */}
       <div className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
           <div
@@ -201,7 +200,6 @@ export function GuestRowCard({
           </div>
         </div>
 
-        {/* Status pills */}
         <div className="flex shrink-0 flex-col items-end gap-1">
           {isPendingVerification && (
             <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-amber-300/80 bg-amber-50 px-2.5 py-1 text-[11px] font-bold text-amber-900">
@@ -257,7 +255,6 @@ export function GuestRowCard({
         </div>
       </div>
 
-      {/* Session details + price row */}
       <div className="mt-3.5 flex items-center justify-between gap-2.5 rounded-2xl bg-secondary/75 px-3.5 py-2.5">
         <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-[12px] font-medium text-foreground/85">
           <span className="inline-flex items-center gap-1 font-semibold text-foreground">
@@ -301,7 +298,6 @@ export function GuestRowCard({
         </span>
       </div>
 
-      {/* Guest contact & email */}
       {(contact || secondaryEmail) && (
         <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 px-1 text-[12px] text-muted-foreground">
           {contact && (
@@ -339,7 +335,6 @@ export function GuestRowCard({
         </div>
       )}
 
-      {/* Optional guest note */}
       {note && (
         <div className="mt-2.5 flex items-start gap-2 rounded-2xl border border-border/60 bg-secondary/50 px-3 py-2 text-[12px] leading-relaxed text-foreground/80">
           <MessageSquareText
@@ -351,7 +346,6 @@ export function GuestRowCard({
         </div>
       )}
 
-      {/* Rejection reason banner on Rejected cards */}
       {isRejected && liveBooking?.rejectionReason && (
         <div className="mt-2.5 flex items-start gap-2 rounded-2xl border border-destructive/20 bg-destructive/6 px-3 py-2 text-[12px] leading-relaxed text-destructive">
           <XCircle size={13} className="mt-0.5 shrink-0" aria-hidden="true" />
@@ -361,7 +355,6 @@ export function GuestRowCard({
         </div>
       )}
 
-      {/* PromptPay refund contact highlight on Refund Pending cards */}
       {isRefundPending && (
         <div className="mt-2.5 rounded-2xl border border-amber-300/80 bg-amber-50 px-3.5 py-2.5 text-[12px] text-amber-950">
           <p className="font-bold">
@@ -378,7 +371,6 @@ export function GuestRowCard({
         </div>
       )}
 
-      {/* 1-tap Host Actions */}
       <div className="mt-3.5">
         {isPendingVerification && liveBooking && (
           <div className="space-y-2.5">
@@ -433,7 +425,6 @@ export function GuestRowCard({
                   Rejection reason <span className="text-destructive">*</span>
                 </label>
 
-                {/* Quick-fill chips */}
                 <div className="mt-1.5 flex flex-wrap gap-1.5">
                   {QUICK_REJECT_REASONS.map((preset) => (
                     <button

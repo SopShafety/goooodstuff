@@ -302,7 +302,6 @@ export function mapDbListingToListing(
     .map(mapDbSession)
     .sort((a, b) => a.startsAt.localeCompare(b.startsAt));
 
-  // Derive legacy date -> HH:mm[] slots map from open sessions with remaining seats
   const slots: Record<string, string[]> = {};
   for (const session of upcomingSessions) {
     if (session.status !== 'open' || session.remainingSeats <= 0) continue;

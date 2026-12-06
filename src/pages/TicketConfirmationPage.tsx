@@ -223,7 +223,6 @@ export default function TicketConfirmationPage() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col bg-secondary/40">
-      {/* Header */}
       <header className="relative flex shrink-0 items-center justify-center px-5 pb-3 pt-5">
         <button
           type="button"
@@ -240,11 +239,9 @@ export default function TicketConfirmationPage() {
         </div>
       </header>
 
-      {/* Scrollable ticket + actions */}
       <div className="flex-1 overflow-y-auto px-5 pb-8 pt-2">
         <TicketCard booking={booking} />
 
-        {/* Live refund status callouts */}
         {isSupabaseBooking && live?.dbStatus === 'cancelled_refund_pending' && (
           <div
             role="status"
@@ -283,7 +280,6 @@ export default function TicketConfirmationPage() {
           </div>
         )}
 
-        {/* Primary navigation buttons */}
         <div className="mt-6 space-y-2.5">
           {isSupabaseBooking &&
             live?.dbStatus === 'checked_in' &&
@@ -333,7 +329,6 @@ export default function TicketConfirmationPage() {
           </Link>
         </div>
 
-        {/* Live Guest self-cancellation section */}
         {isSupabaseBooking &&
           live &&
           (live.dbStatus === 'confirmed' ||
@@ -361,7 +356,6 @@ export default function TicketConfirmationPage() {
             </div>
           )}
 
-        {/* Local-preview demo actions (disabled for live Postgres bookings) */}
         {!isSupabaseBooking && booking.status === 'upcoming' && (
           <div className="mt-5 flex items-center justify-center gap-3 border-t border-border/80 pt-5">
             <button

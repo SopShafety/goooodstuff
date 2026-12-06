@@ -103,7 +103,6 @@ export default function ActivityDetailPage() {
     };
   }, [slug, cachedActivity]);
 
-  // Load real verified reviews from Postgres whenever Supabase is configured
   useEffect(() => {
     if (!isSupabaseConfigured || !activityId) {
       setLiveReviews([]);
@@ -125,7 +124,6 @@ export default function ActivityDetailPage() {
     };
   }, [activityId]);
 
-  // Check whether the current signed-in Guest is eligible to review this Listing
   useEffect(() => {
     if (!isSupabaseConfigured || !activityId || !user?.id) {
       setCanSubmitReview(false);
@@ -294,7 +292,6 @@ export default function ActivityDetailPage() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col bg-background">
-      {/* Main scrollable content */}
       <div className="flex-1 overflow-y-auto">
         <PhotoCarousel
           images={activity.images}
@@ -305,9 +302,7 @@ export default function ActivityDetailPage() {
           onShare={handleShare}
         />
 
-        {/* Overlapping rounded content sheet */}
         <div className="relative z-10 -mt-5 rounded-t-[26px] bg-background px-5 pb-8 pt-5">
-          {/* Segmented Detail / Review switch */}
           <div className="flex items-center justify-between gap-3">
             <div
               className="inline-flex items-center rounded-full border border-border bg-background p-1"
@@ -350,7 +345,6 @@ export default function ActivityDetailPage() {
 
           {activeTab === 'detail' ? (
             <div className="mt-5 space-y-5">
-              {/* Title + Rating + Price */}
               <div className="flex items-start justify-between gap-4">
                 <div className="min-w-0 flex-1">
                   <h1 className="gs-title text-[30px] leading-[1.06] text-foreground">
@@ -386,12 +380,10 @@ export default function ActivityDetailPage() {
                 </div>
               </div>
 
-              {/* Short description */}
               <p className="text-[15px] leading-relaxed text-foreground/85">
                 {activity.tagline}
               </p>
 
-              {/* 3 rounded metric cards */}
               <div className="grid grid-cols-3 gap-2.5">
                 <div className="rounded-2xl bg-secondary px-3 py-3">
                   <div className="flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
@@ -430,7 +422,6 @@ export default function ActivityDetailPage() {
                 </div>
               </div>
 
-              {/* Upcoming Sessions with Live Availability */}
               {upcomingSessions.length > 0 && (
                 <section
                   aria-label="Upcoming sessions"
@@ -508,7 +499,6 @@ export default function ActivityDetailPage() {
                 </section>
               )}
 
-              {/* Clickable rows */}
               <div className="space-y-2.5">
                 <button
                   type="button"
@@ -563,7 +553,6 @@ export default function ActivityDetailPage() {
                 </button>
               </div>
 
-              {/* Cancellation Policy */}
               <div className="flex items-start gap-3 rounded-2xl border border-border bg-card px-4 py-3.5">
                 <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-secondary text-foreground">
                   <ShieldCheck size={16} aria-hidden="true" />
@@ -578,7 +567,6 @@ export default function ActivityDetailPage() {
                 </div>
               </div>
 
-              {/* Studio Profile Strip */}
               <div className="rounded-2xl bg-secondary/70 p-4">
                 <div className="flex items-center justify-between gap-2">
                   <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">
@@ -621,7 +609,6 @@ export default function ActivityDetailPage() {
         </div>
       </div>
 
-      {/* Sticky bottom CTA bar */}
       <div className="shrink-0 border-t border-border bg-background/95 px-5 py-3.5 backdrop-blur-md">
         <div className="flex items-center gap-4">
           <div className="shrink-0">
@@ -642,7 +629,6 @@ export default function ActivityDetailPage() {
         </div>
       </div>
 
-      {/* About this listing bottom sheet */}
       <AboutActivitySheet
         open={aboutOpen}
         activity={activity}

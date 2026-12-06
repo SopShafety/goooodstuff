@@ -221,7 +221,6 @@ export default function BookingDatePage() {
     return Math.max(1, activity.maxGroupSize);
   }, [activity, selectedSession]);
 
-  // Clamp participant count whenever selected session's remaining capacity drops
   useEffect(() => {
     if (maxSelectableSeats >= 1 && people > maxSelectableSeats) {
       setPeople(maxSelectableSeats);
@@ -320,7 +319,6 @@ export default function BookingDatePage() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col bg-background">
-      {/* Header */}
       <header className="flex shrink-0 items-center gap-3.5 px-5 pb-3 pt-5">
         <button
           type="button"
@@ -345,7 +343,6 @@ export default function BookingDatePage() {
         </div>
       </header>
 
-      {/* Scrollable body */}
       <div className="flex-1 space-y-6 overflow-y-auto px-5 pb-8 pt-3">
         {requiresSignIn && (
           <div className="flex items-start gap-3 rounded-2xl border border-border bg-card px-4 py-3.5 shadow-2xs">
@@ -377,7 +374,6 @@ export default function BookingDatePage() {
           onSelectDate={handleSelectDate}
         />
 
-        {/* Available times */}
         <section aria-label="Available times">
           <div className="flex items-baseline justify-between">
             <h2 className="text-[15px] font-bold text-foreground">
@@ -466,7 +462,6 @@ export default function BookingDatePage() {
           )}
         </section>
 
-        {/* Guests / Participants */}
         <section aria-label="Participants">
           <h2 className="text-[15px] font-bold text-foreground">
             Guests
@@ -517,7 +512,6 @@ export default function BookingDatePage() {
         </section>
       </div>
 
-      {/* Sticky bottom bar */}
       <div className="shrink-0 border-t border-border bg-background/95 px-5 py-3.5 backdrop-blur-md">
         <div className="flex items-center gap-4">
           <div className="min-w-0 shrink-0">

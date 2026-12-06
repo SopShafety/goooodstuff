@@ -238,7 +238,6 @@ export function CoverPhotoPicker({
 
   return (
     <div className="space-y-3.5">
-      {/* Selected Photos Strip (1-3 slots) */}
       <div className="grid grid-cols-3 gap-2.5">
         {Array.from({ length: MAX_PHOTOS }).map((_, idx) => {
           const photo = images[idx];
@@ -267,7 +266,6 @@ export function CoverPhotoPicker({
                 className="h-full w-full object-cover"
               />
 
-              {/* Remove button */}
               <button
                 type="button"
                 onClick={() => handleRemove(idx)}
@@ -277,7 +275,6 @@ export function CoverPhotoPicker({
                 <X size={13} strokeWidth={2.5} />
               </button>
 
-              {/* Cover badge or Make cover button */}
               {idx === 0 ? (
                 <span className="absolute bottom-1.5 left-1.5 inline-flex items-center gap-1 rounded-full bg-brand px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-brand-foreground shadow-xs">
                   <Star size={10} fill="currentColor" />
@@ -301,7 +298,6 @@ export function CoverPhotoPicker({
         <p className="text-[12px] font-semibold text-destructive">{error}</p>
       )}
 
-      {/* Picker Tabs */}
       <div className="rounded-3xl border border-border bg-secondary/45 p-3">
         <div
           className="grid grid-cols-3 rounded-full border border-border bg-white p-1"
@@ -336,7 +332,6 @@ export function CoverPhotoPicker({
           })}
         </div>
 
-        {/* Tab 1: Preset Gallery */}
         {activeTab === 'preset' && (
           <div className="mt-3">
             <div className="mb-2 flex items-center justify-between text-[11px] font-medium text-muted-foreground">
@@ -383,7 +378,6 @@ export function CoverPhotoPicker({
           </div>
         )}
 
-        {/* Tab 2: Paste URL */}
         {activeTab === 'url' && (
           <div className="mt-3 space-y-2.5">
             <input
@@ -403,7 +397,6 @@ export function CoverPhotoPicker({
               className="w-full rounded-2xl border border-border bg-white px-3.5 py-2.5 text-[13px] text-foreground placeholder:text-muted-foreground/65 focus:border-ink focus:outline-none disabled:cursor-not-allowed disabled:bg-secondary disabled:text-muted-foreground"
             />
 
-            {/* Live Image Preview */}
             {trimmedUrl && isUrlSyntaxValid && (
               <div className="overflow-hidden rounded-2xl border border-border bg-card">
                 <div className="relative h-28 w-full bg-secondary">
@@ -448,7 +441,6 @@ export function CoverPhotoPicker({
           </div>
         )}
 
-        {/* Tab 3: Upload File */}
         {activeTab === 'upload' && (
           <div className="mt-3 space-y-2.5">
             <input

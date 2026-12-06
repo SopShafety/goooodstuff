@@ -626,7 +626,6 @@ export default function BookingPayPage() {
       className="flex min-h-0 flex-1 flex-col bg-background"
       noValidate
     >
-      {/* Centered header */}
       <header className="relative flex shrink-0 items-center justify-center px-5 pb-2.5 pt-4">
         <button
           type="button"
@@ -647,9 +646,7 @@ export default function BookingPayPage() {
         <h1 className="gs-title text-[26px] text-foreground">PromptPay</h1>
       </header>
 
-      {/* Scrollable body */}
       <div className="flex-1 space-y-4 overflow-y-auto px-5 pb-5 pt-1.5">
-        {/* Compact booking summary banner */}
         <div className="flex items-center justify-between gap-3 rounded-2xl bg-secondary px-4 py-2.5">
           <div className="min-w-0">
             <p className="truncate text-[14px] font-bold text-foreground">
@@ -665,7 +662,6 @@ export default function BookingPayPage() {
           </span>
         </div>
 
-        {/* Free listing redirect notice */}
         {isFreeListing && (
           <div className="rounded-2xl border border-border bg-card p-4 text-center">
             <p className="text-[13px] font-bold text-foreground">
@@ -701,9 +697,7 @@ export default function BookingPayPage() {
             </span>
           </div>
 
-          {/* Static PromptPay QR card */}
           <div className="overflow-hidden rounded-[24px] border border-border bg-card shadow-xs">
-            {/* Authentic Thai QR Payment navy header band */}
             <div className="flex items-center justify-between bg-[#113566] px-4 py-2.5 text-white">
               <div className="flex items-center gap-2">
                 <span
@@ -728,7 +722,6 @@ export default function BookingPayPage() {
             <div className="px-4 pb-4 pt-3.5">
               {hasStaticPromptPay && staticPromptPay ? (
                 <>
-                  {/* Host Static PromptPay QR image */}
                   <div className="flex flex-col items-center">
                     <div className="rounded-2xl border border-border/90 bg-white p-2.5 shadow-2xs">
                       <img
@@ -739,7 +732,6 @@ export default function BookingPayPage() {
                     </div>
                   </div>
 
-                  {/* Manual amount instruction */}
                   <div className="mt-3 rounded-2xl border border-[#113566]/15 bg-[#113566]/5 px-3.5 py-2.5 text-center text-[12px] leading-snug text-[#113566]">
                     Scan in your banking app and enter{' '}
                     <strong className="font-extrabold tabular-nums">
@@ -748,7 +740,6 @@ export default function BookingPayPage() {
                     manually.
                   </div>
 
-                  {/* Transfer details */}
                   <div className="mt-3 space-y-1.5 rounded-2xl bg-secondary/75 px-3.5 py-2.5 text-[12px]">
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-medium text-muted-foreground">
@@ -778,13 +769,11 @@ export default function BookingPayPage() {
                     )}
                   </div>
 
-                  {/* Thai banking app caption */}
                   <p className="mt-2.5 text-center text-[11px] leading-snug text-muted-foreground">
                     Works with K PLUS, SCB EASY, Krungthai NEXT, Bualuang
                     mBanking, or any Thai banking app
                   </p>
 
-                  {/* Utility actions: Save QR & Copy ID */}
                   <div
                     className={`mt-2.5 grid gap-2 ${
                       staticPromptPay.promptPayId ? 'grid-cols-2' : 'grid-cols-1'
@@ -838,7 +827,6 @@ export default function BookingPayPage() {
           </div>
         </section>
 
-        {/* Cancellation Policy reminder before Transfer Slip upload */}
         <section
           aria-label="Cancellation policy"
           className={`flex items-start gap-2.5 rounded-2xl border px-3.5 py-3 text-[12px] ${
@@ -868,7 +856,6 @@ export default function BookingPayPage() {
           </div>
         </section>
 
-        {/* Inline contact fallback if Guest navigated directly without coming from Review */}
         {!searchParams.get('guestContact')?.trim() && (
           <section aria-label="Contact info">
             <label
@@ -892,7 +879,6 @@ export default function BookingPayPage() {
           </section>
         )}
 
-        {/* Step 2: Upload Transfer Slip card */}
         <section
           aria-label="Upload Transfer Slip"
           className="rounded-[24px] border border-border bg-card p-4 shadow-2xs"
@@ -1034,7 +1020,6 @@ export default function BookingPayPage() {
         )}
       </div>
 
-      {/* Sticky bottom bar */}
       <div className="shrink-0 border-t border-border bg-background/95 px-5 pb-4 pt-3 backdrop-blur-md">
         <div className="mb-2.5 flex items-center justify-between">
           <span className="text-[15px] font-bold text-foreground">Total</span>

@@ -27,10 +27,6 @@ interface TicketCardProps {
   booking: Booking | LiveBooking;
 }
 
-/**
- * Generates a deterministic 21x21 QR-like SVG matrix from a ticket code string
- * with authentic corner finder patterns so every ticket looks crisp and unique.
- */
 function buildQrMatrix(seedStr: string): boolean[][] {
   const size = 21;
   const grid: boolean[][] = Array.from({ length: size }, () =>
@@ -68,7 +64,6 @@ function buildQrMatrix(seedStr: string): boolean[][] {
   drawFinder(0, size - 7);
   drawFinder(size - 7, 0);
 
-  // Timing patterns
   for (let i = 8; i < size - 8; i++) {
     reserved[6][i] = true;
     reserved[i][6] = true;
@@ -167,9 +162,7 @@ export function TicketCard({ booking }: TicketCardProps) {
         className="gs-ticket gs-ticket-bg overflow-hidden rounded-[28px] border border-ink/10 text-ink"
         style={{ ['--ticket-notch-y' as string]: '73%' }}
       >
-        {/* Top body (~73% height) */}
         <div className="px-5 pb-6 pt-5">
-          {/* Status pill & mini brand */}
           <div className="flex items-center justify-between gap-2">
             <span
               className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-bold tracking-wide ${pillConfig.pillClass}`}
@@ -186,7 +179,6 @@ export function TicketCard({ booking }: TicketCardProps) {
             </span>
           </div>
 
-          {/* Listing header */}
           <div className="mt-4 flex items-center gap-3.5">
             <img
               src={booking.activityImage}
@@ -206,7 +198,6 @@ export function TicketCard({ booking }: TicketCardProps) {
             </div>
           </div>
 
-          {/* Structured Ticket details */}
           <div className="mt-5 grid grid-cols-2 gap-2.5 rounded-2xl bg-white/70 p-3.5 backdrop-blur-sm">
             <div>
               <p className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-ink/55">
@@ -277,12 +268,10 @@ export function TicketCard({ booking }: TicketCardProps) {
           )}
         </div>
 
-        {/* Perforated tear line aligned with radial side notches */}
         <div className="relative px-5">
           <div className="border-t-2 border-dashed border-ink/20" />
         </div>
 
-        {/* Bottom QR stub (~27% height) */}
         {showActiveQr ? (
           <div className="flex items-center gap-4 px-5 py-5">
             <div className="shrink-0 rounded-2xl border border-ink/10 bg-white p-2 shadow-xs">

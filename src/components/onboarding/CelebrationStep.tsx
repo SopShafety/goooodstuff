@@ -60,12 +60,10 @@ export function CelebrationStep({
 
   return (
     <main className="flex min-h-0 flex-1 flex-col items-center justify-between overflow-y-auto bg-[var(--brand)] px-6 pb-8 pt-8 text-[var(--brand-foreground)]">
-      {/* Top white brand logo */}
       <div className="mt-1 flex shrink-0 flex-col items-center">
         <GooodStuffLogo color="white" size="md" showTagline />
       </div>
 
-      {/* Animated hero cat on hill */}
       <div className="my-auto flex flex-col items-center py-2">
         <CatOnHillIllustration className="h-auto w-[238px] max-w-full" />
 
@@ -88,7 +86,6 @@ export function CelebrationStep({
           </p>
         )}
 
-        {/* Compact dark-tinted summary pills */}
         {visiblePills.length > 0 && (
           <div
             aria-label={
@@ -121,7 +118,6 @@ export function CelebrationStep({
         )}
       </div>
 
-      {/* Bottom CTAs */}
       <div className="flex w-full shrink-0 flex-col items-center gap-3 pt-4">
         <button
           type="button"
