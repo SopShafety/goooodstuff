@@ -145,7 +145,7 @@ export default function BookingDatePage() {
       adults: String(nextAdults),
       youth: String(preservedYouth),
     });
-    navigate(`/activity/${activity.slug}/review?${qs.toString()}`, {
+    navigate(`/listings/${activity.slug}/review?${qs.toString()}`, {
       state: createActivityNavState(origin),
     });
   };
@@ -157,7 +157,7 @@ export default function BookingDatePage() {
         <button
           type="button"
           onClick={() =>
-            navigate(`/activity/${activity.slug}`, {
+            navigate(`/listings/${activity.slug}`, {
               replace: true,
               state: createActivityNavState(origin),
             })

@@ -1,4 +1,11 @@
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import {
+  BrowserRouter,
+  Navigate,
+  Route,
+  Routes,
+  useLocation,
+  useParams,
+} from 'react-router-dom';
 import { AuthProvider } from './store/AuthContext';
 import { AppStoreProvider } from './store/AppStoreContext';
 import { MobileShell } from './components/MobileShell';
@@ -19,6 +26,29 @@ import ProfilePage from './pages/ProfilePage';
 import HostDashboardPage from './pages/host/HostDashboardPage';
 import HostWorkshopFormPage from './pages/host/HostWorkshopFormPage';
 import HostGuestsPage from './pages/host/HostGuestsPage';
+import AdminVerificationPage from './pages/AdminVerificationPage';
+
+function LegacyActivityRedirect() {
+  const { slug, sub } = useParams<{ slug: string; sub?: string }>();
+  const location = useLocation();
+
+  if (!slug) {
+    return <Navigate to="/discover" replace />;
+  }
+
+  const encodedSlug = encodeURIComponent(slug);
+  const targetPath = sub
+    ? `/listings/${encodedSlug}/${encodeURIComponent(sub)}`
+    : `/listings/${encodedSlug}`;
+
+  return (
+    <Navigate
+      to={`${targetPath}${location.search}${location.hash}`}
+      state={location.state}
+      replace
+    />
+  );
+}
 
 export default function App() {
   return (
@@ -33,10 +63,14 @@ export default function App() {
               <Route path="/onboarding/host" element={<HostOnboardingPage />} />
               <Route path="/login" element={<LoginPage />} />
               <Route path="/discover" element={<DiscoverPage />} />
-              <Route path="/activity/:slug" element={<ActivityDetailPage />} />
-              <Route path="/activity/:slug/book" element={<BookingDatePage />} />
-              <Route path="/activity/:slug/review" element={<BookingReviewPage />} />
-              <Route path="/activity/:slug/pay" element={<BookingPayPage />} />
+              {/* Canonical Listing routes */}
+              <Route path="/listings/:slug" element={<ActivityDetailPage />} />
+              <Route path="/listings/:slug/book" element={<BookingDatePage />} />
+              <Route path="/listings/:slug/review" element={<BookingReviewPage />} />
+              <Route path="/listings/:slug/pay" element={<BookingPayPage />} />
+              {/* Legacy /activity/* redirects preserving query string & state */}
+              <Route path="/activity/:slug" element={<LegacyActivityRedirect />} />
+              <Route path="/activity/:slug/:sub" element={<LegacyActivityRedirect />} />
               <Route path="/booking/:id/ticket" element={<TicketConfirmationPage />} />
               <Route path="/bookings" element={<BookingsPage />} />
               <Route path="/profile" element={<ProfilePage />} />
@@ -44,6 +78,7 @@ export default function App() {
               <Route path="/host/new" element={<HostWorkshopFormPage />} />
               <Route path="/host/:slug/edit" element={<HostWorkshopFormPage />} />
               <Route path="/host/:slug/guests" element={<HostGuestsPage />} />
+              <Route path="/admin" element={<AdminVerificationPage />} />
               <Route path="*" element={<Navigate to="/discover" replace />} />
             </Routes>
             <ToastHost />

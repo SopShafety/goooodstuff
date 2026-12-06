@@ -627,7 +627,7 @@ export default function HostGuestsPage() {
                   ADD WALK-IN GUEST
                 </button>
                 <Link
-                  to={`/activity/${workshop.slug}`}
+                  to={`/listings/${workshop.slug}`}
                   state={createActivityNavState('/host')}
                   className="inline-flex items-center gap-1.5 py-1 text-[13px] font-bold text-foreground underline underline-offset-4 transition hover:opacity-75"
                 >

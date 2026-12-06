@@ -8,7 +8,7 @@ import {
   Upload,
   X,
 } from 'lucide-react';
-import { ACTIVITIES } from '../../data/activities';
+import { PRESET_COVER_PHOTOS } from '../../data/activities';
 import type { ActivityImage } from '../../types';
 
 type PickerTab = 'preset' | 'url' | 'upload';
@@ -90,13 +90,10 @@ export function CoverPhotoPicker({
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const presetPhotos = useMemo(() => {
-    return ACTIVITIES.flatMap((activity) =>
-      activity.images.map((img, idx) => ({
-        ...img,
-        groupLabel: activity.category,
-        key: `${activity.slug}-${idx}`,
-      }))
-    );
+    return PRESET_COVER_PHOTOS.map((img) => ({
+      ...img,
+      groupLabel: img.category,
+    }));
   }, []);
 
   const canAddMore = images.length < MAX_PHOTOS;

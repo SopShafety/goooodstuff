@@ -11,8 +11,8 @@ import {
 } from 'lucide-react';
 import { useAppStore } from '../../store/AppStoreContext';
 import {
-  ACTIVITIES,
   ALL_CATEGORIES,
+  PRESET_COVER_PHOTOS,
   formatPrice,
 } from '../../data/activities';
 import { CategoryIcon } from '../../components/CategoryIcon';
@@ -133,7 +133,7 @@ export default function HostWorkshopFormPage() {
     : initialNeighborhoodRaw;
 
   const defaultCoverImage = useMemo<ActivityImage>(() => {
-    const first = ACTIVITIES[0]?.images[0];
+    const first = PRESET_COVER_PHOTOS[0];
     return first
       ? { url: first.url, alt: first.alt, caption: first.caption }
       : { url: '', alt: 'Workshop cover' };

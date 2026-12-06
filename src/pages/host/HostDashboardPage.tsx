@@ -364,7 +364,7 @@ export default function HostDashboardPage() {
                       {/* Subtle secondary links row for View & Delete */}
                       <div className="mt-2 flex items-center justify-between border-t border-border/70 pt-2">
                         <Link
-                          to={`/activity/${workshop.slug}`}
+                          to={`/listings/${workshop.slug}`}
                           state={createActivityNavState('/host')}
                           className="inline-flex items-center gap-1.5 rounded-full px-2 py-1 text-[12px] font-semibold text-muted-foreground transition hover:bg-secondary hover:text-foreground"
                         >

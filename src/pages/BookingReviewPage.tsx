@@ -97,7 +97,7 @@ export default function BookingReviewPage() {
       adults: String(safeAdults),
       youth: String(youths),
     });
-    navigate(`/activity/${activity.slug}/pay?${payParams.toString()}`, {
+    navigate(`/listings/${activity.slug}/pay?${payParams.toString()}`, {
       state: createActivityNavState(origin),
     });
   };
@@ -109,7 +109,7 @@ export default function BookingReviewPage() {
         <button
           type="button"
           onClick={() =>
-            navigate(`/activity/${activity.slug}/book?${editParams.toString()}`, {
+            navigate(`/listings/${activity.slug}/book?${editParams.toString()}`, {
               replace: true,
               state: createActivityNavState(origin),
             })
@@ -155,7 +155,7 @@ export default function BookingReviewPage() {
               {formatDateShort(selectedDate)} · {selectedTime}
             </p>
             <Link
-              to={`/activity/${activity.slug}/book?${editParams.toString()}`}
+              to={`/listings/${activity.slug}/book?${editParams.toString()}`}
               state={createActivityNavState(origin)}
               replace
               className="inline-flex items-center gap-1.5 text-[13px] font-bold text-foreground underline underline-offset-4 transition hover:opacity-75"

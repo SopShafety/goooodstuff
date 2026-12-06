@@ -491,7 +491,7 @@ export default function ProfilePage() {
               {savedActivities.map((activity) => (
                 <Link
                   key={activity.slug}
-                  to={`/activity/${activity.slug}`}
+                  to={`/listings/${activity.slug}`}
                   state={createActivityNavState('/profile')}
                   className="flex items-center gap-3.5 rounded-3xl border border-border bg-card p-3 transition hover:bg-secondary/50 active:scale-[0.99]"
                 >

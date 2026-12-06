@@ -7,6 +7,8 @@ export type ActivityCategory =
   | 'Social'
   | 'Other';
 
+export type ListingCategory = ActivityCategory;
+
 export type TimeOfDay = 'Morning' | 'Afternoon' | 'Evening';
 
 export type BudgetTier = '฿' | '฿฿' | '฿฿฿';
@@ -18,6 +20,30 @@ export type SortOption = 'for-you' | 'top-rated' | 'price-low' | 'soonest';
 export type UserRole = 'explorer' | 'host';
 
 export type WorkshopStatus = 'published' | 'paused';
+
+export type ListingStatus = WorkshopStatus;
+
+export type CancellationPolicy = 'free_24h' | 'non_refundable';
+
+export type SessionStatus = 'open' | 'full' | 'cancelled';
+
+export interface Session {
+  id: string;
+  listingId: string;
+  startsAt: string;
+  endsAt: string;
+  /** Bangkok local date YYYY-MM-DD */
+  dateIso: string;
+  /** Bangkok local start time HH:mm */
+  startTime: string;
+  /** Bangkok local end time HH:mm */
+  endTime: string;
+  capacity: number;
+  bookedSeats: number;
+  remainingSeats: number;
+  status: SessionStatus;
+  cancelReason?: string | null;
+}
 
 export interface PromptPayQrConfig {
   qrImageUrl: string;
@@ -31,6 +57,13 @@ export interface ActivityImage {
   caption?: string;
 }
 
+export type ListingImage = ActivityImage;
+
+export interface PresetCoverPhoto extends ActivityImage {
+  key: string;
+  category: ActivityCategory;
+}
+
 export interface ActivityReview {
   id: string;
   author: string;
@@ -40,10 +73,14 @@ export interface ActivityReview {
   text: string;
 }
 
+export type ListingReview = ActivityReview;
+
 export interface ActivityAboutStep {
   title: string;
   description: string;
 }
+
+export type ListingAboutStep = ActivityAboutStep;
 
 export interface ActivityAbout {
   intro: string;
@@ -53,7 +90,13 @@ export interface ActivityAbout {
   goodToKnow: string[];
 }
 
+export type ListingAbout = ActivityAbout;
+
 export interface Activity {
+  /** Postgres UUID when loaded from Supabase */
+  id?: string;
+  /** Owning Studio UUID when loaded from Supabase */
+  studioId?: string;
   slug: string;
   title: string;
   tagline: string;
@@ -82,20 +125,30 @@ export interface Activity {
   nextSlotLabel: string;
   defaultDate: string;
   defaultTime: string;
-  /** Map of ISO date (YYYY-MM-DD) -> list of start times (HH:mm) */
+  /** Map of ISO date (YYYY-MM-DD) -> list of start times (HH:mm) derived from open Sessions */
   slots: Record<string, string[]>;
+  /** Upcoming non-cancelled Sessions from Postgres */
+  sessions?: Session[];
+  /** Soonest upcoming Session (preferring open sessions with seats left) */
+  nextSession?: Session;
+  /** Live remaining seats for the soonest open Session (or total open seats) */
+  remainingSeats?: number;
   /** Relative map coordinates in percent (0–100) for Bangkok map view */
   mapPos: { x: number; y: number };
   images: ActivityImage[];
   about: ActivityAbout;
   reviews: ActivityReview[];
   cancellationPolicy: string;
+  cancellationPolicyCode?: CancellationPolicy;
   level?: string;
   isHostCreated?: boolean;
   status?: WorkshopStatus;
   createdAt?: string;
   promptPayQr?: PromptPayQrConfig;
 }
+
+/** Canonical GLOSSARY.md alias for Activity */
+export type Listing = Activity;
 
 export type BookingStatus = 'upcoming' | 'completed' | 'cancelled';
 

@@ -8,7 +8,12 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { ACTIVITIES, ALL_CATEGORIES, DISCOVER_DATES } from '../data/activities';
+import {
+  ALL_CATEGORIES,
+  DISCOVER_DATES,
+  getPresetPhotoForCategory,
+} from '../data/activities';
+import { fetchPublishedListings } from '../services/listingsService';
 import { useAuth, type ProfileDbPatch } from './AuthContext';
 import type {
   Activity,
@@ -21,6 +26,7 @@ import type {
   CreateHostWorkshopInput,
   DurationBucket,
   HostOnboardingInput,
+  Listing,
   PromptPayQrConfig,
   SignUpOnboardingInput,
   TimeOfDay,
@@ -265,11 +271,12 @@ function slugifyTitle(title: string): string {
 
 function generateUniqueSlug(
   title: string,
-  existingWorkshops: Activity[]
+  existingWorkshops: Activity[],
+  publicListings: Listing[] = []
 ): string {
   const base = slugifyTitle(title);
   const taken = new Set<string>([
-    ...ACTIVITIES.map((a) => a.slug),
+    ...publicListings.map((a) => a.slug),
     ...existingWorkshops.map((w) => w.slug),
   ]);
   if (!taken.has(base)) return base;
@@ -342,12 +349,7 @@ function getFallbackImageForCategory(
   category: ActivityCategory,
   title: string
 ): ActivityImage {
-  const match =
-    ACTIVITIES.find((a) => a.category === category) ?? ACTIVITIES[0];
-  return {
-    url: match.images[0]?.url ?? '',
-    alt: title || match.title,
-  };
+  return getPresetPhotoForCategory(category, title);
 }
 
 function buildHostWorkshopActivity(
@@ -463,6 +465,9 @@ export interface AppStoreContextValue {
   hostWorkshops: Activity[];
   publishedHostWorkshops: Activity[];
   allActivities: Activity[];
+  listingsLoading: boolean;
+  listingsError: string | null;
+  refreshPublicListings: () => Promise<void>;
   hostPromptPayQr: PromptPayQrConfig | null;
   toast: string | null;
   getActivity: (slug: string | undefined) => Activity | undefined;
@@ -509,9 +514,46 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   const stateRef = useRef(state);
   stateRef.current = state;
 
+  const [publicListings, setPublicListings] = useState<Listing[]>([]);
+  const publicListingsRef = useRef(publicListings);
+  publicListingsRef.current = publicListings;
+  const [listingsLoading, setListingsLoading] = useState<boolean>(
+    isSupabaseConfigured
+  );
+  const [listingsError, setListingsError] = useState<string | null>(null);
+
   const [toast, setToast] = useState<string | null>(null);
   const toastTimerRef = useRef<number | null>(null);
   const isFirstPersistRef = useRef(true);
+
+  const refreshPublicListings = useCallback(async () => {
+    if (!isSupabaseConfigured) {
+      setPublicListings([]);
+      setListingsLoading(false);
+      setListingsError(null);
+      return;
+    }
+
+    setListingsLoading(true);
+    setListingsError(null);
+    const { listings, error } = await fetchPublishedListings();
+    if (error) {
+      setListingsError(error);
+    } else {
+      setPublicListings(listings);
+    }
+    setListingsLoading(false);
+  }, [isSupabaseConfigured]);
+
+  // Load published Listings & upcoming Sessions directly from Postgres on mount
+  // (works publicly via anon key without logging in)
+  useEffect(() => {
+    if (!isSupabaseConfigured) {
+      setListingsLoading(false);
+      return;
+    }
+    void refreshPublicListings();
+  }, [isSupabaseConfigured, refreshPublicListings]);
 
   const clearToast = useCallback(() => {
     if (toastTimerRef.current !== null) {
@@ -625,20 +667,24 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     [state.hostWorkshops]
   );
 
+  // When Supabase is configured, public Discover loads 100% from Postgres (zero hardcoded samples).
   const allActivities = useMemo(
-    () => [...publishedHostWorkshops, ...ACTIVITIES],
-    [publishedHostWorkshops]
+    () => (isSupabaseConfigured ? publicListings : publishedHostWorkshops),
+    [isSupabaseConfigured, publicListings, publishedHostWorkshops]
   );
 
   const getActivity = useCallback(
     (slug: string | undefined): Activity | undefined => {
       if (!slug) return undefined;
-      return (
-        state.hostWorkshops.find((w) => w.slug === slug) ??
-        ACTIVITIES.find((a) => a.slug === slug)
-      );
+      if (isSupabaseConfigured) {
+        return (
+          publicListings.find((l) => l.slug === slug) ??
+          state.hostWorkshops.find((w) => w.slug === slug)
+        );
+      }
+      return state.hostWorkshops.find((w) => w.slug === slug);
     },
-    [state.hostWorkshops]
+    [isSupabaseConfigured, publicListings, state.hostWorkshops]
   );
 
   const toggleSave = useCallback((slug: string): boolean => {
@@ -735,7 +781,8 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     (input: CreateHostWorkshopInput): Activity => {
       const slug = generateUniqueSlug(
         input.title,
-        stateRef.current.hostWorkshops
+        stateRef.current.hostWorkshops,
+        publicListingsRef.current
       );
       const created = buildHostWorkshopActivity(slug, input);
       setState((prev) => ({
@@ -808,9 +855,10 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   const addWalkInGuest = useCallback(
     (input: AddWalkInGuestInput): Booking => {
       const activity =
+        publicListingsRef.current.find((l) => l.slug === input.activitySlug) ??
         stateRef.current.hostWorkshops.find(
           (w) => w.slug === input.activitySlug
-        ) ?? ACTIVITIES.find((a) => a.slug === input.activitySlug);
+        );
 
       const rawAdults = Math.max(0, Math.round(input.adults));
       const rawYouths =
@@ -1138,6 +1186,9 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       hostWorkshops: state.hostWorkshops,
       publishedHostWorkshops,
       allActivities,
+      listingsLoading,
+      listingsError,
+      refreshPublicListings,
       hostPromptPayQr: state.hostPromptPayQr,
       toast,
       getActivity,
@@ -1169,6 +1220,9 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       state.hostWorkshops,
       publishedHostWorkshops,
       allActivities,
+      listingsLoading,
+      listingsError,
+      refreshPublicListings,
       state.hostPromptPayQr,
       toast,
       getActivity,

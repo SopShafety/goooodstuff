@@ -2,6 +2,7 @@ import { useCallback, useMemo, useState } from 'react';
 import {
   Calendar,
   Menu,
+  RefreshCw,
   Search,
   SlidersHorizontal,
   X,
@@ -34,13 +35,16 @@ function getSoonestKey(activity: Activity, selectedDate: string | null): string 
   if (selectedDate && activity.slots[selectedDate]?.length) {
     return `${selectedDate} ${activity.slots[selectedDate][0]}`;
   }
+  if (activity.nextSession) {
+    return `${activity.nextSession.dateIso} ${activity.nextSession.startTime}`;
+  }
   const dates = Object.keys(activity.slots).sort();
   if (dates.length > 0) {
     const firstDate = dates[0];
     const firstTime = activity.slots[firstDate]?.[0] ?? activity.defaultTime;
     return `${firstDate} ${firstTime}`;
   }
-  return `${activity.defaultDate} ${activity.defaultTime}`;
+  return `9999-12-31 ${activity.defaultTime}`;
 }
 
 function filterActivitiesList(
@@ -144,7 +148,13 @@ function sortActivitiesList(
 }
 
 export function DiscoverPage() {
-  const { allActivities, profile } = useAppStore();
+  const {
+    allActivities,
+    listingsLoading,
+    listingsError,
+    refreshPublicListings,
+    profile,
+  } = useAppStore();
 
   const hasPersonalizationPrefs =
     profile.interests.length > 0 ||
@@ -176,7 +186,7 @@ export function DiscoverPage() {
     hasPersonalizationPrefs ? 'for-you' : 'top-rated'
   );
 
-  // Filtered & sorted activities
+  // Filtered & sorted listings
   const filteredActivities = useMemo(() => {
     const matching = filterActivitiesList(
       allActivities,
@@ -219,6 +229,10 @@ export function DiscoverPage() {
     );
   }, [sheetFilters]);
 
+  const hasActiveFilters = Boolean(
+    search.trim() || selectedDate || activeFilterCount > 0
+  );
+
   const allCategoriesActive = sheetFilters.categories.length === 0;
 
   const handleToggleCategory = (category: ActivityCategory) => {
@@ -247,7 +261,7 @@ export function DiscoverPage() {
   const dateHeading = selectedDate ? formatDateShort(selectedDate) : 'Any date';
   const categorySummary =
     sheetFilters.categories.length === 0
-      ? 'All activities'
+      ? 'All listings'
       : sheetFilters.categories.length === 1
         ? sheetFilters.categories[0]
         : sheetFilters.categories.join(', ');
@@ -303,8 +317,8 @@ export function DiscoverPage() {
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search activities, places..."
-            aria-label="Search activities, places"
+            placeholder="Search workshops, studios, areas..."
+            aria-label="Search workshops, studios, areas"
             className="h-11 w-full rounded-full border border-border bg-white pl-10 pr-9 text-sm text-foreground placeholder:text-muted-foreground transition focus:border-ink/40 focus:outline-none focus:ring-2 focus:ring-[var(--brand)]/35 disabled:cursor-not-allowed disabled:bg-secondary disabled:text-muted-foreground"
           />
           {search.length > 0 && (
@@ -409,10 +423,13 @@ export function DiscoverPage() {
               {dateHeading}
             </h2>
             <p className="mt-0.5 truncate text-xs font-medium text-muted-foreground">
-              {categorySummary} · {filteredActivities.length}{' '}
-              {filteredActivities.length === 1 ? 'activity' : 'activities'}
+              {listingsLoading
+                ? 'Loading live Bangkok listings...'
+                : `${categorySummary} · ${filteredActivities.length} ${
+                    filteredActivities.length === 1 ? 'listing' : 'listings'
+                  }`}
             </p>
-            {showForYouContext && (
+            {showForYouContext && !listingsLoading && (
               <p className="mt-0.5 flex items-center gap-1.5 text-[11.5px] font-semibold text-foreground/80">
                 <span
                   className="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--brand)]"
@@ -428,13 +445,56 @@ export function DiscoverPage() {
           </div>
         </div>
 
-        {/* 2-Column Activity Grid */}
-        <ActivityCardGrid
-          activities={filteredActivities}
-          selectedDate={selectedDate}
-          matchedSlugs={showForYouContext ? matchedSlugs : undefined}
-          onResetFilters={handleResetAllFilters}
-        />
+        {/* Loading, Error, or Live 2-Column Grid */}
+        {listingsLoading ? (
+          <div
+            className="grid grid-cols-2 gap-3.5"
+            aria-label="Loading listings"
+            aria-busy="true"
+          >
+            {Array.from({ length: 4 }).map((_, idx) => (
+              <div
+                key={`skeleton-${idx}`}
+                className="flex flex-col overflow-hidden rounded-[24px] bg-secondary/75"
+              >
+                <div className="aspect-[4/3] w-full animate-pulse rounded-[22px] bg-border/60" />
+                <div className="space-y-2 px-3 pb-3 pt-2.5">
+                  <div className="h-4 w-4/5 animate-pulse rounded bg-border/70" />
+                  <div className="h-3 w-3/5 animate-pulse rounded bg-border/50" />
+                  <div className="mt-2 flex items-center justify-between">
+                    <div className="h-3.5 w-12 animate-pulse rounded bg-border/60" />
+                    <div className="h-3 w-10 animate-pulse rounded bg-border/50" />
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : listingsError ? (
+          <div className="flex flex-col items-center justify-center rounded-3xl border border-border bg-secondary/50 px-6 py-12 text-center">
+            <h3 className="gs-title text-2xl text-foreground">
+              Couldn&apos;t load listings
+            </h3>
+            <p className="mt-1 max-w-[260px] text-xs leading-relaxed text-muted-foreground">
+              {listingsError}
+            </p>
+            <button
+              type="button"
+              onClick={() => void refreshPublicListings()}
+              className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-[var(--ink)] px-5 py-2.5 text-xs font-bold uppercase tracking-[0.08em] text-[var(--ink-foreground)] transition hover:opacity-90 active:scale-95"
+            >
+              <RefreshCw size={13} />
+              <span>Retry</span>
+            </button>
+          </div>
+        ) : (
+          <ActivityCardGrid
+            activities={filteredActivities}
+            selectedDate={selectedDate}
+            matchedSlugs={showForYouContext ? matchedSlugs : undefined}
+            hasActiveFilters={hasActiveFilters}
+            onResetFilters={handleResetAllFilters}
+          />
+        )}
       </main>
 
       {/* Navigation Drawer */}

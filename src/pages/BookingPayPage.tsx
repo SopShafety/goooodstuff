@@ -527,7 +527,7 @@ export default function BookingPayPage() {
           type="button"
           onClick={() =>
             navigate(
-              `/activity/${activity.slug}/review?${reviewParams.toString()}`,
+              `/listings/${activity.slug}/review?${reviewParams.toString()}`,
               {
                 replace: true,
                 state: createActivityNavState(origin),
