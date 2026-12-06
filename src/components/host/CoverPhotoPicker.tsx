@@ -12,6 +12,7 @@ import { PRESET_COVER_PHOTOS } from '../../data/activities';
 import { isSupabaseConfigured } from '../../lib/supabase';
 import { uploadListingAsset } from '../../services/hostListingsService';
 import type { ActivityImage } from '../../types';
+import { isSafeListingImageUrl } from '../../utils/url';
 
 type PickerTab = 'preset' | 'url' | 'upload';
 
@@ -100,11 +101,7 @@ export function CoverPhotoPicker({
 
   const canAddMore = images.length < MAX_PHOTOS;
   const trimmedUrl = urlInput.trim();
-  const isUrlSyntaxValid =
-    trimmedUrl.startsWith('https://') ||
-    trimmedUrl.startsWith('http://') ||
-    trimmedUrl.startsWith('data:image/') ||
-    trimmedUrl.startsWith('/');
+  const isUrlSyntaxValid = isSafeListingImageUrl(trimmedUrl);
 
   const handleTogglePreset = (photo: ActivityImage) => {
     const existingIndex = images.findIndex((img) => img.url === photo.url);
@@ -142,12 +139,7 @@ export function CoverPhotoPicker({
       setUrlStatus('idle');
       return;
     }
-    if (
-      clean.startsWith('https://') ||
-      clean.startsWith('http://') ||
-      clean.startsWith('data:image/') ||
-      clean.startsWith('/')
-    ) {
+    if (isSafeListingImageUrl(clean)) {
       setUrlStatus('loading');
     } else {
       setUrlStatus('error');

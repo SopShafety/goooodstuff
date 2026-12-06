@@ -40,6 +40,7 @@ import {
   uploadTransferSlip,
 } from '../services/bookingsService';
 import type { Listing, Session } from '../types';
+import { isSafeQrImageUrl } from '../utils/url';
 import {
   createActivityNavState,
   getActivityOrigin,
@@ -243,8 +244,8 @@ export default function BookingPayPage() {
   }, [isSupabaseConfigured, slug, storeActivity]);
 
   const activity = liveActivity ?? storeActivity;
-  const staticPromptPay = activity?.promptPayQr?.qrImageUrl
-    ? activity.promptPayQr
+  const staticPromptPay = isSafeQrImageUrl(activity?.promptPayQr?.qrImageUrl)
+    ? activity?.promptPayQr
     : undefined;
   const hasStaticPromptPay = Boolean(staticPromptPay?.qrImageUrl);
 
@@ -430,19 +431,13 @@ export default function BookingPayPage() {
           triggerDownload(url, `promptpay-${activity.slug}.${ext}`);
           window.setTimeout(() => URL.revokeObjectURL(url), 1000);
         } else {
-          triggerDownload(
-            staticPromptPay.qrImageUrl,
-            `promptpay-${activity.slug}.png`
-          );
+          showToast('Could not save the PromptPay QR. Take a screenshot instead.');
+          return;
         }
       }
       showToast('PromptPay QR saved');
     } catch {
-      triggerDownload(
-        staticPromptPay.qrImageUrl,
-        `promptpay-${activity.slug}.png`
-      );
-      showToast('PromptPay QR saved');
+      showToast('Could not save the PromptPay QR. Take a screenshot instead.');
     }
   };
 
