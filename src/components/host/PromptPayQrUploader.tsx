@@ -274,7 +274,7 @@ export function PromptPayQrUploader({
             value={draftAccountName}
             onChange={(e) => handleAccountNameChange(e.target.value)}
             placeholder={accountNamePlaceholder}
-            className="mt-1.5 w-full rounded-2xl border border-border bg-card px-3.5 py-2.5 text-[13px] font-medium text-foreground placeholder:text-muted-foreground/65 focus:border-ink focus:outline-none"
+            className="mt-1.5 w-full rounded-2xl border border-border bg-white px-3.5 py-2.5 text-[13px] font-medium text-foreground placeholder:text-muted-foreground/65 focus:border-ink focus:outline-none disabled:cursor-not-allowed disabled:bg-secondary disabled:text-muted-foreground"
           />
         </div>
 
@@ -291,7 +291,7 @@ export function PromptPayQrUploader({
             value={draftPromptPayId}
             onChange={(e) => handlePromptPayIdChange(e.target.value)}
             placeholder="081-234-5678"
-            className="mt-1.5 w-full rounded-2xl border border-border bg-card px-3.5 py-2.5 text-[13px] font-medium text-foreground placeholder:text-muted-foreground/65 focus:border-ink focus:outline-none"
+            className="mt-1.5 w-full rounded-2xl border border-border bg-white px-3.5 py-2.5 text-[13px] font-medium text-foreground placeholder:text-muted-foreground/65 focus:border-ink focus:outline-none disabled:cursor-not-allowed disabled:bg-secondary disabled:text-muted-foreground"
           />
         </div>
       </div>

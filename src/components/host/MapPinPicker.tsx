@@ -125,7 +125,7 @@ export function MapPinPicker({
           onChange={(e) => onChangeNeighborhood(e.target.value)}
           placeholder="Or type any Bangkok neighborhood..."
           aria-label="Neighborhood name"
-          className="mt-2.5 w-full rounded-2xl border border-border bg-card px-4 py-3 text-[14px] font-medium text-foreground placeholder:text-muted-foreground/65 focus:border-ink focus:outline-none"
+          className="mt-2.5 w-full rounded-2xl border border-border bg-white px-4 py-3 text-[14px] font-medium text-foreground placeholder:text-muted-foreground/65 focus:border-ink focus:outline-none disabled:cursor-not-allowed disabled:bg-secondary disabled:text-muted-foreground"
         />
       </div>
 
@@ -148,7 +148,7 @@ export function MapPinPicker({
             value={meetingPoint}
             onChange={(e) => onChangeMeetingPoint(e.target.value)}
             placeholder="e.g. Soi Ari 4, 2 min from BTS Ari"
-            className={`w-full rounded-2xl border bg-card py-3 pl-10 pr-4 text-[14px] font-medium text-foreground placeholder:text-muted-foreground/65 focus:outline-none ${
+            className={`w-full rounded-2xl border bg-white py-3 pl-10 pr-4 text-[14px] font-medium text-foreground placeholder:text-muted-foreground/65 focus:outline-none disabled:cursor-not-allowed disabled:bg-secondary disabled:text-muted-foreground ${
               meetingPointError
                 ? 'border-destructive focus:border-destructive'
                 : 'border-border focus:border-ink'
@@ -167,7 +167,7 @@ export function MapPinPicker({
           onChange={(e) => onChangeMeetingNote(e.target.value)}
           placeholder="Arrival directions (optional — e.g. look for the green gate)"
           aria-label="Arrival directions"
-          className="mt-2 w-full rounded-2xl border border-border bg-secondary/50 px-4 py-2.5 text-[13px] text-foreground placeholder:text-muted-foreground/65 focus:border-ink focus:bg-card focus:outline-none"
+          className="mt-2 w-full rounded-2xl border border-border bg-white px-4 py-2.5 text-[13px] text-foreground placeholder:text-muted-foreground/65 focus:border-ink focus:outline-none disabled:cursor-not-allowed disabled:bg-secondary disabled:text-muted-foreground"
         />
       </div>
 

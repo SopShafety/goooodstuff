@@ -938,7 +938,7 @@ export default function BookingPayPage() {
                     setErrorMsg(null);
                   }}
                   placeholder="1234 5678 9012 3456"
-                  className="w-full rounded-2xl border border-input bg-card px-4 py-3.5 pr-11 text-[15px] font-medium text-foreground placeholder:text-muted-foreground/60 focus:border-ink focus:outline-none"
+                  className="w-full rounded-2xl border border-input bg-white px-4 py-3.5 pr-11 text-[15px] font-medium text-foreground placeholder:text-muted-foreground/60 focus:border-ink focus:outline-none disabled:cursor-not-allowed disabled:bg-secondary disabled:text-muted-foreground"
                 />
                 <CreditCard
                   size={18}
@@ -967,7 +967,7 @@ export default function BookingPayPage() {
                     setErrorMsg(null);
                   }}
                   placeholder="MM / YY"
-                  className="mt-1.5 w-full rounded-2xl border border-input bg-card px-4 py-3.5 text-[15px] font-medium text-foreground placeholder:text-muted-foreground/60 focus:border-ink focus:outline-none"
+                  className="mt-1.5 w-full rounded-2xl border border-input bg-white px-4 py-3.5 text-[15px] font-medium text-foreground placeholder:text-muted-foreground/60 focus:border-ink focus:outline-none disabled:cursor-not-allowed disabled:bg-secondary disabled:text-muted-foreground"
                 />
               </div>
 
@@ -990,7 +990,7 @@ export default function BookingPayPage() {
                     setErrorMsg(null);
                   }}
                   placeholder="123"
-                  className="mt-1.5 w-full rounded-2xl border border-input bg-card px-4 py-3.5 text-[15px] font-medium text-foreground placeholder:text-muted-foreground/60 focus:border-ink focus:outline-none"
+                  className="mt-1.5 w-full rounded-2xl border border-input bg-white px-4 py-3.5 text-[15px] font-medium text-foreground placeholder:text-muted-foreground/60 focus:border-ink focus:outline-none disabled:cursor-not-allowed disabled:bg-secondary disabled:text-muted-foreground"
                 />
               </div>
             </div>
@@ -1012,7 +1012,7 @@ export default function BookingPayPage() {
                   setErrorMsg(null);
                 }}
                 placeholder="PANISARA S."
-                className="mt-1.5 w-full rounded-2xl border border-input bg-card px-4 py-3.5 text-[15px] font-medium text-foreground placeholder:text-muted-foreground/60 focus:border-ink focus:outline-none"
+                className="mt-1.5 w-full rounded-2xl border border-input bg-white px-4 py-3.5 text-[15px] font-medium text-foreground placeholder:text-muted-foreground/60 focus:border-ink focus:outline-none disabled:cursor-not-allowed disabled:bg-secondary disabled:text-muted-foreground"
               />
             </div>
 

@@ -511,7 +511,7 @@ export default function HostGuestsPage() {
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search guest name, code, contact…"
               aria-label="Search guest name, code, or contact"
-              className="w-full rounded-full border border-border bg-secondary/60 py-2.5 pl-10 pr-10 text-[13px] text-foreground placeholder:text-muted-foreground focus:border-ink focus:bg-background focus:outline-none focus:ring-2 focus:ring-ink/10"
+              className="w-full rounded-full border border-border bg-white py-2.5 pl-10 pr-10 text-[13px] text-foreground placeholder:text-muted-foreground transition focus:border-ink focus:outline-none focus:ring-2 focus:ring-ink/10 disabled:cursor-not-allowed disabled:bg-secondary disabled:text-muted-foreground"
             />
             {searchQuery && (
               <button

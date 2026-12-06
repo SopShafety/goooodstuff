@@ -187,7 +187,7 @@ export function AddWalkInModal({
                     if (nameError) setNameError(null);
                   }}
                   placeholder="e.g. Somchai K."
-                  className={`mt-1.5 w-full rounded-2xl border bg-card px-4 py-3 text-[14px] text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 ${
+                  className={`mt-1.5 w-full rounded-2xl border bg-white px-4 py-3 text-[14px] text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 disabled:cursor-not-allowed disabled:bg-secondary disabled:text-muted-foreground ${
                     nameError
                       ? 'border-destructive focus:ring-destructive/20'
                       : 'border-border focus:border-ink focus:ring-ink/10'
@@ -215,7 +215,7 @@ export function AddWalkInModal({
                   value={guestContact}
                   onChange={(e) => setGuestContact(e.target.value)}
                   placeholder="081-234-5678 or somchai@example.com"
-                  className="mt-1.5 w-full rounded-2xl border border-border bg-card px-4 py-3 text-[14px] text-foreground placeholder:text-muted-foreground focus:border-ink focus:outline-none focus:ring-2 focus:ring-ink/10"
+                  className="mt-1.5 w-full rounded-2xl border border-border bg-white px-4 py-3 text-[14px] text-foreground placeholder:text-muted-foreground focus:border-ink focus:outline-none focus:ring-2 focus:ring-ink/10 disabled:cursor-not-allowed disabled:bg-secondary disabled:text-muted-foreground"
                 />
               </div>
 
@@ -392,7 +392,7 @@ export function AddWalkInModal({
                   value={guestNote}
                   onChange={(e) => setGuestNote(e.target.value)}
                   placeholder="Paid cash at door · vegetarian"
-                  className="mt-1.5 w-full resize-none rounded-2xl border border-border bg-card px-4 py-2.5 text-[14px] text-foreground placeholder:text-muted-foreground focus:border-ink focus:outline-none focus:ring-2 focus:ring-ink/10"
+                  className="mt-1.5 w-full resize-none rounded-2xl border border-border bg-white px-4 py-2.5 text-[14px] text-foreground placeholder:text-muted-foreground focus:border-ink focus:outline-none focus:ring-2 focus:ring-ink/10 disabled:cursor-not-allowed disabled:bg-secondary disabled:text-muted-foreground"
                 />
               </div>
 

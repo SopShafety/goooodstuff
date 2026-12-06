@@ -128,7 +128,7 @@ export function LoginPage() {
                 autoFocus
                 aria-invalid={Boolean(error)}
                 aria-describedby={error ? 'login-contact-error' : undefined}
-                className={`h-13.5 w-full rounded-2xl border bg-secondary/75 pl-11 pr-4 text-[15px] font-medium text-foreground placeholder:text-muted-foreground/75 transition focus:bg-card focus:outline-none focus:ring-2 ${
+                className={`h-13.5 w-full rounded-2xl border bg-white pl-11 pr-4 text-[15px] font-medium text-foreground placeholder:text-muted-foreground/75 transition focus:outline-none focus:ring-2 disabled:cursor-not-allowed disabled:bg-secondary disabled:text-muted-foreground ${
                   error
                     ? 'border-destructive focus:border-destructive focus:ring-destructive/15'
                     : 'border-border focus:border-[var(--ink)] focus:ring-[var(--ink)]/10'

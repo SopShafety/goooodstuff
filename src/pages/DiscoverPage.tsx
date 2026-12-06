@@ -291,7 +291,7 @@ export function DiscoverPage() {
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search activities, places..."
             aria-label="Search activities, places"
-            className="h-11 w-full rounded-full border border-border bg-background pl-10 pr-9 text-sm text-foreground placeholder:text-muted-foreground transition focus:border-ink/40 focus:outline-none focus:ring-2 focus:ring-[var(--brand)]/35"
+            className="h-11 w-full rounded-full border border-border bg-white pl-10 pr-9 text-sm text-foreground placeholder:text-muted-foreground transition focus:border-ink/40 focus:outline-none focus:ring-2 focus:ring-[var(--brand)]/35 disabled:cursor-not-allowed disabled:bg-secondary disabled:text-muted-foreground"
           />
           {search.length > 0 && (
             <button

@@ -280,7 +280,7 @@ export function SlotBuilder({ slots, onChange, error }: SlotBuilderProps) {
               setTimeError(null);
             }}
             aria-label="Custom start time"
-            className="flex-1 rounded-2xl border border-border bg-card px-3.5 py-2 text-[13px] font-semibold text-foreground focus:border-ink focus:outline-none"
+            className="flex-1 rounded-2xl border border-border bg-white px-3.5 py-2 text-[13px] font-semibold text-foreground focus:border-ink focus:outline-none disabled:cursor-not-allowed disabled:bg-secondary disabled:text-muted-foreground"
           />
           <button
             type="button"

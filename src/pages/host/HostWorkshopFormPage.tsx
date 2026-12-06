@@ -498,7 +498,7 @@ export default function HostWorkshopFormPage() {
                 }
               }}
               placeholder="e.g. Matcha Whisking Lab"
-              className={`mt-1.5 w-full rounded-2xl border bg-card px-4 py-3 text-[15px] font-semibold text-foreground placeholder:font-normal placeholder:text-muted-foreground/65 focus:outline-none ${
+              className={`mt-1.5 w-full rounded-2xl border bg-white px-4 py-3 text-[15px] font-semibold text-foreground placeholder:font-normal placeholder:text-muted-foreground/65 focus:outline-none disabled:cursor-not-allowed disabled:bg-secondary disabled:text-muted-foreground ${
                 errors.title
                   ? 'border-destructive focus:border-destructive'
                   : 'border-border focus:border-ink'
@@ -557,7 +557,7 @@ export default function HostWorkshopFormPage() {
               value={hostName}
               onChange={(e) => setHostName(e.target.value)}
               placeholder="e.g. Panisara Studio"
-              className="mt-1.5 w-full rounded-2xl border border-border bg-card px-4 py-3 text-[14px] font-medium text-foreground placeholder:text-muted-foreground/65 focus:border-ink focus:outline-none"
+              className="mt-1.5 w-full rounded-2xl border border-border bg-white px-4 py-3 text-[14px] font-medium text-foreground placeholder:text-muted-foreground/65 focus:border-ink focus:outline-none disabled:cursor-not-allowed disabled:bg-secondary disabled:text-muted-foreground"
             />
           </div>
 
@@ -575,7 +575,7 @@ export default function HostWorkshopFormPage() {
               value={tagline}
               onChange={(e) => setTagline(e.target.value)}
               placeholder="1–2 sentences describing the vibe and what guests will make or taste."
-              className="mt-1.5 w-full resize-none rounded-2xl border border-border bg-card px-4 py-3 text-[14px] leading-relaxed text-foreground placeholder:text-muted-foreground/65 focus:border-ink focus:outline-none"
+              className="mt-1.5 w-full resize-none rounded-2xl border border-border bg-white px-4 py-3 text-[14px] leading-relaxed text-foreground placeholder:text-muted-foreground/65 focus:border-ink focus:outline-none disabled:cursor-not-allowed disabled:bg-secondary disabled:text-muted-foreground"
             />
           </div>
 
@@ -676,7 +676,7 @@ export default function HostWorkshopFormPage() {
                   }
                 }}
                 placeholder="850"
-                className={`w-full rounded-2xl border bg-card py-3 pl-9 pr-4 text-[16px] font-bold text-foreground focus:outline-none ${
+                className={`w-full rounded-2xl border bg-white py-3 pl-9 pr-4 text-[16px] font-bold text-foreground focus:outline-none disabled:cursor-not-allowed disabled:bg-secondary disabled:text-muted-foreground ${
                   errors.price
                     ? 'border-destructive focus:border-destructive'
                     : 'border-border focus:border-ink'
@@ -911,7 +911,7 @@ export default function HostWorkshopFormPage() {
                         value={step.title}
                         onChange={(e) => updateStep(idx, 'title', e.target.value)}
                         placeholder="Step title"
-                        className="min-w-0 flex-1 rounded-xl border border-border bg-secondary/40 px-2.5 py-1.5 text-[13px] font-semibold text-foreground focus:border-ink focus:bg-card focus:outline-none"
+                        className="min-w-0 flex-1 rounded-xl border border-border bg-white px-2.5 py-1.5 text-[13px] font-semibold text-foreground focus:border-ink focus:outline-none disabled:cursor-not-allowed disabled:bg-secondary disabled:text-muted-foreground"
                       />
                       {steps.length > 1 && (
                         <button
@@ -931,7 +931,7 @@ export default function HostWorkshopFormPage() {
                         updateStep(idx, 'description', e.target.value)
                       }
                       placeholder="Short description of this step"
-                      className="w-full rounded-xl border border-border bg-secondary/40 px-3 py-1.5 text-[12px] text-foreground focus:border-ink focus:bg-card focus:outline-none"
+                      className="w-full rounded-xl border border-border bg-white px-3 py-1.5 text-[12px] text-foreground focus:border-ink focus:outline-none disabled:cursor-not-allowed disabled:bg-secondary disabled:text-muted-foreground"
                     />
                   </div>
                 ))}
@@ -961,7 +961,7 @@ export default function HostWorkshopFormPage() {
                         updateListItem(setIncluded, idx, e.target.value)
                       }
                       placeholder="Included item"
-                      className="min-w-0 flex-1 rounded-2xl border border-border bg-card px-3.5 py-2 text-[13px] text-foreground focus:border-ink focus:outline-none"
+                      className="min-w-0 flex-1 rounded-2xl border border-border bg-white px-3.5 py-2 text-[13px] text-foreground focus:border-ink focus:outline-none disabled:cursor-not-allowed disabled:bg-secondary disabled:text-muted-foreground"
                     />
                     {included.length > 1 && (
                       <button
@@ -991,7 +991,7 @@ export default function HostWorkshopFormPage() {
                   value={takeHome}
                   onChange={(e) => setTakeHome(e.target.value)}
                   placeholder="e.g. Two handmade bowls or printed recipe cards"
-                  className="mt-1.5 w-full rounded-2xl border border-border bg-card px-3.5 py-2.5 text-[13px] text-foreground focus:border-ink focus:outline-none"
+                  className="mt-1.5 w-full rounded-2xl border border-border bg-white px-3.5 py-2.5 text-[13px] text-foreground focus:border-ink focus:outline-none disabled:cursor-not-allowed disabled:bg-secondary disabled:text-muted-foreground"
                 />
               </div>
 
@@ -1019,7 +1019,7 @@ export default function HostWorkshopFormPage() {
                         updateListItem(setGoodToKnow, idx, e.target.value)
                       }
                       placeholder="Helpful note for guests"
-                      className="min-w-0 flex-1 rounded-2xl border border-border bg-card px-3.5 py-2 text-[13px] text-foreground focus:border-ink focus:outline-none"
+                      className="min-w-0 flex-1 rounded-2xl border border-border bg-white px-3.5 py-2 text-[13px] text-foreground focus:border-ink focus:outline-none disabled:cursor-not-allowed disabled:bg-secondary disabled:text-muted-foreground"
                     />
                     {goodToKnow.length > 1 && (
                       <button

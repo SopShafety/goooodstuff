@@ -378,7 +378,7 @@ export function CoverPhotoPicker({
               onChange={(e) => handleUrlChange(e.target.value)}
               placeholder="https://images.unsplash.com/..."
               aria-label="Image URL"
-              className="w-full rounded-2xl border border-border bg-card px-3.5 py-2.5 text-[13px] font-medium text-foreground placeholder:text-muted-foreground/65 focus:border-ink focus:outline-none"
+              className="w-full rounded-2xl border border-border bg-white px-3.5 py-2.5 text-[13px] font-medium text-foreground placeholder:text-muted-foreground/65 focus:border-ink focus:outline-none disabled:cursor-not-allowed disabled:bg-secondary disabled:text-muted-foreground"
             />
             <input
               type="text"
@@ -386,7 +386,7 @@ export function CoverPhotoPicker({
               onChange={(e) => setCaptionInput(e.target.value)}
               placeholder="Short caption (optional)"
               aria-label="Photo caption"
-              className="w-full rounded-2xl border border-border bg-card px-3.5 py-2.5 text-[13px] text-foreground placeholder:text-muted-foreground/65 focus:border-ink focus:outline-none"
+              className="w-full rounded-2xl border border-border bg-white px-3.5 py-2.5 text-[13px] text-foreground placeholder:text-muted-foreground/65 focus:border-ink focus:outline-none disabled:cursor-not-allowed disabled:bg-secondary disabled:text-muted-foreground"
             />
 
             {/* Live Image Preview */}
