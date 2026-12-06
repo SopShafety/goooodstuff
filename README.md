@@ -16,6 +16,8 @@ Goooodstuff connects **Guests** with verified independent **Hosts** and **Studio
 
 ## Quickstart (Local Development)
 
+Requires Node.js 22 or later. The version is set in `.nvmrc`, so `nvm use` selects it.
+
 ```bash
 npm install
 cp .env.example .env.local
