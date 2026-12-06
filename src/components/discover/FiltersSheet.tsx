@@ -77,8 +77,8 @@ export function FiltersSheet({
   const pillClass = (active: boolean) =>
     `inline-flex items-center gap-1.5 rounded-full border px-3.5 py-2 text-[13px] font-semibold transition active:scale-95 ${
       active
-        ? 'border-[var(--brand)] bg-[var(--brand)] text-[var(--brand-foreground)] shadow-xs'
-        : 'border-border bg-white text-foreground hover:border-slate-300 hover:bg-secondary/60'
+        ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--ink-foreground)] shadow-xs'
+        : 'border-border bg-white text-foreground hover:border-[var(--ink)]/40'
     }`;
 
   return (
@@ -138,7 +138,16 @@ export function FiltersSheet({
                       }
                       className={pillClass(active)}
                     >
-                      <CategoryIcon category={category} size={14} strokeWidth={2} />
+                      <CategoryIcon
+                        category={category}
+                        size={14}
+                        strokeWidth={2}
+                        className={
+                          active
+                            ? 'text-[var(--brand)]'
+                            : 'text-muted-foreground'
+                        }
+                      />
                       <span>{category}</span>
                     </button>
                   );

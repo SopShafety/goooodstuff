@@ -449,8 +449,8 @@ export default function HostGuestsPage() {
               aria-pressed={selectedDate === 'all'}
               className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-2 text-[12px] font-bold transition active:scale-95 ${
                 selectedDate === 'all'
-                  ? 'border-ink bg-ink text-ink-foreground shadow-2xs'
-                  : 'border-border bg-card text-foreground hover:bg-secondary'
+                  ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--ink-foreground)] shadow-xs'
+                  : 'border-border bg-white text-foreground hover:border-[var(--ink)]/40'
               }`}
             >
               <span>All dates</span>
@@ -476,8 +476,8 @@ export default function HostGuestsPage() {
                   aria-pressed={active}
                   className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-2 text-[12px] font-bold transition active:scale-95 ${
                     active
-                      ? 'border-ink bg-ink text-ink-foreground shadow-2xs'
-                      : 'border-border bg-card text-foreground hover:bg-secondary'
+                      ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--ink-foreground)] shadow-xs'
+                      : 'border-border bg-white text-foreground hover:border-[var(--ink)]/40'
                   }`}
                 >
                   <span>{formatDateShort(dateIso)}</span>
@@ -543,8 +543,8 @@ export default function HostGuestsPage() {
                   onClick={() => setStatusFilter(id)}
                   className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-[12px] font-bold transition active:scale-95 ${
                     active
-                      ? 'border-ink bg-ink text-ink-foreground shadow-2xs'
-                      : 'border-border bg-card text-muted-foreground hover:text-foreground'
+                      ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--ink-foreground)] shadow-xs'
+                      : 'border-border bg-white text-foreground hover:border-[var(--ink)]/40'
                   }`}
                 >
                   <span>{label}</span>

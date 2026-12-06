@@ -83,8 +83,8 @@ export function BookingCalendar({
               }`}
               className={`flex h-11 flex-col items-center justify-center rounded-2xl border text-[14px] font-bold transition active:scale-95 ${
                 isSelected
-                  ? 'border-ink bg-ink text-ink-foreground shadow-sm'
-                  : 'border-border bg-card text-foreground hover:border-foreground/30 hover:bg-secondary/60'
+                  ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--ink-foreground)] shadow-xs'
+                  : 'border-border bg-white text-foreground hover:border-[var(--ink)]/40'
               }`}
             >
               <span className="leading-none">{cell.day}</span>

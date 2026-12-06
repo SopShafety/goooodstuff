@@ -18,9 +18,11 @@ import {
 import { CategoryIcon } from '../../components/CategoryIcon';
 import { CoverPhotoPicker } from '../../components/host/CoverPhotoPicker';
 import {
-  BANGKOK_NEIGHBORHOODS,
-  MapPinPicker,
-} from '../../components/host/MapPinPicker';
+  LocationFields,
+  findPresetNeighborhood,
+  getNeighborhoodMapPos,
+  isPresetNeighborhood,
+} from '../../components/host/LocationFields';
 import { PromptPayQrUploader } from '../../components/host/PromptPayQrUploader';
 import { SlotBuilder } from '../../components/host/SlotBuilder';
 import type {
@@ -76,6 +78,7 @@ const DEFAULT_GOOD_TO_KNOW = [
 interface FormErrors {
   images?: string;
   title?: string;
+  neighborhood?: string;
   meetingPoint?: string;
   price?: string;
   slots?: string;
@@ -110,13 +113,13 @@ export default function HostWorkshopFormPage() {
 
   const defaultNeighborhood = profile.savedAreas?.[0]?.trim() || 'Ari';
 
-  const defaultMapPos = useMemo<{ x: number; y: number }>(() => {
-    const matched = BANGKOK_NEIGHBORHOODS.find(
-      (preset) =>
-        preset.name.toLowerCase() === defaultNeighborhood.toLowerCase()
-    );
-    return matched ? { ...matched.mapPos } : { x: 40, y: 36 };
-  }, [defaultNeighborhood]);
+  const initialNeighborhoodRaw =
+    existingWorkshop?.neighborhood ?? defaultNeighborhood;
+  const initialMatchedPreset = findPresetNeighborhood(initialNeighborhoodRaw);
+  const initialIsOther = !initialMatchedPreset;
+  const initialNeighborhood = initialMatchedPreset
+    ? initialMatchedPreset.name
+    : initialNeighborhoodRaw;
 
   const defaultCoverImage = useMemo<ActivityImage>(() => {
     const first = ACTIVITIES[0]?.images[0];
@@ -147,17 +150,16 @@ export default function HostWorkshopFormPage() {
   const [level, setLevel] = useState(
     existingWorkshop?.level ?? 'Beginner friendly'
   );
-  const [neighborhood, setNeighborhood] = useState(
-    existingWorkshop?.neighborhood ?? defaultNeighborhood
+  const [neighborhood, setNeighborhood] = useState(initialNeighborhood);
+  const [isOtherNeighborhood, setIsOtherNeighborhood] = useState(initialIsOther);
+  const [customNeighborhood, setCustomNeighborhood] = useState(
+    initialIsOther ? initialNeighborhood : ''
   );
   const [meetingPoint, setMeetingPoint] = useState(
     existingWorkshop?.meetingPoint ?? ''
   );
   const [meetingNote, setMeetingNote] = useState(
     existingWorkshop?.meetingNote ?? ''
-  );
-  const [mapPos, setMapPos] = useState<{ x: number; y: number }>(
-    existingWorkshop?.mapPos ?? defaultMapPos
   );
   const [priceStr, setPriceStr] = useState(
     String(existingWorkshop?.price ?? 850)
@@ -218,10 +220,17 @@ export default function HostWorkshopFormPage() {
       setHostBio(existingWorkshop.hostBio ?? '');
       setTagline(existingWorkshop.tagline);
       setLevel(existingWorkshop.level ?? 'Beginner friendly');
-      setNeighborhood(existingWorkshop.neighborhood);
+      const matchedPreset = findPresetNeighborhood(
+        existingWorkshop.neighborhood
+      );
+      const nextIsOther = !matchedPreset;
+      setNeighborhood(
+        matchedPreset ? matchedPreset.name : existingWorkshop.neighborhood
+      );
+      setIsOtherNeighborhood(nextIsOther);
+      setCustomNeighborhood(nextIsOther ? existingWorkshop.neighborhood : '');
       setMeetingPoint(existingWorkshop.meetingPoint);
       setMeetingNote(existingWorkshop.meetingNote ?? '');
-      setMapPos(existingWorkshop.mapPos);
       setPriceStr(String(existingWorkshop.price));
       setYouthAllowed(existingWorkshop.youthAllowed);
       setDurationHours(existingWorkshop.durationHours);
@@ -290,6 +299,12 @@ export default function HostWorkshopFormPage() {
     if (!title.trim()) {
       next.title = 'Enter a workshop title.';
     }
+    const activeNeighborhood = isOtherNeighborhood
+      ? customNeighborhood.trim()
+      : neighborhood.trim();
+    if (!activeNeighborhood) {
+      next.neighborhood = 'Enter a Bangkok neighborhood.';
+    }
     if (!meetingPoint.trim()) {
       next.meetingPoint = 'Enter a meeting point so guests know where to go.';
     }
@@ -307,7 +322,7 @@ export default function HostWorkshopFormPage() {
       photosRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     } else if (nextErrors.title) {
       basicsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    } else if (nextErrors.meetingPoint) {
+    } else if (nextErrors.neighborhood || nextErrors.meetingPoint) {
       locationRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     } else if (nextErrors.price) {
       pricingRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -326,7 +341,17 @@ export default function HostWorkshopFormPage() {
     }
 
     const cleanTagline = tagline.trim();
-    const cleanNeighborhood = neighborhood.trim() || 'Bangkok';
+    const cleanNeighborhood =
+      (isOtherNeighborhood ? customNeighborhood : neighborhood).trim() ||
+      'Bangkok';
+    const resolvedMapPos = getNeighborhoodMapPos(
+      cleanNeighborhood,
+      isEditMode &&
+        existingWorkshop?.mapPos &&
+        !isPresetNeighborhood(cleanNeighborhood)
+        ? existingWorkshop.mapPos
+        : { x: 50, y: 50 }
+    );
 
     const payload: CreateHostWorkshopInput = {
       title: title.trim(),
@@ -345,7 +370,7 @@ export default function HostWorkshopFormPage() {
       youthNote: youthAllowed ? '50% off for ages 8–17' : 'Adults only (18+)',
       durationHours,
       maxGroupSize,
-      mapPos,
+      mapPos: resolvedMapPos,
       images,
       slots,
       about: {
@@ -534,14 +559,16 @@ export default function HostWorkshopFormPage() {
                     aria-pressed={active}
                     className={`flex items-center justify-center gap-1.5 rounded-2xl border py-2.5 text-[13px] font-bold transition active:scale-95 ${
                       active
-                        ? 'border-ink bg-ink text-ink-foreground shadow-xs'
-                        : 'border-border bg-card text-foreground hover:bg-secondary'
+                        ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--ink-foreground)] shadow-xs'
+                        : 'border-border bg-white text-foreground hover:border-[var(--ink)]/40'
                     }`}
                   >
                     <CategoryIcon
                       category={cat}
                       size={15}
-                      className={active ? 'text-brand' : 'text-muted-foreground'}
+                      className={
+                        active ? 'text-[var(--brand)]' : 'text-muted-foreground'
+                      }
                     />
                     <span>{cat}</span>
                   </button>
@@ -620,8 +647,8 @@ export default function HostWorkshopFormPage() {
                     aria-pressed={active}
                     className={`rounded-full border px-3.5 py-2 text-[12px] font-bold transition active:scale-95 ${
                       active
-                        ? 'border-ink bg-ink text-ink-foreground shadow-xs'
-                        : 'border-border bg-card text-foreground hover:bg-secondary'
+                        ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--ink-foreground)] shadow-xs'
+                        : 'border-border bg-white text-foreground hover:border-[var(--ink)]/40'
                     }`}
                   >
                     {opt}
@@ -634,19 +661,50 @@ export default function HostWorkshopFormPage() {
 
         <div className="h-px bg-border/70" />
 
-        {/* Section 3: Location & Map Pin */}
+        {/* Section 3: Location */}
         <section ref={locationRef} className="space-y-4">
-          <h2 className="gs-title text-[24px] text-foreground">
-            Location &amp; map pin
-          </h2>
-          <MapPinPicker
+          <h2 className="gs-title text-[24px] text-foreground">Location</h2>
+          <LocationFields
             neighborhood={neighborhood}
+            isOtherSelected={isOtherNeighborhood}
+            customNeighborhood={customNeighborhood}
             meetingPoint={meetingPoint}
             meetingNote={meetingNote}
-            mapPos={mapPos}
-            category={category}
+            neighborhoodError={errors.neighborhood}
             meetingPointError={errors.meetingPoint}
-            onChangeNeighborhood={setNeighborhood}
+            onSelectPresetNeighborhood={(presetName) => {
+              setIsOtherNeighborhood(false);
+              setNeighborhood(presetName);
+              if (errors.neighborhood) {
+                setErrors((prev) => {
+                  const copy = { ...prev };
+                  delete copy.neighborhood;
+                  return copy;
+                });
+              }
+            }}
+            onSelectOtherNeighborhood={() => {
+              setIsOtherNeighborhood(true);
+              setNeighborhood(customNeighborhood);
+              if (errors.neighborhood) {
+                setErrors((prev) => {
+                  const copy = { ...prev };
+                  delete copy.neighborhood;
+                  return copy;
+                });
+              }
+            }}
+            onChangeCustomNeighborhood={(val) => {
+              setCustomNeighborhood(val);
+              setNeighborhood(val);
+              if (val.trim() && errors.neighborhood) {
+                setErrors((prev) => {
+                  const copy = { ...prev };
+                  delete copy.neighborhood;
+                  return copy;
+                });
+              }
+            }}
             onChangeMeetingPoint={(val) => {
               setMeetingPoint(val);
               if (val.trim() && errors.meetingPoint) {
@@ -658,7 +716,6 @@ export default function HostWorkshopFormPage() {
               }
             }}
             onChangeMeetingNote={setMeetingNote}
-            onChangeMapPos={setMapPos}
           />
         </section>
 
@@ -763,8 +820,8 @@ export default function HostWorkshopFormPage() {
                     aria-pressed={active}
                     className={`rounded-full border px-3.5 py-2 text-[13px] font-bold transition active:scale-95 ${
                       active
-                        ? 'border-ink bg-ink text-ink-foreground shadow-xs'
-                        : 'border-border bg-card text-foreground hover:bg-secondary'
+                        ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--ink-foreground)] shadow-xs'
+                        : 'border-border bg-white text-foreground hover:border-[var(--ink)]/40'
                     }`}
                   >
                     {opt.label}
@@ -1074,7 +1131,7 @@ export default function HostWorkshopFormPage() {
                 onClick={() => handleSubmit('paused')}
                 className="gs-btn flex-[0.9] border border-border bg-background px-3.5 text-[12px] text-foreground hover:bg-secondary"
               >
-                SAVE PAUSED
+                SAVE
               </button>
               <button
                 type="button"

@@ -290,7 +290,7 @@ export function CoverPhotoPicker({
       {/* Picker Tabs */}
       <div className="rounded-3xl border border-border bg-secondary/45 p-3">
         <div
-          className="grid grid-cols-3 rounded-full border border-border bg-card p-1"
+          className="grid grid-cols-3 rounded-full border border-border bg-white p-1"
           role="tablist"
           aria-label="Cover photo source"
         >
@@ -309,10 +309,10 @@ export function CoverPhotoPicker({
                 role="tab"
                 aria-selected={active}
                 onClick={() => setActiveTab(id)}
-                className={`flex items-center justify-center gap-1 rounded-full px-2 py-2 text-[11px] font-bold transition ${
+                className={`flex items-center justify-center gap-1 rounded-full border px-2 py-2 text-[11px] font-bold transition ${
                   active
-                    ? 'bg-ink text-ink-foreground shadow-xs'
-                    : 'text-muted-foreground hover:text-foreground'
+                    ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--ink-foreground)] shadow-xs'
+                    : 'border-transparent text-muted-foreground hover:text-foreground'
                 }`}
               >
                 <Icon size={13} />
@@ -347,8 +347,8 @@ export function CoverPhotoPicker({
                     aria-label={`${isSelected ? 'Deselect' : 'Select'} ${photo.alt}`}
                     className={`relative aspect-[4/3] overflow-hidden rounded-xl border transition active:scale-95 ${
                       isSelected
-                        ? 'border-brand ring-2 ring-brand'
-                        : 'border-border/80 hover:border-foreground/40'
+                        ? 'border-[var(--ink)] ring-2 ring-[var(--ink)]'
+                        : 'border-border bg-white hover:border-[var(--ink)]/40'
                     } ${disabled ? 'cursor-not-allowed opacity-45' : ''}`}
                   >
                     <img
@@ -358,7 +358,7 @@ export function CoverPhotoPicker({
                       className="h-full w-full object-cover"
                     />
                     {isSelected && (
-                      <span className="absolute right-1 top-1 flex h-5 w-5 items-center justify-center rounded-full bg-brand text-[10px] font-extrabold text-brand-foreground shadow-sm">
+                      <span className="absolute right-1 top-1 flex h-5 w-5 items-center justify-center rounded-full bg-[var(--ink)] text-[10px] font-extrabold text-[var(--brand)] shadow-sm">
                         <Check size={12} strokeWidth={3} />
                       </span>
                     )}

@@ -201,8 +201,8 @@ export default function BookingDatePage() {
                   aria-pressed={active}
                   className={`rounded-full border px-5 py-2.5 text-[14px] font-bold transition active:scale-95 ${
                     active
-                      ? 'border-ink bg-ink text-ink-foreground shadow-xs'
-                      : 'border-border bg-card text-foreground hover:border-foreground/30 hover:bg-secondary/60'
+                      ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--ink-foreground)] shadow-xs'
+                      : 'border-border bg-white text-foreground hover:border-[var(--ink)]/40'
                   }`}
                 >
                   {slot}

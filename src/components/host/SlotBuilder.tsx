@@ -147,10 +147,10 @@ export function SlotBuilder({ slots, onChange, error }: SlotBuilderProps) {
                 aria-pressed={isSelected}
                 className={`relative flex min-w-[58px] shrink-0 flex-col items-center rounded-2xl border px-2.5 py-2.5 transition active:scale-95 ${
                   isSelected
-                    ? 'border-ink bg-ink text-ink-foreground shadow-xs'
+                    ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--ink-foreground)] shadow-xs'
                     : slotCount > 0
-                      ? 'border-brand/70 bg-brand/12 text-foreground'
-                      : 'border-border bg-card text-foreground hover:bg-secondary'
+                      ? 'border-[var(--ink)]/35 bg-white text-foreground hover:border-[var(--ink)]/60'
+                      : 'border-border bg-white text-foreground hover:border-[var(--ink)]/40'
                 }`}
               >
                 <span
@@ -167,8 +167,8 @@ export function SlotBuilder({ slots, onChange, error }: SlotBuilderProps) {
                   className={`mt-1.5 h-1.5 w-1.5 rounded-full ${
                     slotCount > 0
                       ? isSelected
-                        ? 'bg-brand'
-                        : 'bg-brand-foreground'
+                        ? 'bg-[var(--brand)]'
+                        : 'bg-[#18c83a]'
                       : 'bg-transparent'
                   }`}
                 />
@@ -210,19 +210,19 @@ export function SlotBuilder({ slots, onChange, error }: SlotBuilderProps) {
                     aria-pressed={isSelected}
                     className={`flex h-9 flex-col items-center justify-center rounded-xl border text-[12px] font-bold transition active:scale-95 ${
                       isSelected
-                        ? 'border-ink bg-ink text-ink-foreground'
+                        ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--ink-foreground)]'
                         : count > 0
-                          ? 'border-brand/70 bg-brand/15 text-foreground'
+                          ? 'border-[var(--ink)]/35 bg-white text-foreground hover:border-[var(--ink)]/60'
                           : isDiscoverDay
-                            ? 'border-border bg-secondary/70 text-foreground hover:bg-secondary'
-                            : 'border-transparent bg-transparent text-foreground/80 hover:bg-secondary/60'
+                            ? 'border-border bg-white text-foreground hover:border-[var(--ink)]/40'
+                            : 'border-transparent bg-transparent text-foreground/80 hover:border-[var(--ink)]/30 hover:bg-white'
                     }`}
                   >
                     <span className="leading-none">{cell.day}</span>
                     {count > 0 && (
                       <span
                         className={`mt-0.5 h-1 w-1 rounded-full ${
-                          isSelected ? 'bg-brand' : 'bg-brand-foreground'
+                          isSelected ? 'bg-[var(--brand)]' : 'bg-[#18c83a]'
                         }`}
                       />
                     )}
@@ -260,8 +260,8 @@ export function SlotBuilder({ slots, onChange, error }: SlotBuilderProps) {
                 aria-pressed={active}
                 className={`rounded-2xl border py-2.5 text-[13px] font-bold transition active:scale-95 ${
                   active
-                    ? 'border-ink bg-ink text-ink-foreground shadow-xs'
-                    : 'border-border bg-card text-foreground hover:bg-secondary'
+                    ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--ink-foreground)] shadow-xs'
+                    : 'border-border bg-white text-foreground hover:border-[var(--ink)]/40'
                 }`}
               >
                 {time}

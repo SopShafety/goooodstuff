@@ -48,7 +48,7 @@ export function NeighborhoodsStep({
             className={`inline-flex items-center gap-2 rounded-full border px-4 py-2 text-[13px] font-bold transition active:scale-95 ${
               allSelected
                 ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--ink-foreground)] shadow-xs'
-                : 'border-border bg-card text-foreground hover:bg-secondary'
+                : 'border-border bg-white text-foreground hover:border-[var(--ink)]/40'
             }`}
           >
             {allSelected ? (

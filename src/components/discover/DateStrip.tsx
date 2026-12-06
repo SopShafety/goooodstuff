@@ -36,8 +36,8 @@ export function DateStrip({
               aria-label={`${item.label}, ${count} activities`}
               className={`flex min-w-[54px] flex-1 flex-col items-center justify-center rounded-xl border px-2 py-2 transition active:scale-95 ${
                 isSelected
-                  ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--ink-foreground)] shadow-sm'
-                  : 'border-border/70 bg-secondary/60 text-foreground hover:border-ink/30 hover:bg-secondary'
+                  ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--ink-foreground)] shadow-xs'
+                  : 'border-border bg-white text-foreground hover:border-[var(--ink)]/40'
               }`}
             >
               <span

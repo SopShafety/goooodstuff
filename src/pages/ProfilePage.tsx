@@ -213,14 +213,16 @@ export default function ProfilePage() {
                   aria-pressed={selected}
                   className={`inline-flex items-center gap-1.5 rounded-full border px-4 py-2 text-[13px] font-semibold transition active:scale-95 ${
                     selected
-                      ? 'border-ink bg-ink text-ink-foreground shadow-xs'
-                      : 'border-border bg-card text-foreground hover:bg-secondary/70'
+                      ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--ink-foreground)] shadow-xs'
+                      : 'border-border bg-white text-foreground hover:border-[var(--ink)]/40'
                   }`}
                 >
                   <CategoryIcon
                     category={category}
                     size={14}
-                    className={selected ? 'text-brand' : 'text-muted-foreground'}
+                    className={
+                      selected ? 'text-[var(--brand)]' : 'text-muted-foreground'
+                    }
                   />
                   <span>{category}</span>
                 </button>
@@ -234,12 +236,12 @@ export default function ProfilePage() {
                 onClick={() => handleRemoveCustomCategory(customLabel)}
                 aria-pressed={true}
                 title="Tap to remove"
-                className="inline-flex items-center gap-1.5 rounded-full border border-ink bg-ink px-4 py-2 text-[13px] font-semibold text-ink-foreground shadow-xs transition active:scale-95"
+                className="inline-flex items-center gap-1.5 rounded-full border border-[var(--ink)] bg-[var(--ink)] px-4 py-2 text-[13px] font-semibold text-[var(--ink-foreground)] shadow-xs transition active:scale-95"
               >
                 <Sparkles
                   size={13}
                   strokeWidth={2.2}
-                  className="text-brand"
+                  className="text-[var(--brand)]"
                   aria-hidden="true"
                 />
                 <span>{customLabel}</span>
@@ -270,14 +272,16 @@ export default function ProfilePage() {
                   aria-pressed={selected}
                   className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-2 text-[13px] font-semibold transition active:scale-95 ${
                     selected
-                      ? 'border-ink bg-ink text-ink-foreground shadow-xs'
-                      : 'border-border bg-card text-foreground hover:bg-secondary/70'
+                      ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--ink-foreground)] shadow-xs'
+                      : 'border-border bg-white text-foreground hover:border-[var(--ink)]/40'
                   }`}
                 >
                   <MapPin
                     size={13}
                     strokeWidth={2.2}
-                    className={selected ? 'text-brand' : 'text-muted-foreground'}
+                    className={
+                      selected ? 'text-[var(--brand)]' : 'text-muted-foreground'
+                    }
                     aria-hidden="true"
                   />
                   <span>{area}</span>
@@ -292,12 +296,12 @@ export default function ProfilePage() {
                 onClick={() => handleToggleArea(area)}
                 aria-pressed={true}
                 title="Tap to remove"
-                className="inline-flex items-center gap-1.5 rounded-full border border-ink bg-ink px-3.5 py-2 text-[13px] font-semibold text-ink-foreground shadow-xs transition active:scale-95"
+                className="inline-flex items-center gap-1.5 rounded-full border border-[var(--ink)] bg-[var(--ink)] px-3.5 py-2 text-[13px] font-semibold text-[var(--ink-foreground)] shadow-xs transition active:scale-95"
               >
                 <MapPin
                   size={13}
                   strokeWidth={2.2}
-                  className="text-brand"
+                  className="text-[var(--brand)]"
                   aria-hidden="true"
                 />
                 <span>{area}</span>

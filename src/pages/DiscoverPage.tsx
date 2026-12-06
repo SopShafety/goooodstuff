@@ -351,7 +351,7 @@ export function DiscoverPage() {
             className={`h-9 shrink-0 rounded-full border px-4 text-xs font-bold transition active:scale-95 ${
               allCategoriesActive
                 ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--ink-foreground)] shadow-xs'
-                : 'border-border bg-white text-foreground hover:border-slate-300 hover:bg-secondary/60'
+                : 'border-border bg-white text-foreground hover:border-[var(--ink)]/40'
             }`}
           >
             All
@@ -368,14 +368,16 @@ export function DiscoverPage() {
                 className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-xs font-semibold transition active:scale-95 ${
                   active
                     ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--ink-foreground)] shadow-xs'
-                    : 'border-border bg-white text-foreground hover:border-slate-300 hover:bg-secondary/60'
+                    : 'border-border bg-white text-foreground hover:border-[var(--ink)]/40'
                 }`}
               >
                 <CategoryIcon
                   category={category}
                   size={14}
                   strokeWidth={2}
-                  className={active ? 'text-[var(--brand)]' : 'text-slate-600'}
+                  className={
+                    active ? 'text-[var(--brand)]' : 'text-muted-foreground'
+                  }
                 />
                 <span>{category}</span>
               </button>

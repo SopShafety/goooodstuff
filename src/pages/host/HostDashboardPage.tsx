@@ -162,7 +162,7 @@ export default function HostDashboardPage() {
           {/* Compact Status Filter Pills */}
           <div className="shrink-0 px-5 pb-3 pt-1">
             <div
-              className="grid grid-cols-3 rounded-full border border-border bg-card p-1"
+              className="grid grid-cols-3 rounded-full border border-border bg-white p-1"
               role="tablist"
               aria-label="Filter host workshops by status"
             >
@@ -175,10 +175,10 @@ export default function HostDashboardPage() {
                     role="tab"
                     aria-selected={active}
                     onClick={() => setFilter(id)}
-                    className={`flex items-center justify-center gap-1.5 rounded-full py-2 text-[13px] font-bold transition ${
+                    className={`flex items-center justify-center gap-1.5 rounded-full border py-2 text-[13px] font-bold transition ${
                       active
-                        ? 'bg-ink text-ink-foreground shadow-xs'
-                        : 'text-muted-foreground hover:text-foreground'
+                        ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--ink-foreground)] shadow-xs'
+                        : 'border-transparent text-muted-foreground hover:text-foreground'
                     }`}
                   >
                     <span>{label}</span>

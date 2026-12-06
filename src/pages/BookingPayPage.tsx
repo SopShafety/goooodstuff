@@ -583,8 +583,8 @@ export default function BookingPayPage() {
               }}
               className={`group flex flex-col items-start rounded-2xl border p-3 text-left transition active:scale-[0.985] ${
                 method === 'promptpay'
-                  ? 'border-ink bg-ink text-ink-foreground shadow-xs'
-                  : 'border-border bg-card text-foreground hover:bg-secondary/60'
+                  ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--ink-foreground)] shadow-xs'
+                  : 'border-border bg-white text-foreground hover:border-[var(--ink)]/40'
               }`}
             >
               <div className="flex w-full items-center justify-between gap-1.5">
@@ -632,8 +632,8 @@ export default function BookingPayPage() {
               }}
               className={`group flex flex-col items-start rounded-2xl border p-3 text-left transition active:scale-[0.985] ${
                 method === 'card'
-                  ? 'border-ink bg-ink text-ink-foreground shadow-xs'
-                  : 'border-border bg-card text-foreground hover:bg-secondary/60'
+                  ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--ink-foreground)] shadow-xs'
+                  : 'border-border bg-white text-foreground hover:border-[var(--ink)]/40'
               }`}
             >
               <div className="flex w-full items-center justify-between gap-1.5">
