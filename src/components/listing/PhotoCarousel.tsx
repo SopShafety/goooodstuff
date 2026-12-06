@@ -6,10 +6,10 @@ import {
   Heart,
   Share2,
 } from 'lucide-react';
-import type { ActivityImage } from '../../types';
+import type { ListingImage } from '../../types/index';
 
 interface PhotoCarouselProps {
-  images: ActivityImage[];
+  images: ListingImage[];
   title: string;
   isSaved: boolean;
   onBack: () => void;

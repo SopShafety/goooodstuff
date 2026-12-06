@@ -8,10 +8,10 @@ import {
   Upload,
   X,
 } from 'lucide-react';
-import { PRESET_COVER_PHOTOS } from '../../data/activities';
+import { PRESET_COVER_PHOTOS } from '../../data/listings';
 import { isSupabaseConfigured } from '../../lib/supabase';
 import { uploadListingAsset } from '../../services/hostListingsService';
-import type { ActivityImage } from '../../types';
+import type { ListingImage } from '../../types';
 import { isSafeListingImageUrl } from '../../utils/url';
 
 type PickerTab = 'preset' | 'url' | 'upload';
@@ -21,8 +21,8 @@ const MAX_UPLOAD_DIMENSION = 800;
 const UPLOAD_JPEG_QUALITY = 0.78;
 
 interface CoverPhotoPickerProps {
-  images: ActivityImage[];
-  onChange: (images: ActivityImage[]) => void;
+  images: ListingImage[];
+  onChange: (images: ListingImage[]) => void;
   error?: string;
 }
 
@@ -103,7 +103,7 @@ export function CoverPhotoPicker({
   const trimmedUrl = urlInput.trim();
   const isUrlSyntaxValid = isSafeListingImageUrl(trimmedUrl);
 
-  const handleTogglePreset = (photo: ActivityImage) => {
+  const handleTogglePreset = (photo: ListingImage) => {
     const existingIndex = images.findIndex((img) => img.url === photo.url);
     if (existingIndex >= 0) {
       onChange(images.filter((_, i) => i !== existingIndex));

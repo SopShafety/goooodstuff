@@ -24,11 +24,11 @@ import { useAuth } from '../store/AuthContext';
 import {
   ALL_CATEGORIES,
   formatPrice,
-} from '../data/activities';
+} from '../data/listings';
 import { NavDrawer } from '../components/NavDrawer';
 import { CategoryIcon } from '../components/CategoryIcon';
-import type { Activity, ActivityCategory } from '../types';
-import { createActivityNavState } from '../utils/navigation';
+import type { Listing, ListingCategory } from '../types';
+import { createListingNavState } from '../utils/navigation';
 
 export default function ProfilePage() {
   const navigate = useNavigate();
@@ -36,7 +36,7 @@ export default function ProfilePage() {
     profile,
     bookings,
     savedSlugs,
-    getActivity,
+    getListing,
     toggleSave,
     updateProfile,
     signOut,
@@ -83,15 +83,15 @@ export default function ProfilePage() {
     [bookings]
   );
 
-  const savedActivities = useMemo(
+  const savedListings = useMemo(
     () =>
       savedSlugs
-        .map((s) => getActivity(s))
-        .filter((a): a is Activity => Boolean(a)),
-    [savedSlugs, getActivity]
+        .map((s) => getListing(s))
+        .filter((a): a is Listing => Boolean(a)),
+    [savedSlugs, getListing]
   );
 
-  const handleToggleInterest = (category: ActivityCategory) => {
+  const handleToggleInterest = (category: ListingCategory) => {
     const exists = profile.interests.includes(category);
     const nextInterests = exists
       ? profile.interests.filter((c) => c !== category)
@@ -217,7 +217,7 @@ export default function ProfilePage() {
 
             <div className="rounded-2xl border border-border bg-card px-3 py-3 text-center">
               <p className="text-[20px] font-bold tabular-nums text-foreground">
-                {savedActivities.length}
+                {savedListings.length}
               </p>
               <p className="mt-0.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                 Saved
@@ -452,14 +452,14 @@ export default function ProfilePage() {
             <h3 className="text-[15px] font-bold text-foreground">
               Saved Activities
             </h3>
-            {savedActivities.length > 0 && (
+            {savedListings.length > 0 && (
               <span className="text-xs font-semibold text-muted-foreground">
-                {savedActivities.length} saved
+                {savedListings.length} saved
               </span>
             )}
           </div>
 
-          {savedActivities.length === 0 ? (
+          {savedListings.length === 0 ? (
             <div className="mt-3 rounded-3xl border border-dashed border-border bg-secondary/40 px-5 py-7 text-center">
               <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-card text-muted-foreground shadow-2xs">
                 <Heart size={19} />
@@ -480,21 +480,21 @@ export default function ProfilePage() {
             </div>
           ) : (
             <div className="mt-3 space-y-2.5">
-              {savedActivities.map((activity) => (
+              {savedListings.map((listing) => (
                 <Link
-                  key={activity.slug}
-                  to={`/listings/${activity.slug}`}
-                  state={createActivityNavState('/profile')}
+                  key={listing.slug}
+                  to={`/listings/${listing.slug}`}
+                  state={createListingNavState('/profile')}
                   className="flex items-center gap-3.5 rounded-3xl border border-border bg-card p-3 transition hover:bg-secondary/50 active:scale-[0.99]"
                 >
                   <img
-                    src={activity.images[0]?.url}
-                    alt={activity.title}
+                    src={listing.images[0]?.url}
+                    alt={listing.title}
                     className="h-16 w-16 shrink-0 rounded-2xl object-cover"
                   />
                   <div className="min-w-0 flex-1">
                     <h4 className="truncate text-[15px] font-bold text-foreground">
-                      {activity.title}
+                      {listing.title}
                     </h4>
                     <p className="mt-0.5 flex items-center gap-1.5 text-[12px] text-muted-foreground">
                       <span className="inline-flex items-center gap-0.5 font-semibold text-foreground">
@@ -503,15 +503,15 @@ export default function ProfilePage() {
                           className="fill-[#22c55e] text-[#22c55e]"
                           aria-hidden="true"
                         />
-                        {activity.rating.toFixed(1)}
+                        {listing.rating.toFixed(1)}
                       </span>
                       <span aria-hidden="true">·</span>
-                      <span className="truncate">{activity.neighborhood}</span>
+                      <span className="truncate">{listing.neighborhood}</span>
                       <span aria-hidden="true">·</span>
-                      <span>{activity.durationLabel}</span>
+                      <span>{listing.durationLabel}</span>
                     </p>
                     <p className="mt-1 text-[13px] font-bold text-foreground">
-                      {formatPrice(activity.price)}{' '}
+                      {formatPrice(listing.price)}{' '}
                       <span className="text-[11px] font-medium text-muted-foreground">
                         / person
                       </span>
@@ -521,11 +521,11 @@ export default function ProfilePage() {
                   <div className="flex shrink-0 items-center gap-1">
                     <button
                       type="button"
-                      aria-label={`Remove ${activity.title} from saved`}
+                      aria-label={`Remove ${listing.title} from saved`}
                       onClick={(e) => {
                         e.preventDefault();
                         e.stopPropagation();
-                        toggleSave(activity.slug);
+                        toggleSave(listing.slug);
                         showToast('Removed from saved');
                       }}
                       className="flex h-9 w-9 items-center justify-center rounded-full bg-secondary text-foreground transition hover:bg-border/70 active:scale-95"

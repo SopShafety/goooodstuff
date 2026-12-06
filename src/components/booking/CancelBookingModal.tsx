@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { AlertCircle, AlertTriangle, Loader2, X } from 'lucide-react';
 import type { Booking } from '../../types';
 import type { LiveBooking } from '../../services/bookingsService';
-import { formatDateShort, formatPrice } from '../../data/activities';
+import { formatDateShort, formatPrice } from '../../data/listings';
 
 interface CancelBookingModalProps {
   booking: Booking | LiveBooking | null;

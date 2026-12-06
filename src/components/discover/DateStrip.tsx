@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import {
   DISCOVER_DATES,
   createDiscoverDateItem,
-} from '../../data/activities';
+} from '../../data/listings';
 import { useAppStore } from '../../store/AppStoreContext';
 
 interface DateStripProps {
@@ -16,13 +16,13 @@ export function DateStrip({
   onSelectDate,
   onDone,
 }: DateStripProps) {
-  const { allActivities } = useAppStore();
+  const { allListings } = useAppStore();
 
   const dateItems = useMemo(() => {
     const byIso = new Map(DISCOVER_DATES.map((item) => [item.iso, item]));
-    for (const activity of allActivities) {
-      for (const dateIso of Object.keys(activity.slots)) {
-        if ((activity.slots[dateIso]?.length ?? 0) > 0 && !byIso.has(dateIso)) {
+    for (const listing of allListings) {
+      for (const dateIso of Object.keys(listing.slots)) {
+        if ((listing.slots[dateIso]?.length ?? 0) > 0 && !byIso.has(dateIso)) {
           byIso.set(dateIso, createDiscoverDateItem(dateIso));
         }
       }
@@ -30,7 +30,7 @@ export function DateStrip({
     return Array.from(byIso.values())
       .sort((a, b) => a.iso.localeCompare(b.iso))
       .slice(0, 14);
-  }, [allActivities]);
+  }, [allListings]);
 
   return (
     <div
@@ -41,7 +41,7 @@ export function DateStrip({
       <div className="no-scrollbar flex gap-1.5 overflow-x-auto pb-1">
         {dateItems.map((item) => {
           const isSelected = selectedDate === item.iso;
-          const count = allActivities.filter(
+          const count = allListings.filter(
             (a) => (a.slots[item.iso]?.length ?? 0) > 0
           ).length;
 

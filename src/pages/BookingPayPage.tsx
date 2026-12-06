@@ -30,7 +30,7 @@ import {
   Trash2,
   Upload,
 } from 'lucide-react';
-import { formatDateShort, formatPrice } from '../data/activities';
+import { formatDateShort, formatPrice } from '../data/listings';
 import { useAppStore } from '../store/AppStoreContext';
 import { useAuth } from '../store/AuthContext';
 import { fetchPublishedListingBySlug } from '../services/listingsService';
@@ -42,8 +42,8 @@ import {
 import type { Listing, Session } from '../types';
 import { isSafeQrImageUrl } from '../utils/url';
 import {
-  createActivityNavState,
-  getActivityOrigin,
+  createListingNavState,
+  getListingOrigin,
 } from '../utils/navigation';
 
 const MAX_SLIP_DIMENSION = 1280;
@@ -196,10 +196,10 @@ export default function BookingPayPage() {
   const [searchParams] = useSearchParams();
   const location = useLocation();
   const navigate = useNavigate();
-  const origin = getActivityOrigin(location.state);
+  const origin = getListingOrigin(location.state);
   const {
     createBooking,
-    getActivity,
+    getListing,
     listingsLoading,
     profile,
     updateProfile,
@@ -214,26 +214,26 @@ export default function BookingPayPage() {
     refreshProfileAndStudio,
   } = useAuth();
 
-  const storeActivity = getActivity(slug);
-  const [liveActivity, setLiveActivity] = useState<Listing | null>(null);
+  const storeListing = getListing(slug);
+  const [liveListing, setLiveListing] = useState<Listing | null>(null);
   const [fetchingListing, setFetchingListing] = useState<boolean>(
-    isSupabaseConfigured && !storeActivity
+    isSupabaseConfigured && !storeListing
   );
 
   useEffect(() => {
     if (!isSupabaseConfigured || !slug) {
-      setLiveActivity(null);
+      setLiveListing(null);
       setFetchingListing(false);
       return;
     }
 
     let cancelled = false;
-    setFetchingListing(!storeActivity);
+    setFetchingListing(!storeListing);
 
     fetchPublishedListingBySlug(slug).then(({ listing }) => {
       if (cancelled) return;
       if (listing) {
-        setLiveActivity(listing);
+        setLiveListing(listing);
       }
       setFetchingListing(false);
     });
@@ -241,17 +241,17 @@ export default function BookingPayPage() {
     return () => {
       cancelled = true;
     };
-  }, [isSupabaseConfigured, slug, storeActivity]);
+  }, [isSupabaseConfigured, slug, storeListing]);
 
-  const activity = liveActivity ?? storeActivity;
-  const staticPromptPay = isSafeQrImageUrl(activity?.promptPayQr?.qrImageUrl)
-    ? activity?.promptPayQr
+  const listing = liveListing ?? storeListing;
+  const staticPromptPay = isSafeQrImageUrl(listing?.promptPayQr?.qrImageUrl)
+    ? listing?.promptPayQr
     : undefined;
   const hasStaticPromptPay = Boolean(staticPromptPay?.qrImageUrl);
 
   const sessions = useMemo(
-    () => (activity?.sessions ?? []).filter((s) => s.status !== 'cancelled'),
-    [activity]
+    () => (listing?.sessions ?? []).filter((s) => s.status !== 'cancelled'),
+    [listing]
   );
 
   const selectedSession = useMemo<Session | null>(() => {
@@ -278,20 +278,20 @@ export default function BookingPayPage() {
 
   const selectedDate = useMemo(() => {
     if (selectedSession) return selectedSession.dateIso;
-    if (!activity) return '';
+    if (!listing) return '';
     const d = searchParams.get('date');
-    if (d && activity.slots[d]?.length) return d;
-    return activity.defaultDate;
-  }, [selectedSession, activity, searchParams]);
+    if (d && listing.slots[d]?.length) return d;
+    return listing.defaultDate;
+  }, [selectedSession, listing, searchParams]);
 
   const selectedTime = useMemo(() => {
     if (selectedSession) return selectedSession.startTime;
-    if (!activity) return '';
+    if (!listing) return '';
     const t = searchParams.get('time');
-    const slots = activity.slots[selectedDate] ?? [];
-    if (t && slots.includes(t)) return t;
-    return slots[0] ?? activity.defaultTime;
-  }, [selectedSession, activity, searchParams, selectedDate]);
+    const sessionTimes = listing.slots[selectedDate] ?? [];
+    if (t && sessionTimes.includes(t)) return t;
+    return sessionTimes[0] ?? listing.defaultTime;
+  }, [selectedSession, listing, searchParams, selectedDate]);
 
   const adults = useMemo(() => {
     const parsed = Number.parseInt(searchParams.get('adults') ?? '1', 10);
@@ -300,12 +300,12 @@ export default function BookingPayPage() {
   }, [searchParams]);
 
   const youths = useMemo(() => {
-    if (activity && !activity.youthAllowed) return 0;
+    if (listing && !listing.youthAllowed) return 0;
     const raw = searchParams.get('youth') ?? searchParams.get('youths') ?? '0';
     const parsed = Number.parseInt(raw, 10);
     if (Number.isNaN(parsed)) return 0;
     return Math.max(0, parsed);
-  }, [activity, searchParams]);
+  }, [listing, searchParams]);
 
   const safeAdults = adults + youths === 0 ? 1 : adults;
 
@@ -342,7 +342,7 @@ export default function BookingPayPage() {
     };
   }, []);
 
-  if ((fetchingListing || listingsLoading) && !activity) {
+  if ((fetchingListing || listingsLoading) && !listing) {
     return (
       <div className="flex flex-1 flex-col items-center justify-center gap-3 px-8 text-center">
         <Loader2 size={24} className="animate-spin text-muted-foreground" />
@@ -353,7 +353,7 @@ export default function BookingPayPage() {
     );
   }
 
-  if (!activity) {
+  if (!listing) {
     return (
       <div className="flex flex-1 flex-col items-center justify-center px-8 text-center">
         <h1 className="gs-title text-3xl text-foreground">Listing not found</h1>
@@ -369,8 +369,8 @@ export default function BookingPayPage() {
 
   const totalGuests = safeAdults + youths;
   const totalPrice =
-    safeAdults * activity.price + youths * activity.youthPrice;
-  const isFreeListing = activity.price === 0 && totalPrice === 0;
+    safeAdults * listing.price + youths * listing.youthPrice;
+  const isFreeListing = listing.price === 0 && totalPrice === 0;
   const isSessionSoldOut = Boolean(
     selectedSession &&
       (selectedSession.status !== 'open' ||
@@ -380,7 +380,7 @@ export default function BookingPayPage() {
   const currentUrl = `${location.pathname}${location.search}`;
   const loginRedirectUrl = `/login?redirect=${encodeURIComponent(currentUrl)}`;
 
-  const isNonRefundable = activity.cancellationPolicyCode === 'non_refundable';
+  const isNonRefundable = listing.cancellationPolicyCode === 'non_refundable';
   const cancellationTitle = isNonRefundable
     ? 'Non-refundable'
     : 'Free cancellation up to 24 hrs before start';
@@ -420,7 +420,7 @@ export default function BookingPayPage() {
       const parsed = dataUrlToBlob(staticPromptPay.qrImageUrl);
       if (parsed) {
         const url = URL.createObjectURL(parsed.blob);
-        triggerDownload(url, `promptpay-${activity.slug}.${parsed.ext}`);
+        triggerDownload(url, `promptpay-${listing.slug}.${parsed.ext}`);
         window.setTimeout(() => URL.revokeObjectURL(url), 1000);
       } else {
         const response = await fetch(staticPromptPay.qrImageUrl);
@@ -428,7 +428,7 @@ export default function BookingPayPage() {
           const blob = await response.blob();
           const url = URL.createObjectURL(blob);
           const ext = blob.type === 'image/png' ? 'png' : 'jpg';
-          triggerDownload(url, `promptpay-${activity.slug}.${ext}`);
+          triggerDownload(url, `promptpay-${listing.slug}.${ext}`);
           window.setTimeout(() => URL.revokeObjectURL(url), 1000);
         } else {
           showToast('Could not save the PromptPay QR. Take a screenshot instead.');
@@ -494,9 +494,9 @@ export default function BookingPayPage() {
     }
 
     if (isFreeListing) {
-      navigate(`/listings/${activity.slug}/review?${reviewParams.toString()}`, {
+      navigate(`/listings/${listing.slug}/review?${reviewParams.toString()}`, {
         replace: true,
-        state: createActivityNavState(origin),
+        state: createListingNavState(origin),
       });
       return;
     }
@@ -562,8 +562,8 @@ export default function BookingPayPage() {
             'Unable to submit your Transfer Slip right now. Please try again.'
         );
         if (slug) {
-          const { listing } = await fetchPublishedListingBySlug(slug);
-          if (listing) setLiveActivity(listing);
+          const { listing: freshListing } = await fetchPublishedListingBySlug(slug);
+          if (freshListing) setLiveListing(freshListing);
         }
         return;
       }
@@ -583,24 +583,24 @@ export default function BookingPayPage() {
 
     // Local preview fallback when Supabase env vars are absent
     const booking = createBooking({
-      activitySlug: activity.slug,
-      activityTitle: activity.title,
-      activityImage: activity.images[0]?.url ?? '',
-      category: activity.category,
+      activitySlug: listing.slug,
+      activityTitle: listing.title,
+      activityImage: listing.images[0]?.url ?? '',
+      category: listing.category,
       customCategoryLabel:
-        activity.category === 'Other'
-          ? activity.customCategoryLabel?.trim() || undefined
+        listing.category === 'Other'
+          ? listing.customCategoryLabel?.trim() || undefined
           : undefined,
-      neighborhood: activity.neighborhood,
-      meetingPoint: activity.meetingPoint,
-      hostName: activity.hostName,
+      neighborhood: listing.neighborhood,
+      meetingPoint: listing.meetingPoint,
+      hostName: listing.hostName,
       date: selectedDate,
       time: selectedTime,
-      durationLabel: activity.durationLabel,
+      durationLabel: listing.durationLabel,
       adults: safeAdults,
       youths,
-      unitAdultPrice: activity.price,
-      unitYouthPrice: activity.youthPrice,
+      unitAdultPrice: listing.price,
+      unitYouthPrice: listing.youthPrice,
       totalPrice,
       guestName,
       guestContact: trimmedContact,
@@ -626,10 +626,10 @@ export default function BookingPayPage() {
           type="button"
           onClick={() =>
             navigate(
-              `/listings/${activity.slug}/review?${reviewParams.toString()}`,
+              `/listings/${listing.slug}/review?${reviewParams.toString()}`,
               {
                 replace: true,
-                state: createActivityNavState(origin),
+                state: createListingNavState(origin),
               }
             )
           }
@@ -645,7 +645,7 @@ export default function BookingPayPage() {
         <div className="flex items-center justify-between gap-3 rounded-2xl bg-secondary px-4 py-2.5">
           <div className="min-w-0">
             <p className="truncate text-[14px] font-bold text-foreground">
-              {activity.title}
+              {listing.title}
             </p>
             <p className="mt-0.5 text-[12px] font-medium text-muted-foreground">
               {formatDateShort(selectedDate)} · {selectedTime} · {totalGuests}{' '}
@@ -667,8 +667,8 @@ export default function BookingPayPage() {
               step.
             </p>
             <Link
-              to={`/listings/${activity.slug}/review?${reviewParams.toString()}`}
-              state={createActivityNavState(origin)}
+              to={`/listings/${listing.slug}/review?${reviewParams.toString()}`}
+              state={createListingNavState(origin)}
               className="gs-btn mt-3 w-full bg-brand px-4 text-brand-foreground"
             >
               GO TO FREE CONFIRMATION
@@ -721,7 +721,7 @@ export default function BookingPayPage() {
                     <div className="rounded-2xl border border-border/90 bg-white p-2.5 shadow-2xs">
                       <img
                         src={staticPromptPay.qrImageUrl}
-                        alt={`Static PromptPay QR for ${staticPromptPay.accountName || activity.hostName}`}
+                        alt={`Static PromptPay QR for ${staticPromptPay.accountName || listing.hostName}`}
                         className="h-52 w-52 rounded-xl bg-white object-contain"
                       />
                     </div>
@@ -749,7 +749,7 @@ export default function BookingPayPage() {
                         Recipient
                       </span>
                       <span className="truncate font-semibold text-foreground">
-                        {staticPromptPay.accountName || activity.hostName}
+                        {staticPromptPay.accountName || listing.hostName}
                       </span>
                     </div>
                     {staticPromptPay.promptPayId && (
@@ -976,7 +976,7 @@ export default function BookingPayPage() {
 
           <p className="mt-2.5 flex items-center gap-1.5 text-[11px] text-muted-foreground">
             <Lock size={12} className="shrink-0" aria-hidden="true" />
-            Stored privately — only you and {activity.hostName} can view your
+            Stored privately — only you and {listing.hostName} can view your
             slip.
           </p>
 

@@ -19,7 +19,7 @@ interface RoleOption {
 
 const ROLE_OPTIONS: RoleOption[] = [
   {
-    value: 'explorer',
+    value: 'guest',
     title: "I'm here to explore",
     description:
       'Discover hands-on workshops, socials, and local Bangkok experiences.',

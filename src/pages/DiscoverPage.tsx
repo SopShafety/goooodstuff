@@ -7,14 +7,14 @@ import {
   SlidersHorizontal,
   X,
 } from 'lucide-react';
-import { ALL_CATEGORIES, formatDateShort } from '../data/activities';
+import { ALL_CATEGORIES, formatDateShort } from '../data/listings';
 import {
   getPersonalizationScore,
   useAppStore,
 } from '../store/AppStoreContext';
 import { CategoryIcon } from '../components/CategoryIcon';
 import { NavDrawer } from '../components/NavDrawer';
-import { ActivityCardGrid } from '../components/discover/ActivityCardGrid';
+import { ListingCardGrid } from '../components/discover/ListingCardGrid';
 import { DateStrip } from '../components/discover/DateStrip';
 import {
   EMPTY_SHEET_FILTERS,
@@ -23,48 +23,48 @@ import {
 } from '../components/discover/FiltersSheet';
 import { SortDropdown } from '../components/discover/SortDropdown';
 import type {
-  Activity,
-  ActivityCategory,
+  Listing,
+  ListingCategory,
   SortOption,
   UserProfile,
 } from '../types';
 
 const NEAR_ME_MAX_KM = 3.0;
 
-function getSoonestKey(activity: Activity, selectedDate: string | null): string {
-  if (selectedDate && activity.slots[selectedDate]?.length) {
-    return `${selectedDate} ${activity.slots[selectedDate][0]}`;
+function getSoonestKey(listing: Listing, selectedDate: string | null): string {
+  if (selectedDate && listing.slots[selectedDate]?.length) {
+    return `${selectedDate} ${listing.slots[selectedDate][0]}`;
   }
-  if (activity.nextSession) {
-    return `${activity.nextSession.dateIso} ${activity.nextSession.startTime}`;
+  if (listing.nextSession) {
+    return `${listing.nextSession.dateIso} ${listing.nextSession.startTime}`;
   }
-  const dates = Object.keys(activity.slots).sort();
+  const dates = Object.keys(listing.slots).sort();
   if (dates.length > 0) {
     const firstDate = dates[0];
-    const firstTime = activity.slots[firstDate]?.[0] ?? activity.defaultTime;
+    const firstTime = listing.slots[firstDate]?.[0] ?? listing.defaultTime;
     return `${firstDate} ${firstTime}`;
   }
-  return `9999-12-31 ${activity.defaultTime}`;
+  return `9999-12-31 ${listing.defaultTime}`;
 }
 
-function filterActivitiesList(
-  all: Activity[],
+function filterListingsList(
+  all: Listing[],
   search: string,
   selectedDate: string | null,
   sheetFilters: SheetFilters
-): Activity[] {
+): Listing[] {
   const query = search.trim().toLowerCase();
 
-  return all.filter((activity) => {
+  return all.filter((listing) => {
     if (query) {
       const haystack = [
-        activity.title,
-        activity.neighborhood,
-        activity.category,
-        activity.customCategoryLabel ?? '',
-        activity.meetingPoint,
-        activity.hostName,
-        activity.tagline,
+        listing.title,
+        listing.neighborhood,
+        listing.category,
+        listing.customCategoryLabel ?? '',
+        listing.meetingPoint,
+        listing.hostName,
+        listing.tagline,
       ]
         .join(' ')
         .toLowerCase();
@@ -72,38 +72,38 @@ function filterActivitiesList(
     }
 
     if (selectedDate) {
-      const daySlots = activity.slots[selectedDate];
-      if (!daySlots || daySlots.length === 0) return false;
+      const daySessionTimes = listing.slots[selectedDate];
+      if (!daySessionTimes || daySessionTimes.length === 0) return false;
     }
 
     if (
       sheetFilters.categories.length > 0 &&
-      !sheetFilters.categories.includes(activity.category)
+      !sheetFilters.categories.includes(listing.category)
     ) {
       return false;
     }
 
-    if (sheetFilters.where === 'near-me' && activity.distanceKm > NEAR_ME_MAX_KM) {
+    if (sheetFilters.where === 'near-me' && listing.distanceKm > NEAR_ME_MAX_KM) {
       return false;
     }
 
     if (
       sheetFilters.timeOfDay.length > 0 &&
-      !sheetFilters.timeOfDay.includes(activity.timeOfDay)
+      !sheetFilters.timeOfDay.includes(listing.timeOfDay)
     ) {
       return false;
     }
 
     if (
       sheetFilters.budgetTiers.length > 0 &&
-      !sheetFilters.budgetTiers.includes(activity.budgetTier)
+      !sheetFilters.budgetTiers.includes(listing.budgetTier)
     ) {
       return false;
     }
 
     if (
       sheetFilters.durationBuckets.length > 0 &&
-      !sheetFilters.durationBuckets.includes(activity.durationBucket)
+      !sheetFilters.durationBuckets.includes(listing.durationBucket)
     ) {
       return false;
     }
@@ -112,12 +112,12 @@ function filterActivitiesList(
   });
 }
 
-function sortActivitiesList(
-  list: Activity[],
+function sortListingsList(
+  list: Listing[],
   sortBy: SortOption,
   selectedDate: string | null,
   profile: UserProfile
-): Activity[] {
+): Listing[] {
   const copy = [...list];
   switch (sortBy) {
     case 'for-you':
@@ -149,7 +149,7 @@ function sortActivitiesList(
 
 export function DiscoverPage() {
   const {
-    allActivities,
+    allListings,
     listingsLoading,
     listingsError,
     refreshPublicListings,
@@ -161,15 +161,15 @@ export function DiscoverPage() {
     (profile.customCategories?.length ?? 0) > 0 ||
     profile.savedAreas.length > 0;
 
-  const hasOtherCategoryActivities = useMemo(
-    () => allActivities.some((activity) => activity.category === 'Other'),
-    [allActivities]
+  const hasOtherCategoryListings = useMemo(
+    () => allListings.some((listing) => listing.category === 'Other'),
+    [allListings]
   );
 
-  const discoverCategories = useMemo<ActivityCategory[]>(
+  const discoverCategories = useMemo<ListingCategory[]>(
     () =>
-      hasOtherCategoryActivities ? [...ALL_CATEGORIES, 'Other'] : ALL_CATEGORIES,
-    [hasOtherCategoryActivities]
+      hasOtherCategoryListings ? [...ALL_CATEGORIES, 'Other'] : ALL_CATEGORIES,
+    [hasOtherCategoryListings]
   );
 
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -184,26 +184,26 @@ export function DiscoverPage() {
     hasPersonalizationPrefs ? 'for-you' : 'top-rated'
   );
 
-  const filteredActivities = useMemo(() => {
-    const matching = filterActivitiesList(
-      allActivities,
+  const filteredListings = useMemo(() => {
+    const matching = filterListingsList(
+      allListings,
       search,
       selectedDate,
       sheetFilters
     );
-    return sortActivitiesList(matching, sortBy, selectedDate, profile);
-  }, [allActivities, search, selectedDate, sheetFilters, sortBy, profile]);
+    return sortListingsList(matching, sortBy, selectedDate, profile);
+  }, [allListings, search, selectedDate, sheetFilters, sortBy, profile]);
 
   const matchedSlugs = useMemo(() => {
     const set = new Set<string>();
     if (!hasPersonalizationPrefs) return set;
-    for (const activity of filteredActivities) {
-      if (getPersonalizationScore(activity, profile).score > 0) {
-        set.add(activity.slug);
+    for (const listing of filteredListings) {
+      if (getPersonalizationScore(listing, profile).score > 0) {
+        set.add(listing.slug);
       }
     }
     return set;
-  }, [filteredActivities, hasPersonalizationPrefs, profile]);
+  }, [filteredListings, hasPersonalizationPrefs, profile]);
 
   const showForYouContext =
     sortBy === 'for-you' && hasPersonalizationPrefs && matchedSlugs.size > 0;
@@ -212,8 +212,8 @@ export function DiscoverPage() {
 
   const getMatchCountForDraft = useCallback(
     (draft: SheetFilters) =>
-      filterActivitiesList(allActivities, search, selectedDate, draft).length,
-    [allActivities, search, selectedDate]
+      filterListingsList(allListings, search, selectedDate, draft).length,
+    [allListings, search, selectedDate]
   );
 
   const activeFilterCount = useMemo(() => {
@@ -232,7 +232,7 @@ export function DiscoverPage() {
 
   const allCategoriesActive = sheetFilters.categories.length === 0;
 
-  const handleToggleCategory = (category: ActivityCategory) => {
+  const handleToggleCategory = (category: ListingCategory) => {
     setSheetFilters((prev) => {
       const exists = prev.categories.includes(category);
       return {
@@ -415,8 +415,8 @@ export function DiscoverPage() {
             <p className="mt-0.5 truncate text-xs font-medium text-muted-foreground">
               {listingsLoading
                 ? 'Loading live Bangkok listings...'
-                : `${categorySummary} · ${filteredActivities.length} ${
-                    filteredActivities.length === 1 ? 'listing' : 'listings'
+                : `${categorySummary} · ${filteredListings.length} ${
+                    filteredListings.length === 1 ? 'listing' : 'listings'
                   }`}
             </p>
             {showForYouContext && !listingsLoading && (
@@ -476,8 +476,8 @@ export function DiscoverPage() {
             </button>
           </div>
         ) : (
-          <ActivityCardGrid
-            activities={filteredActivities}
+          <ListingCardGrid
+            listings={filteredListings}
             selectedDate={selectedDate}
             matchedSlugs={showForYouContext ? matchedSlugs : undefined}
             hasActiveFilters={hasActiveFilters}

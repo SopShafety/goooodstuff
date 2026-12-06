@@ -28,7 +28,7 @@ import {
   PRESET_COVER_PHOTOS,
   formatCancellationPolicyLabel,
   formatPrice,
-} from '../../data/activities';
+} from '../../data/listings';
 import { CategoryIcon } from '../../components/CategoryIcon';
 import { CoverPhotoPicker } from '../../components/host/CoverPhotoPicker';
 import {
@@ -38,16 +38,16 @@ import {
   isPresetNeighborhood,
 } from '../../components/host/LocationFields';
 import { PromptPayQrUploader } from '../../components/host/PromptPayQrUploader';
-import { SlotBuilder } from '../../components/host/SlotBuilder';
+import { SessionBuilder } from '../../components/host/SessionBuilder';
 import type {
-  Activity,
-  ActivityAboutStep,
-  ActivityCategory,
-  ActivityImage,
+  Listing,
+  ListingAboutStep,
+  ListingCategory,
+  ListingImage,
   CancellationPolicy,
-  CreateHostWorkshopInput,
+  CreateHostListingInput,
   PromptPayQrConfig,
-  WorkshopStatus,
+  ListingStatus,
 } from '../../types';
 
 const SKILL_LEVELS = ['Beginner friendly', 'All levels', 'Intermediate'] as const;
@@ -77,7 +77,7 @@ const CANCELLATION_OPTIONS: Array<{
   },
 ];
 
-function buildDefaultSlots(): Record<string, string[]> {
+function buildDefaultSessionTimes(): Record<string, string[]> {
   const firstDate = DISCOVER_DATES[1]?.iso ?? DISCOVER_DATES[0]?.iso ?? '2026-12-07';
   const secondDate = DISCOVER_DATES[3]?.iso ?? DISCOVER_DATES[2]?.iso ?? firstDate;
   if (secondDate === firstDate) {
@@ -89,10 +89,10 @@ function buildDefaultSlots(): Record<string, string[]> {
   };
 }
 
-function extractEditableSlots(workshop: Activity): Record<string, string[]> {
-  if (Array.isArray(workshop.sessions) && workshop.sessions.length > 0) {
+function extractEditableSessionTimes(listing: Listing): Record<string, string[]> {
+  if (Array.isArray(listing.sessions) && listing.sessions.length > 0) {
     const derived: Record<string, string[]> = {};
-    for (const session of workshop.sessions) {
+    for (const session of listing.sessions) {
       if (session.status === 'cancelled') continue;
       if (!derived[session.dateIso]) {
         derived[session.dateIso] = [];
@@ -108,23 +108,23 @@ function extractEditableSlots(workshop: Activity): Record<string, string[]> {
       return derived;
     }
   }
-  return { ...workshop.slots };
+  return { ...listing.slots };
 }
 
 function resolveInitialCancellationPolicy(
-  workshop?: Activity
+  listing?: Listing
 ): CancellationPolicy {
-  if (!workshop) return 'free_24h';
-  if (workshop.cancellationPolicyCode === 'non_refundable') {
+  if (!listing) return 'free_24h';
+  if (listing.cancellationPolicyCode === 'non_refundable') {
     return 'non_refundable';
   }
-  if (/non-refundable/i.test(workshop.cancellationPolicy)) {
+  if (/non-refundable/i.test(listing.cancellationPolicy)) {
     return 'non_refundable';
   }
   return 'free_24h';
 }
 
-const DEFAULT_STEPS: ActivityAboutStep[] = [
+const DEFAULT_STEPS: ListingAboutStep[] = [
   {
     title: 'Welcome & intro',
     description:
@@ -164,14 +164,14 @@ interface FormErrors {
   promptPayQr?: string;
 }
 
-export default function HostWorkshopFormPage() {
+export default function HostListingFormPage() {
   const { slug } = useParams<{ slug: string }>();
   const navigate = useNavigate();
   const {
     profile,
-    getActivity,
-    createHostWorkshop,
-    updateHostWorkshop,
+    getListing,
+    createHostListing,
+    updateHostListing,
     refreshPublicListings,
     showToast,
   } = useAppStore();
@@ -180,7 +180,7 @@ export default function HostWorkshopFormPage() {
   const isEditMode = Boolean(slug);
 
   const [dbStudioState, setDbStudioState] = useState<StudioRow | null>(dbStudio);
-  const [dbListing, setDbListing] = useState<Activity | null>(null);
+  const [dbListing, setDbListing] = useState<Listing | null>(null);
   const [loadingInitial, setLoadingInitial] = useState<boolean>(
     isSupabaseConfigured
   );
@@ -223,14 +223,14 @@ export default function HostWorkshopFormPage() {
     };
   }, [isEditMode, slug, user, authLoading, dbStudio]);
 
-  const localWorkshop = useMemo(
-    () => (isEditMode && !isSupabaseConfigured ? getActivity(slug) : undefined),
-    [isEditMode, getActivity, slug]
+  const localListing = useMemo(
+    () => (isEditMode && !isSupabaseConfigured ? getListing(slug) : undefined),
+    [isEditMode, getListing, slug]
   );
 
-  const existingWorkshop = isSupabaseConfigured
+  const existingListing = isSupabaseConfigured
     ? (dbListing ?? undefined)
-    : localWorkshop;
+    : localListing;
 
   const activeStudio = dbStudioState ?? dbStudio;
   const studioVerificationStatus =
@@ -253,7 +253,7 @@ export default function HostWorkshopFormPage() {
   const shouldPrefillOtherCategory =
     presetInterests.length === 0 && Boolean(firstCustomProfileCategory);
 
-  const defaultCategory: ActivityCategory = shouldPrefillOtherCategory
+  const defaultCategory: ListingCategory = shouldPrefillOtherCategory
     ? 'Other'
     : (presetInterests[0] ?? 'Craft');
   const defaultCustomCategoryLabel = shouldPrefillOtherCategory
@@ -266,47 +266,47 @@ export default function HostWorkshopFormPage() {
     'Ari';
 
   const initialNeighborhoodRaw =
-    existingWorkshop?.neighborhood ?? defaultNeighborhood;
+    existingListing?.neighborhood ?? defaultNeighborhood;
   const initialMatchedPreset = findPresetNeighborhood(initialNeighborhoodRaw);
   const initialIsOther = !initialMatchedPreset;
   const initialNeighborhood = initialMatchedPreset
     ? initialMatchedPreset.name
     : initialNeighborhoodRaw;
 
-  const defaultCoverImage = useMemo<ActivityImage>(() => {
+  const defaultCoverImage = useMemo<ListingImage>(() => {
     const first = PRESET_COVER_PHOTOS[0];
     return first
       ? { url: first.url, alt: first.alt, caption: first.caption }
       : { url: '', alt: 'Workshop cover' };
   }, []);
 
-  const [images, setImages] = useState<ActivityImage[]>(() =>
-    existingWorkshop
-      ? existingWorkshop.images.slice(0, 3)
+  const [images, setImages] = useState<ListingImage[]>(() =>
+    existingListing
+      ? existingListing.images.slice(0, 3)
       : defaultCoverImage.url
         ? [defaultCoverImage]
         : []
   );
-  const [title, setTitle] = useState(existingWorkshop?.title ?? '');
-  const [category, setCategory] = useState<ActivityCategory>(
-    existingWorkshop?.category ?? defaultCategory
+  const [title, setTitle] = useState(existingListing?.title ?? '');
+  const [category, setCategory] = useState<ListingCategory>(
+    existingListing?.category ?? defaultCategory
   );
   const [customCategoryLabel, setCustomCategoryLabel] = useState<string>(
-    existingWorkshop
-      ? existingWorkshop.category === 'Other'
-        ? (existingWorkshop.customCategoryLabel ?? '')
+    existingListing
+      ? existingListing.category === 'Other'
+        ? (existingListing.customCategoryLabel ?? '')
         : ''
       : defaultCustomCategoryLabel
   );
   const [hostName, setHostName] = useState(
-    existingWorkshop?.hostName ?? defaultStudioName
+    existingListing?.hostName ?? defaultStudioName
   );
   const [hostBio, setHostBio] = useState(
-    existingWorkshop?.hostBio ?? defaultHostBio
+    existingListing?.hostBio ?? defaultHostBio
   );
-  const [tagline, setTagline] = useState(existingWorkshop?.tagline ?? '');
+  const [tagline, setTagline] = useState(existingListing?.tagline ?? '');
   const [level, setLevel] = useState(
-    existingWorkshop?.level ?? 'Beginner friendly'
+    existingListing?.level ?? 'Beginner friendly'
   );
   const [neighborhood, setNeighborhood] = useState(initialNeighborhood);
   const [isOtherNeighborhood, setIsOtherNeighborhood] = useState(initialIsOther);
@@ -314,52 +314,52 @@ export default function HostWorkshopFormPage() {
     initialIsOther ? initialNeighborhood : ''
   );
   const [meetingPoint, setMeetingPoint] = useState(
-    existingWorkshop?.meetingPoint ?? ''
+    existingListing?.meetingPoint ?? ''
   );
   const [meetingNote, setMeetingNote] = useState(
-    existingWorkshop?.meetingNote ?? ''
+    existingListing?.meetingNote ?? ''
   );
   const [priceStr, setPriceStr] = useState(
-    String(existingWorkshop?.price ?? 850)
+    String(existingListing?.price ?? 850)
   );
   const [youthAllowed, setYouthAllowed] = useState(
-    existingWorkshop?.youthAllowed ?? true
+    existingListing?.youthAllowed ?? true
   );
   const [durationHours, setDurationHours] = useState(
-    existingWorkshop?.durationHours ?? 2
+    existingListing?.durationHours ?? 2
   );
   const [maxGroupSize, setMaxGroupSize] = useState(
-    existingWorkshop?.maxGroupSize ?? 8
+    existingListing?.maxGroupSize ?? 8
   );
   const [cancellationPolicy, setCancellationPolicy] =
     useState<CancellationPolicy>(() =>
-      resolveInitialCancellationPolicy(existingWorkshop)
+      resolveInitialCancellationPolicy(existingListing)
     );
-  const [slots, setSlots] = useState<Record<string, string[]>>(() =>
-    existingWorkshop ? extractEditableSlots(existingWorkshop) : buildDefaultSlots()
+  const [sessionTimes, setSessionTimes] = useState<Record<string, string[]>>(() =>
+    existingListing ? extractEditableSessionTimes(existingListing) : buildDefaultSessionTimes()
   );
   const [promptPayQr, setPromptPayQr] = useState<PromptPayQrConfig | null>(() =>
-    existingWorkshop?.promptPayQr ? { ...existingWorkshop.promptPayQr } : null
+    existingListing?.promptPayQr ? { ...existingListing.promptPayQr } : null
   );
 
   const [showKnowDetails, setShowKnowDetails] = useState(isEditMode);
-  const [steps, setSteps] = useState<ActivityAboutStep[]>(() =>
-    existingWorkshop?.about.steps?.length
-      ? existingWorkshop.about.steps.map((s) => ({ ...s }))
+  const [steps, setSteps] = useState<ListingAboutStep[]>(() =>
+    existingListing?.about.steps?.length
+      ? existingListing.about.steps.map((s) => ({ ...s }))
       : DEFAULT_STEPS.map((s) => ({ ...s }))
   );
   const [included, setIncluded] = useState<string[]>(() =>
-    existingWorkshop?.about.included?.length
-      ? [...existingWorkshop.about.included]
+    existingListing?.about.included?.length
+      ? [...existingListing.about.included]
       : [...DEFAULT_INCLUDED]
   );
   const [takeHome, setTakeHome] = useState(
-    existingWorkshop?.about.takeHome ??
+    existingListing?.about.takeHome ??
       'Your finished piece & printed studio guide'
   );
   const [goodToKnow, setGoodToKnow] = useState<string[]>(() =>
-    existingWorkshop?.about.goodToKnow?.length
-      ? [...existingWorkshop.about.goodToKnow]
+    existingListing?.about.goodToKnow?.length
+      ? [...existingListing.about.goodToKnow]
       : [...DEFAULT_GOOD_TO_KNOW]
   );
 
@@ -375,25 +375,25 @@ export default function HostWorkshopFormPage() {
   const customCategoryInputRef = useRef<HTMLInputElement>(null);
   const shouldFocusCustomCategoryRef = useRef(false);
 
-  const bookedCountsBySlot = useMemo(() => {
+  const bookedCountsBySessionTime = useMemo(() => {
     const map: Record<string, number> = {};
-    for (const s of existingWorkshop?.sessions ?? []) {
+    for (const s of existingListing?.sessions ?? []) {
       if (s.status === 'cancelled') continue;
       if (s.bookedSeats > 0) {
         map[`${s.dateIso}|${s.startTime}`] = s.bookedSeats;
       }
     }
     return map;
-  }, [existingWorkshop?.sessions]);
+  }, [existingListing?.sessions]);
 
   const maxBookedSeats = useMemo(() => {
     let max = 0;
-    for (const s of existingWorkshop?.sessions ?? []) {
+    for (const s of existingListing?.sessions ?? []) {
       if (s.status === 'cancelled') continue;
       if (s.bookedSeats > max) max = s.bookedSeats;
     }
     return max;
-  }, [existingWorkshop?.sessions]);
+  }, [existingListing?.sessions]);
 
   useEffect(() => {
     if (category === 'Other' && shouldFocusCustomCategoryRef.current) {
@@ -412,59 +412,59 @@ export default function HostWorkshopFormPage() {
   }, [isEditMode, activeStudio]);
 
   useEffect(() => {
-    if (isEditMode && existingWorkshop) {
-      setImages(existingWorkshop.images.slice(0, 3));
-      setTitle(existingWorkshop.title);
-      setCategory(existingWorkshop.category);
+    if (isEditMode && existingListing) {
+      setImages(existingListing.images.slice(0, 3));
+      setTitle(existingListing.title);
+      setCategory(existingListing.category);
       setCustomCategoryLabel(
-        existingWorkshop.category === 'Other'
-          ? (existingWorkshop.customCategoryLabel ?? '')
+        existingListing.category === 'Other'
+          ? (existingListing.customCategoryLabel ?? '')
           : ''
       );
-      setHostName(existingWorkshop.hostName);
-      setHostBio(existingWorkshop.hostBio ?? '');
-      setTagline(existingWorkshop.tagline);
-      setLevel(existingWorkshop.level ?? 'Beginner friendly');
+      setHostName(existingListing.hostName);
+      setHostBio(existingListing.hostBio ?? '');
+      setTagline(existingListing.tagline);
+      setLevel(existingListing.level ?? 'Beginner friendly');
       const matchedPreset = findPresetNeighborhood(
-        existingWorkshop.neighborhood
+        existingListing.neighborhood
       );
       const nextIsOther = !matchedPreset;
       setNeighborhood(
-        matchedPreset ? matchedPreset.name : existingWorkshop.neighborhood
+        matchedPreset ? matchedPreset.name : existingListing.neighborhood
       );
       setIsOtherNeighborhood(nextIsOther);
-      setCustomNeighborhood(nextIsOther ? existingWorkshop.neighborhood : '');
-      setMeetingPoint(existingWorkshop.meetingPoint);
-      setMeetingNote(existingWorkshop.meetingNote ?? '');
-      setPriceStr(String(existingWorkshop.price));
-      setYouthAllowed(existingWorkshop.youthAllowed);
-      setDurationHours(existingWorkshop.durationHours);
-      setMaxGroupSize(existingWorkshop.maxGroupSize);
-      setCancellationPolicy(resolveInitialCancellationPolicy(existingWorkshop));
-      setSlots(extractEditableSlots(existingWorkshop));
+      setCustomNeighborhood(nextIsOther ? existingListing.neighborhood : '');
+      setMeetingPoint(existingListing.meetingPoint);
+      setMeetingNote(existingListing.meetingNote ?? '');
+      setPriceStr(String(existingListing.price));
+      setYouthAllowed(existingListing.youthAllowed);
+      setDurationHours(existingListing.durationHours);
+      setMaxGroupSize(existingListing.maxGroupSize);
+      setCancellationPolicy(resolveInitialCancellationPolicy(existingListing));
+      setSessionTimes(extractEditableSessionTimes(existingListing));
       setPromptPayQr(
-        existingWorkshop.promptPayQr ? { ...existingWorkshop.promptPayQr } : null
+        existingListing.promptPayQr ? { ...existingListing.promptPayQr } : null
       );
       setSteps(
-        existingWorkshop.about.steps?.length
-          ? existingWorkshop.about.steps.map((s) => ({ ...s }))
+        existingListing.about.steps?.length
+          ? existingListing.about.steps.map((s) => ({ ...s }))
           : DEFAULT_STEPS.map((s) => ({ ...s }))
       );
       setIncluded(
-        existingWorkshop.about.included?.length
-          ? [...existingWorkshop.about.included]
+        existingListing.about.included?.length
+          ? [...existingListing.about.included]
           : [...DEFAULT_INCLUDED]
       );
-      setTakeHome(existingWorkshop.about.takeHome ?? '');
+      setTakeHome(existingListing.about.takeHome ?? '');
       setGoodToKnow(
-        existingWorkshop.about.goodToKnow?.length
-          ? [...existingWorkshop.about.goodToKnow]
+        existingListing.about.goodToKnow?.length
+          ? [...existingListing.about.goodToKnow]
           : [...DEFAULT_GOOD_TO_KNOW]
       );
       setErrors({});
       setSubmitError(null);
     }
-  }, [isEditMode, existingWorkshop]);
+  }, [isEditMode, existingListing]);
 
   if (loadingInitial) {
     return (
@@ -477,7 +477,7 @@ export default function HostWorkshopFormPage() {
     );
   }
 
-  if (isEditMode && (!existingWorkshop || !existingWorkshop.isHostCreated)) {
+  if (isEditMode && (!existingListing || !existingListing.isHostCreated)) {
     return (
       <div className="flex flex-1 flex-col items-center justify-center px-8 text-center">
         <div className="flex h-16 w-16 items-center justify-center rounded-3xl bg-secondary text-foreground">
@@ -507,11 +507,11 @@ export default function HostWorkshopFormPage() {
   const isPaidListing = isPriceValid && Math.round(parsedPrice) > 0;
   const youthPreviewPrice = isPaidListing ? Math.round(parsedPrice / 2) : 0;
 
-  const hasValidSlot = Object.values(slots).some(
+  const hasValidSessionTime = Object.values(sessionTimes).some(
     (times) => Array.isArray(times) && times.length > 0
   );
 
-  const validate = (targetStatus: WorkshopStatus): FormErrors => {
+  const validate = (targetStatus: ListingStatus): FormErrors => {
     const next: FormErrors = {};
     if (images.length === 0) {
       next.images = 'Add at least 1 cover photo.';
@@ -534,7 +534,7 @@ export default function HostWorkshopFormPage() {
     if (!isPriceValid) {
       next.price = 'Enter ฿0 for a free workshop or a valid THB price.';
     }
-    if (!hasValidSlot) {
+    if (!hasValidSessionTime) {
       next.slots = 'Add at least 1 date with 1 start time.';
     }
     if (
@@ -567,7 +567,7 @@ export default function HostWorkshopFormPage() {
     }
   };
 
-  const handleSubmit = async (targetStatus: WorkshopStatus) => {
+  const handleSubmit = async (targetStatus: ListingStatus) => {
     setSubmitError(null);
     const nextErrors = validate(targetStatus);
     setErrors(nextErrors);
@@ -584,9 +584,9 @@ export default function HostWorkshopFormPage() {
     const resolvedMapPos = getNeighborhoodMapPos(
       cleanNeighborhood,
       isEditMode &&
-        existingWorkshop?.mapPos &&
+        existingListing?.mapPos &&
         !isPresetNeighborhood(cleanNeighborhood)
-        ? existingWorkshop.mapPos
+        ? existingListing.mapPos
         : { x: 50, y: 50 }
     );
 
@@ -640,12 +640,12 @@ export default function HostWorkshopFormPage() {
           about: cleanAbout,
           promptPayQr: promptPayQr?.qrImageUrl ? promptPayQr : null,
           status: targetStatus,
-          slots,
+          slots: sessionTimes,
         };
 
         const result =
-          isEditMode && existingWorkshop?.id
-            ? await updateListingWithSessions(existingWorkshop.id, dbInput)
+          isEditMode && existingListing?.id
+            ? await updateListingWithSessions(existingListing.id, dbInput)
             : await createListingWithSessions(dbInput);
 
         if (result.error || !result.listing) {
@@ -671,7 +671,7 @@ export default function HostWorkshopFormPage() {
     }
 
     // Local demo fallback when Supabase is not configured
-    const payload: CreateHostWorkshopInput = {
+    const payload: CreateHostListingInput = {
       title: title.trim(),
       category,
       customCategoryLabel: cleanCustomCategoryLabel,
@@ -689,7 +689,7 @@ export default function HostWorkshopFormPage() {
       maxGroupSize,
       mapPos: resolvedMapPos,
       images,
-      slots,
+      slots: sessionTimes,
       about: cleanAbout,
       cancellationPolicy: formatCancellationPolicyLabel(cancellationPolicy),
       status: targetStatus,
@@ -697,9 +697,9 @@ export default function HostWorkshopFormPage() {
     };
 
     if (isEditMode && slug) {
-      updateHostWorkshop(slug, payload);
+      updateHostListing(slug, payload);
     } else {
-      createHostWorkshop(payload);
+      createHostListing(payload);
     }
 
     navigate('/host');
@@ -767,14 +767,14 @@ export default function HostWorkshopFormPage() {
         <span
           className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${
             isEditMode
-              ? existingWorkshop?.status === 'paused'
+              ? existingListing?.status === 'paused'
                 ? 'bg-slate-100 text-slate-600'
                 : 'bg-brand/20 text-brand-foreground'
               : 'bg-secondary text-muted-foreground'
           }`}
         >
           {isEditMode
-            ? existingWorkshop?.status === 'paused'
+            ? existingListing?.status === 'paused'
               ? 'Paused'
               : 'Live'
             : 'Draft'}
@@ -1328,11 +1328,11 @@ export default function HostWorkshopFormPage() {
           <h2 className="gs-title text-[24px] text-foreground">
             Schedule &amp; sessions
           </h2>
-          <SlotBuilder
-            slots={slots}
-            bookedCountsBySlot={bookedCountsBySlot}
+          <SessionBuilder
+            sessionTimes={sessionTimes}
+            bookedCountsBySessionTime={bookedCountsBySessionTime}
             onChange={(next) => {
-              setSlots(next);
+              setSessionTimes(next);
               const valid = Object.values(next).some((t) => t.length > 0);
               if (valid && errors.slots) {
                 setErrors((prev) => {
@@ -1603,7 +1603,7 @@ export default function HostWorkshopFormPage() {
         )}
 
         <div className="flex items-center gap-2.5">
-          {isEditMode && existingWorkshop?.status !== 'paused' ? (
+          {isEditMode && existingListing?.status !== 'paused' ? (
             <>
               <button
                 type="button"

@@ -11,39 +11,39 @@ import {
   Star,
   Users,
 } from 'lucide-react';
-import { formatDateShort, formatPrice } from '../data/activities';
+import { formatDateShort, formatPrice } from '../data/listings';
 import { isSupabaseConfigured } from '../lib/supabase';
 import { fetchPublishedListingBySlug } from '../services/listingsService';
 import {
   fetchListingReviews,
   getReviewEligibility,
   submitListingReview,
-  toActivityReview,
+  toListingReview,
 } from '../services/reviewsService';
 import { useAppStore } from '../store/AppStoreContext';
 import { useAuth } from '../store/AuthContext';
-import { PhotoCarousel } from '../components/activity/PhotoCarousel';
-import { AboutActivitySheet } from '../components/activity/AboutActivitySheet';
-import { ReviewsList } from '../components/activity/ReviewsList';
+import { PhotoCarousel } from '../components/listing/PhotoCarousel';
+import { AboutListingSheet } from '../components/listing/AboutListingSheet';
+import { ReviewsList } from '../components/listing/ReviewsList';
 import {
   CategoryIcon,
-  getActivityCategoryLabel,
+  getListingCategoryLabel,
 } from '../components/CategoryIcon';
-import type { ActivityReview, Listing } from '../types';
+import type { ListingReview, Listing } from '../types';
 import {
-  createActivityNavState,
-  getActivityOrigin,
+  createListingNavState,
+  getListingOrigin,
   getListingPath,
 } from '../utils/navigation';
 
 type DetailTab = 'detail' | 'review';
 
-export default function ActivityDetailPage() {
+export default function ListingDetailPage() {
   const { slug } = useParams<{ slug: string }>();
   const location = useLocation();
   const navigate = useNavigate();
   const {
-    getActivity,
+    getListing,
     listingsLoading,
     refreshPublicListings,
     isSaved,
@@ -51,7 +51,7 @@ export default function ActivityDetailPage() {
     showToast,
   } = useAppStore();
   const { user } = useAuth();
-  const origin = getActivityOrigin(location.state);
+  const origin = getListingOrigin(location.state);
 
   const [activeTab, setActiveTab] = useState<DetailTab>(() => {
     const params = new URLSearchParams(location.search);
@@ -60,7 +60,7 @@ export default function ActivityDetailPage() {
   const [aboutOpen, setAboutOpen] = useState(false);
   const [directListing, setDirectListing] = useState<Listing | null>(null);
   const [directLoading, setDirectLoading] = useState(false);
-  const [liveReviews, setLiveReviews] = useState<ActivityReview[]>([]);
+  const [liveReviews, setLiveReviews] = useState<ListingReview[]>([]);
   const [reviewsLoading, setReviewsLoading] = useState(false);
   const [canSubmitReview, setCanSubmitReview] = useState(false);
   const [hasReviewed, setHasReviewed] = useState(false);
@@ -70,10 +70,10 @@ export default function ActivityDetailPage() {
     reviewCount: number;
   } | null>(null);
 
-  const cachedActivity = getActivity(slug);
-  const activity = cachedActivity ?? directListing ?? undefined;
-  const activityId = activity?.id;
-  const activitySlug = activity?.slug;
+  const cachedListing = getListing(slug);
+  const listing = cachedListing ?? directListing ?? undefined;
+  const listingId = listing?.id;
+  const listingSlug = listing?.slug;
 
   useEffect(() => {
     const params = new URLSearchParams(location.search);
@@ -83,7 +83,7 @@ export default function ActivityDetailPage() {
   }, [location.search]);
 
   useEffect(() => {
-    if (!isSupabaseConfigured || !slug || cachedActivity) {
+    if (!isSupabaseConfigured || !slug || cachedListing) {
       setDirectListing(null);
       setDirectLoading(false);
       return;
@@ -92,19 +92,19 @@ export default function ActivityDetailPage() {
     let cancelled = false;
     setDirectLoading(true);
 
-    void fetchPublishedListingBySlug(slug).then(({ listing }) => {
+    void fetchPublishedListingBySlug(slug).then(({ listing: fetchedListing }) => {
       if (cancelled) return;
-      setDirectListing(listing);
+      setDirectListing(fetchedListing);
       setDirectLoading(false);
     });
 
     return () => {
       cancelled = true;
     };
-  }, [slug, cachedActivity]);
+  }, [slug, cachedListing]);
 
   useEffect(() => {
-    if (!isSupabaseConfigured || !activityId) {
+    if (!isSupabaseConfigured || !listingId) {
       setLiveReviews([]);
       setReviewsLoading(false);
       return;
@@ -113,19 +113,19 @@ export default function ActivityDetailPage() {
     let cancelled = false;
     setReviewsLoading(true);
 
-    void fetchListingReviews(activityId).then(({ reviews }) => {
+    void fetchListingReviews(listingId).then(({ reviews }) => {
       if (cancelled) return;
-      setLiveReviews(reviews.map(toActivityReview));
+      setLiveReviews(reviews.map(toListingReview));
       setReviewsLoading(false);
     });
 
     return () => {
       cancelled = true;
     };
-  }, [activityId]);
+  }, [listingId]);
 
   useEffect(() => {
-    if (!isSupabaseConfigured || !activityId || !user?.id) {
+    if (!isSupabaseConfigured || !listingId || !user?.id) {
       setCanSubmitReview(false);
       setHasReviewed(false);
       return;
@@ -133,7 +133,7 @@ export default function ActivityDetailPage() {
 
     let cancelled = false;
 
-    void getReviewEligibility(activityId).then(({ eligibility }) => {
+    void getReviewEligibility(listingId).then(({ eligibility }) => {
       if (cancelled) return;
       setCanSubmitReview(eligibility.canSubmit);
       setHasReviewed(eligibility.hasReviewed);
@@ -142,19 +142,19 @@ export default function ActivityDetailPage() {
     return () => {
       cancelled = true;
     };
-  }, [activityId, user?.id]);
+  }, [listingId, user?.id]);
 
   const handleSubmitReview = useCallback(
     async (
       rating: number,
       comment: string
     ): Promise<{ error: string | null }> => {
-      if (!isSupabaseConfigured || !activityId || !activitySlug) {
+      if (!isSupabaseConfigured || !listingId || !listingSlug) {
         return { error: 'Reviews are not available right now.' };
       }
 
       const { review, error } = await submitListingReview(
-        activityId,
+        listingId,
         rating,
         comment
       );
@@ -169,23 +169,23 @@ export default function ActivityDetailPage() {
       setHasReviewed(true);
 
       const [reviewsRes, listingRes] = await Promise.all([
-        fetchListingReviews(activityId),
-        fetchPublishedListingBySlug(activitySlug),
+        fetchListingReviews(listingId),
+        fetchPublishedListingBySlug(listingSlug),
       ]);
 
       if (!reviewsRes.error) {
-        setLiveReviews(reviewsRes.reviews.map(toActivityReview));
+        setLiveReviews(reviewsRes.reviews.map(toListingReview));
       } else {
-        setLiveReviews((prev) => [toActivityReview(review), ...prev]);
+        setLiveReviews((prev) => [toListingReview(review), ...prev]);
       }
 
       if (listingRes.listing) {
         setRatingOverride({
-          listingId: activityId,
+          listingId,
           rating: listingRes.listing.rating,
           reviewCount: listingRes.listing.reviewCount,
         });
-        if (!cachedActivity) {
+        if (!cachedListing) {
           setDirectListing(listingRes.listing);
         }
       } else if (!reviewsRes.error && reviewsRes.reviews.length > 0) {
@@ -194,7 +194,7 @@ export default function ActivityDetailPage() {
           reviewsRes.reviews.reduce((sum, item) => sum + item.rating, 0) /
           count;
         setRatingOverride({
-          listingId: activityId,
+          listingId,
           rating: Number(avg.toFixed(2)),
           reviewCount: count,
         });
@@ -205,15 +205,15 @@ export default function ActivityDetailPage() {
       return { error: null };
     },
     [
-      activityId,
-      activitySlug,
-      cachedActivity,
+      listingId,
+      listingSlug,
+      cachedListing,
       refreshPublicListings,
       showToast,
     ]
   );
 
-  if (!activity && (listingsLoading || directLoading)) {
+  if (!listing && (listingsLoading || directLoading)) {
     return (
       <div className="flex min-h-0 flex-1 flex-col bg-background">
         <div className="aspect-[4/3] w-full animate-pulse bg-border/60" />
@@ -230,7 +230,7 @@ export default function ActivityDetailPage() {
     );
   }
 
-  if (!activity) {
+  if (!listing) {
     return (
       <div className="flex flex-1 flex-col items-center justify-center px-8 text-center">
         <div className="flex h-16 w-16 items-center justify-center rounded-full bg-secondary text-foreground">
@@ -253,20 +253,20 @@ export default function ActivityDetailPage() {
     );
   }
 
-  const saved = isSaved(activity.slug);
-  const upcomingSessions = activity.sessions ?? [];
-  const bookPath = getListingPath(activity.slug, 'book');
+  const saved = isSaved(listing.slug);
+  const upcomingSessions = listing.sessions ?? [];
+  const bookPath = getListingPath(listing.slug, 'book');
   const displayedRating =
-    ratingOverride && ratingOverride.listingId === activity.id
+    ratingOverride && ratingOverride.listingId === listing.id
       ? ratingOverride.rating
-      : activity.rating;
+      : listing.rating;
   const displayedReviewCount =
-    ratingOverride && ratingOverride.listingId === activity.id
+    ratingOverride && ratingOverride.listingId === listing.id
       ? ratingOverride.reviewCount
-      : activity.reviewCount;
+      : listing.reviewCount;
   const displayedReviews = isSupabaseConfigured
     ? liveReviews
-    : activity.reviews;
+    : listing.reviews;
 
   const handleBack = () => {
     navigate(origin, { replace: true });
@@ -274,7 +274,7 @@ export default function ActivityDetailPage() {
 
   const handleToggleSave = () => {
     const willSave = !saved;
-    toggleSave(activity.slug);
+    toggleSave(listing.slug);
     showToast(willSave ? 'Saved to your favorites' : 'Removed from saved');
   };
 
@@ -294,8 +294,8 @@ export default function ActivityDetailPage() {
     <div className="flex min-h-0 flex-1 flex-col bg-background">
       <div className="flex-1 overflow-y-auto">
         <PhotoCarousel
-          images={activity.images}
-          title={activity.title}
+          images={listing.images}
+          title={listing.title}
           isSaved={saved}
           onBack={handleBack}
           onToggleSave={handleToggleSave}
@@ -338,8 +338,8 @@ export default function ActivityDetailPage() {
             </div>
 
             <span className="inline-flex items-center gap-1.5 rounded-full bg-secondary px-3 py-1.5 text-xs font-semibold text-foreground">
-              <CategoryIcon category={activity.category} size={13} />
-              {getActivityCategoryLabel(activity)}
+              <CategoryIcon category={listing.category} size={13} />
+              {getListingCategoryLabel(listing)}
             </span>
           </div>
 
@@ -348,7 +348,7 @@ export default function ActivityDetailPage() {
               <div className="flex items-start justify-between gap-4">
                 <div className="min-w-0 flex-1">
                   <h1 className="gs-title text-[30px] leading-[1.06] text-foreground">
-                    {activity.title}
+                    {listing.title}
                   </h1>
                   <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] font-medium text-muted-foreground">
                     <span className="inline-flex items-center gap-1 font-bold text-foreground">
@@ -362,17 +362,17 @@ export default function ActivityDetailPage() {
                         : 'New'}
                     </span>
                     <span aria-hidden="true">·</span>
-                    <span>{activity.neighborhood}</span>
+                    <span>{listing.neighborhood}</span>
                     <span aria-hidden="true">·</span>
-                    <span>{activity.durationLabel}</span>
+                    <span>{listing.durationLabel}</span>
                     <span aria-hidden="true">·</span>
-                    <span>{activity.level ?? 'All levels'}</span>
+                    <span>{listing.level ?? 'All levels'}</span>
                   </div>
                 </div>
 
                 <div className="shrink-0 text-right">
                   <p className="text-[22px] font-bold leading-tight text-foreground">
-                    {formatPrice(activity.price)}
+                    {formatPrice(listing.price)}
                   </p>
                   <p className="text-xs font-medium text-muted-foreground">
                     per person
@@ -381,7 +381,7 @@ export default function ActivityDetailPage() {
               </div>
 
               <p className="text-[15px] leading-relaxed text-foreground/85">
-                {activity.tagline}
+                {listing.tagline}
               </p>
 
               <div className="grid grid-cols-3 gap-2.5">
@@ -391,7 +391,7 @@ export default function ActivityDetailPage() {
                     <span>Meet at</span>
                   </div>
                   <p className="mt-1.5 line-clamp-2 text-[13px] font-semibold leading-snug text-foreground">
-                    {activity.meetingPoint}
+                    {listing.meetingPoint}
                   </p>
                 </div>
 
@@ -401,10 +401,10 @@ export default function ActivityDetailPage() {
                     <span>Duration</span>
                   </div>
                   <p className="mt-1.5 text-[13px] font-semibold leading-snug text-foreground">
-                    {activity.durationLabel}
+                    {listing.durationLabel}
                   </p>
                   <p className="mt-0.5 text-[11px] text-muted-foreground">
-                    {activity.timeOfDay}
+                    {listing.timeOfDay}
                   </p>
                 </div>
 
@@ -414,7 +414,7 @@ export default function ActivityDetailPage() {
                     <span>Group</span>
                   </div>
                   <p className="mt-1.5 text-[13px] font-semibold leading-snug text-foreground">
-                    {activity.groupSizeLabel}
+                    {listing.groupSizeLabel}
                   </p>
                   <p className="mt-0.5 text-[11px] text-muted-foreground">
                     Small group
@@ -473,7 +473,7 @@ export default function ActivityDetailPage() {
                         <Link
                           key={session.id}
                           to={sessionBookUrl}
-                          state={createActivityNavState(origin)}
+                          state={createListingNavState(origin)}
                           className="flex items-center justify-between gap-3 rounded-xl border border-border bg-white px-3.5 py-2.5 transition hover:border-[var(--ink)]/40 active:scale-[0.99]"
                         >
                           <div>
@@ -562,7 +562,7 @@ export default function ActivityDetailPage() {
                     Cancellation policy
                   </p>
                   <p className="mt-0.5 text-[13px] leading-relaxed text-muted-foreground">
-                    {activity.cancellationPolicy}
+                    {listing.cancellationPolicy}
                   </p>
                 </div>
               </div>
@@ -572,7 +572,7 @@ export default function ActivityDetailPage() {
                   <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">
                     Hosted by
                   </p>
-                  {activity.studioId && (
+                  {listing.studioId && (
                     <span className="inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-0.5 text-[11px] font-bold text-foreground shadow-2xs">
                       <BadgeCheck
                         size={13}
@@ -584,10 +584,10 @@ export default function ActivityDetailPage() {
                   )}
                 </div>
                 <p className="mt-1 text-[15px] font-bold text-foreground">
-                  {activity.hostName}
+                  {listing.hostName}
                 </p>
                 <p className="mt-1 text-[13px] leading-relaxed text-muted-foreground">
-                  {activity.hostBio}
+                  {listing.hostBio}
                 </p>
               </div>
             </div>
@@ -613,7 +613,7 @@ export default function ActivityDetailPage() {
         <div className="flex items-center gap-4">
           <div className="shrink-0">
             <p className="text-[20px] font-bold leading-tight text-foreground">
-              {formatPrice(activity.price)}
+              {formatPrice(listing.price)}
             </p>
             <p className="text-xs font-medium text-muted-foreground">
               per person
@@ -621,7 +621,7 @@ export default function ActivityDetailPage() {
           </div>
           <Link
             to={bookPath}
-            state={createActivityNavState(origin)}
+            state={createListingNavState(origin)}
             className="gs-btn flex-1 bg-brand px-6 text-brand-foreground shadow-sm hover:brightness-[0.98]"
           >
             BOOK NOW
@@ -629,9 +629,9 @@ export default function ActivityDetailPage() {
         </div>
       </div>
 
-      <AboutActivitySheet
+      <AboutListingSheet
         open={aboutOpen}
-        activity={activity}
+        listing={listing}
         onClose={() => setAboutOpen(false)}
       />
     </div>

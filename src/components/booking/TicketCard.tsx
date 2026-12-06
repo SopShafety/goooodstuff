@@ -14,8 +14,8 @@ import type { Booking } from '../../types';
 import {
   formatDateShort,
   formatPrice,
-} from '../../data/activities';
-import { getActivityCategoryLabel } from '../CategoryIcon';
+} from '../../data/listings';
+import { getListingCategoryLabel } from '../CategoryIcon';
 import {
   formatBookingPaymentLabel,
   getBookingStatusDisplay,
@@ -187,7 +187,7 @@ export function TicketCard({ booking }: TicketCardProps) {
             />
             <div className="min-w-0 flex-1">
               <p className="text-[11px] font-bold uppercase tracking-[0.1em] text-ink/65">
-                {getActivityCategoryLabel(booking)} · {booking.neighborhood}
+                {getListingCategoryLabel(booking)} · {booking.neighborhood}
               </p>
               <h2 className="gs-title mt-0.5 text-[25px] leading-[1.05] text-ink">
                 {booking.activityTitle}

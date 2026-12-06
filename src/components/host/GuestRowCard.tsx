@@ -17,7 +17,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import type { Booking } from '../../types';
-import { formatDateShort, formatPrice } from '../../data/activities';
+import { formatDateShort, formatPrice } from '../../data/listings';
 import { isLiveBooking } from '../../services/bookingsService';
 import type { HostGuestBooking } from '../../services/hostGuestsService';
 

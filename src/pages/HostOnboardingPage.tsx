@@ -18,8 +18,8 @@ import {
   useAppStore,
 } from '../store/AppStoreContext';
 import { useAuth } from '../store/AuthContext';
-import { ALL_CATEGORIES } from '../data/activities';
-import type { ActivityCategory } from '../types';
+import { ALL_CATEGORIES } from '../data/listings';
+import type { ListingCategory } from '../types';
 import type { StudioVerificationStatus } from '../lib/supabase';
 import { submitHostApplication } from '../services/studioService';
 import { AccountStep } from '../components/onboarding/AccountStep';
@@ -32,7 +32,7 @@ type HostStep = 1 | 2 | 3 | 4;
 
 type SummaryPill =
   | { kind: 'area'; label: string }
-  | { kind: 'interest'; label: ActivityCategory }
+  | { kind: 'interest'; label: ListingCategory }
   | { kind: 'custom'; label: string };
 
 function validateEmailAddress(value: string): string | null {
@@ -101,7 +101,7 @@ export function HostOnboardingPage() {
   const [primaryArea, setPrimaryArea] = useState('Ari');
   const [hostBio, setHostBio] = useState('');
   const [teachingCategories, setTeachingCategories] = useState<
-    ActivityCategory[]
+    ListingCategory[]
   >([]);
   const [otherCategorySelected, setOtherCategorySelected] = useState(false);
   const [customCategoryText, setCustomCategoryText] = useState('');
@@ -144,7 +144,7 @@ export function HostOnboardingPage() {
     }
     const valid = new Set<string>(ALL_CATEGORIES);
     const dbCategories = (dbStudio.teaching_categories ?? []).filter(
-      (cat): cat is ActivityCategory => valid.has(cat)
+      (cat): cat is ListingCategory => valid.has(cat)
     );
     if (dbCategories.length > 0) {
       setTeachingCategories(dbCategories);
@@ -174,7 +174,7 @@ export function HostOnboardingPage() {
     }
   };
 
-  const handleToggleCategory = (category: ActivityCategory) => {
+  const handleToggleCategory = (category: ListingCategory) => {
     setTeachingCategories((prev) =>
       prev.includes(category)
         ? prev.filter((item) => item !== category)

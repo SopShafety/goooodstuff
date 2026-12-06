@@ -1,8 +1,10 @@
 import type { PaymentMethod } from '../types';
 
 // Saved bookings can hold the legacy 'apple-pay' or 'paypal' values
-export function normalizePaymentMethod(raw: unknown): PaymentMethod {
-  if (raw === 'card') return 'card';
+export function normalizePaymentMethod(
+  raw: unknown
+): PaymentMethod | 'card' {
+  if (raw === 'card' || raw === 'free' || raw === 'walk_in') return raw;
   return 'promptpay';
 }
 
@@ -14,6 +16,10 @@ export function formatPaymentMethodLabel(
   switch (paymentMethod) {
     case 'promptpay':
       return 'PromptPay';
+    case 'free':
+      return 'Free booking';
+    case 'walk_in':
+      return 'Walk-in Guest';
     case 'card': {
       const digits = cardLast4?.replace(/\D/g, '').slice(-4);
       return digits ? `Card •••• ${digits}` : 'Card';

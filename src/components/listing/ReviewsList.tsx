@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { CheckCircle2, MessageSquare, Star } from 'lucide-react';
-import type { ActivityReview } from '../../types';
+import type { ListingReview } from '../../types/index';
 
 const RATING_LABELS: Record<number, string> = {
   1: 'Needs work',
@@ -13,7 +13,7 @@ const RATING_LABELS: Record<number, string> = {
 interface ReviewsListProps {
   rating: number;
   reviewCount: number;
-  reviews: ActivityReview[];
+  reviews: ListingReview[];
   loading?: boolean;
   canSubmitReview?: boolean;
   hasReviewed?: boolean;

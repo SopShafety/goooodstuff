@@ -19,9 +19,9 @@ import {
 } from 'lucide-react';
 import { useAppStore } from '../store/AppStoreContext';
 import { useAuth } from '../store/AuthContext';
-import { formatDateShort, formatPrice } from '../data/activities';
+import { formatDateShort, formatPrice } from '../data/listings';
 import { NavDrawer } from '../components/NavDrawer';
-import { CategoryIcon, getActivityCategoryLabel } from '../components/CategoryIcon';
+import { CategoryIcon, getListingCategoryLabel } from '../components/CategoryIcon';
 import { CancelBookingModal } from '../components/booking/CancelBookingModal';
 import {
   fetchMyBookings,
@@ -34,10 +34,10 @@ import {
   getGuestCancellationEligibility,
   guestCancelBooking,
 } from '../services/cancellationService';
-import type { Booking, BookingStatus } from '../types';
-import { createActivityNavState } from '../utils/navigation';
+import type { Booking, BookingTab } from '../types';
+import { createListingNavState } from '../utils/navigation';
 
-const TABS: Array<{ id: BookingStatus; label: string }> = [
+const TABS: Array<{ id: BookingTab; label: string }> = [
   { id: 'upcoming', label: 'Upcoming' },
   { id: 'completed', label: 'Completed' },
   { id: 'cancelled', label: 'Cancelled' },
@@ -123,7 +123,7 @@ export default function BookingsPage() {
   const [loadingLive, setLoadingLive] = useState<boolean>(isSupabaseConfigured);
   const [loadError, setLoadError] = useState<string | null>(null);
 
-  const [activeTab, setActiveTab] = useState<BookingStatus>('upcoming');
+  const [activeTab, setActiveTab] = useState<BookingTab>('upcoming');
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [bookingToCancel, setBookingToCancel] = useState<
     Booking | LiveBooking | null
@@ -402,7 +402,7 @@ export default function BookingsPage() {
                   <div className="flex items-start gap-3.5">
                     <Link
                       to={listingHref}
-                      state={createActivityNavState('/bookings')}
+                      state={createListingNavState('/bookings')}
                       className="shrink-0"
                     >
                       <img
@@ -416,7 +416,7 @@ export default function BookingsPage() {
                       <div className="flex flex-wrap items-center justify-between gap-1.5">
                         <span className="inline-flex items-center gap-1 rounded-full bg-secondary px-2.5 py-0.5 text-[11px] font-semibold text-foreground">
                           <CategoryIcon category={booking.category} size={11} />
-                          {getActivityCategoryLabel(booking)}
+                          {getListingCategoryLabel(booking)}
                         </span>
                         <span className="rounded-full bg-secondary px-2.5 py-0.5 font-mono text-[11px] font-bold text-foreground">
                           {booking.ticketCode}
@@ -425,7 +425,7 @@ export default function BookingsPage() {
 
                       <Link
                         to={listingHref}
-                        state={createActivityNavState('/bookings')}
+                        state={createListingNavState('/bookings')}
                         className="mt-1.5 block transition hover:opacity-80"
                       >
                         <h2 className="gs-title text-[22px] leading-[1.08] text-foreground">
@@ -595,7 +595,7 @@ export default function BookingsPage() {
                         {booking.activitySlug && (
                           <Link
                             to={`/listings/${booking.activitySlug}/book`}
-                            state={createActivityNavState('/bookings')}
+                            state={createListingNavState('/bookings')}
                             className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-2xl bg-ink px-3.5 py-2.5 text-[13px] font-bold text-ink-foreground transition hover:opacity-90 active:scale-[0.98]"
                           >
                             <RotateCcw size={14} aria-hidden="true" />
@@ -606,7 +606,7 @@ export default function BookingsPage() {
                       {booking.activitySlug && (
                         <Link
                           to={`/listings/${booking.activitySlug}`}
-                          state={createActivityNavState('/bookings')}
+                          state={createListingNavState('/bookings')}
                           className="inline-flex w-full items-center justify-center gap-1.5 rounded-2xl bg-brand/20 px-3.5 py-2 text-[12px] font-bold text-brand-foreground transition hover:bg-brand/30 active:scale-[0.98]"
                         >
                           <Star size={13} aria-hidden="true" />
@@ -631,7 +631,7 @@ export default function BookingsPage() {
                       {booking.activitySlug && (
                         <Link
                           to={`/listings/${booking.activitySlug}/book`}
-                          state={createActivityNavState('/bookings')}
+                          state={createListingNavState('/bookings')}
                           className={`inline-flex items-center justify-center gap-1.5 rounded-2xl px-4 py-2.5 text-[13px] font-bold transition active:scale-[0.98] ${
                             live?.dbStatus === 'rejected'
                               ? 'flex-1 bg-brand text-brand-foreground shadow-2xs hover:brightness-[0.97]'

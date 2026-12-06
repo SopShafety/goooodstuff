@@ -34,22 +34,22 @@ import {
   fetchHostStudioBookingSummaries,
   type HostListingBookingSummary,
 } from '../../services/hostGuestsService';
-import { formatPrice } from '../../data/activities';
+import { formatPrice } from '../../data/listings';
 import { NavDrawer } from '../../components/NavDrawer';
 import {
   CategoryIcon,
-  getActivityCategoryLabel,
+  getListingCategoryLabel,
 } from '../../components/CategoryIcon';
-import { DeleteWorkshopModal } from '../../components/host/DeleteWorkshopModal';
-import { createActivityNavState } from '../../utils/navigation';
-import type { Activity, Listing } from '../../types';
+import { DeleteListingModal } from '../../components/host/DeleteListingModal';
+import { createListingNavState } from '../../utils/navigation';
+import type { Listing } from '../../types';
 
 type StatusFilter = 'all' | 'published' | 'paused';
 
-function getCancellationChipLabel(workshop: Activity): string {
+function getCancellationChipLabel(listing: Listing): string {
   if (
-    workshop.cancellationPolicyCode === 'non_refundable' ||
-    /non-refundable/i.test(workshop.cancellationPolicy)
+    listing.cancellationPolicyCode === 'non_refundable' ||
+    /non-refundable/i.test(listing.cancellationPolicy)
   ) {
     return 'Non-refundable';
   }
@@ -58,10 +58,10 @@ function getCancellationChipLabel(workshop: Activity): string {
 
 export default function HostDashboardPage() {
   const {
-    hostWorkshops: localHostWorkshops,
-    getBookingsForActivity,
-    toggleHostWorkshopStatus: toggleLocalWorkshopStatus,
-    deleteHostWorkshop: deleteLocalWorkshop,
+    hostListings: localHostListings,
+    getBookingsForListing,
+    toggleHostListingStatus: toggleLocalListingStatus,
+    deleteHostListing: deleteLocalListing,
     refreshPublicListings,
     showToast,
   } = useAppStore();
@@ -69,7 +69,7 @@ export default function HostDashboardPage() {
 
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [filter, setFilter] = useState<StatusFilter>('all');
-  const [workshopToDelete, setWorkshopToDelete] = useState<Activity | null>(null);
+  const [listingToDelete, setListingToDelete] = useState<Listing | null>(null);
 
   const [dbListings, setDbListings] = useState<Listing[]>([]);
   const [studio, setStudio] = useState<StudioRow | null>(dbStudio);
@@ -124,31 +124,31 @@ export default function HostDashboardPage() {
     }
   }, [dbStudio, studio]);
 
-  const hostWorkshops = isSupabaseConfigured ? dbListings : localHostWorkshops;
+  const hostListings = isSupabaseConfigured ? dbListings : localHostListings;
 
   const counts = useMemo(() => {
-    const published = hostWorkshops.filter((w) => w.status !== 'paused').length;
-    const paused = hostWorkshops.filter((w) => w.status === 'paused').length;
+    const published = hostListings.filter((w) => w.status !== 'paused').length;
+    const paused = hostListings.filter((w) => w.status === 'paused').length;
     return {
-      all: hostWorkshops.length,
+      all: hostListings.length,
       published,
       paused,
     };
-  }, [hostWorkshops]);
+  }, [hostListings]);
 
-  const filteredWorkshops = useMemo(() => {
-    if (filter === 'all') return hostWorkshops;
+  const filteredListings = useMemo(() => {
+    if (filter === 'all') return hostListings;
     if (filter === 'published') {
-      return hostWorkshops.filter((w) => w.status !== 'paused');
+      return hostListings.filter((w) => w.status !== 'paused');
     }
-    return hostWorkshops.filter((w) => w.status === 'paused');
-  }, [hostWorkshops, filter]);
+    return hostListings.filter((w) => w.status === 'paused');
+  }, [hostListings, filter]);
 
-  const getGuestMetrics = (workshop: Activity) => {
+  const getGuestMetrics = (listing: Listing) => {
     if (isSupabaseConfigured) {
-      const liveSummary = workshop.id ? bookingSummaries[workshop.id] : undefined;
-      const bookedFromSessions = Array.isArray(workshop.sessions)
-        ? workshop.sessions.reduce((sum, s) => sum + (s.bookedSeats || 0), 0)
+      const liveSummary = listing.id ? bookingSummaries[listing.id] : undefined;
+      const bookedFromSessions = Array.isArray(listing.sessions)
+        ? listing.sessions.reduce((sum, s) => sum + (s.bookedSeats || 0), 0)
         : 0;
       return {
         bookedGuests: liveSummary?.bookedSeats ?? bookedFromSessions,
@@ -158,11 +158,11 @@ export default function HostDashboardPage() {
       };
     }
 
-    const activityBookings = getBookingsForActivity(workshop.slug);
+    const listingBookings = getBookingsForListing(listing.slug);
     let bookedGuests = 0;
     let checkedInGuests = 0;
 
-    for (const b of activityBookings) {
+    for (const b of listingBookings) {
       if (b.status === 'cancelled') continue;
       const count = b.adults + b.youths;
       bookedGuests += count;
@@ -179,25 +179,25 @@ export default function HostDashboardPage() {
     };
   };
 
-  const deleteModalGuestCount = workshopToDelete
-    ? getGuestMetrics(workshopToDelete).bookedGuests
+  const deleteModalGuestCount = listingToDelete
+    ? getGuestMetrics(listingToDelete).bookedGuests
     : 0;
 
-  const handleToggleStatus = async (workshop: Activity) => {
+  const handleToggleStatus = async (listing: Listing) => {
     setActionError(null);
     if (!isSupabaseConfigured) {
-      toggleLocalWorkshopStatus(workshop.slug);
+      toggleLocalListingStatus(listing.slug);
       return;
     }
 
-    if (!workshop.id) return;
-    const nextStatus = workshop.status === 'paused' ? 'published' : 'paused';
-    setBusyListingId(workshop.id);
+    if (!listing.id) return;
+    const nextStatus = listing.status === 'paused' ? 'published' : 'paused';
+    setBusyListingId(listing.id);
 
-    const { listing, error } = await toggleListingStatus(workshop.id, nextStatus);
+    const { listing: updated, error } = await toggleListingStatus(listing.id, nextStatus);
     setBusyListingId(null);
 
-    if (error || !listing) {
+    if (error || !updated) {
       const msg = error || 'Unable to update listing status.';
       setActionError(msg);
       showToast(msg);
@@ -205,7 +205,7 @@ export default function HostDashboardPage() {
     }
 
     setDbListings((prev) =>
-      prev.map((item) => (item.id === listing.id ? listing : item))
+      prev.map((item) => (item.id === updated.id ? updated : item))
     );
     await refreshPublicListings();
     showToast(
@@ -218,13 +218,13 @@ export default function HostDashboardPage() {
   const handleConfirmDelete = async (slug: string) => {
     setActionError(null);
     if (!isSupabaseConfigured) {
-      deleteLocalWorkshop(slug);
-      setWorkshopToDelete(null);
+      deleteLocalListing(slug);
+      setListingToDelete(null);
       return;
     }
 
     const target = dbListings.find((w) => w.slug === slug);
-    setWorkshopToDelete(null);
+    setListingToDelete(null);
     if (!target?.id) return;
 
     setBusyListingId(target.id);
@@ -391,7 +391,7 @@ export default function HostDashboardPage() {
             </Link>
           </div>
         </div>
-      ) : hostWorkshops.length === 0 ? (
+      ) : hostListings.length === 0 ? (
         <div className="flex flex-1 flex-col items-center justify-center overflow-y-auto px-5 pb-10 pt-2">
           <div className="w-full rounded-[32px] border border-border bg-secondary/45 px-6 py-9 text-center">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-brand/25 px-3 py-1 text-[11px] font-extrabold uppercase tracking-[0.12em] text-brand-foreground">
@@ -473,7 +473,7 @@ export default function HostDashboardPage() {
           </div>
 
           <div className="flex-1 overflow-y-auto px-5 pb-8 pt-1">
-            {filteredWorkshops.length === 0 ? (
+            {filteredListings.length === 0 ? (
               <div className="mt-6 rounded-3xl border border-dashed border-border bg-secondary/40 px-6 py-10 text-center">
                 <p className="gs-title text-[24px] text-foreground">
                   No {filter} workshops
@@ -493,24 +493,24 @@ export default function HostDashboardPage() {
               </div>
             ) : (
               <div className="space-y-4">
-                {filteredWorkshops.map((workshop) => {
-                  const isPaused = workshop.status === 'paused';
-                  const isFree = workshop.price === 0;
+                {filteredListings.map((listing) => {
+                  const isPaused = listing.status === 'paused';
+                  const isFree = listing.price === 0;
                   const isBusy = Boolean(
-                    workshop.id && busyListingId === workshop.id
+                    listing.id && busyListingId === listing.id
                   );
                   const {
                     bookedGuests,
                     checkedInGuests,
                     pendingSlipsCount,
                     overdueSlipsCount,
-                  } = getGuestMetrics(workshop);
-                  const coverUrl = workshop.images[0]?.url ?? '';
-                  const policyChip = getCancellationChipLabel(workshop);
+                  } = getGuestMetrics(listing);
+                  const coverUrl = listing.images[0]?.url ?? '';
+                  const policyChip = getCancellationChipLabel(listing);
 
                   return (
                     <article
-                      key={workshop.id ?? workshop.slug}
+                      key={listing.id ?? listing.slug}
                       className="rounded-3xl border border-border bg-white p-4 shadow-xs"
                     >
                       <div className="flex items-start gap-3.5">
@@ -518,7 +518,7 @@ export default function HostDashboardPage() {
                           {coverUrl ? (
                             <img
                               src={coverUrl}
-                              alt={workshop.title}
+                              alt={listing.title}
                               className={`h-full w-full object-cover ${
                                 isPaused ? 'opacity-70 grayscale-[25%]' : ''
                               }`}
@@ -526,7 +526,7 @@ export default function HostDashboardPage() {
                           ) : (
                             <div className="flex h-full w-full items-center justify-center text-muted-foreground">
                               <CategoryIcon
-                                category={workshop.category}
+                                category={listing.category}
                                 size={22}
                               />
                             </div>
@@ -537,10 +537,10 @@ export default function HostDashboardPage() {
                           <div className="flex flex-wrap items-center gap-1.5">
                             <span className="inline-flex items-center gap-1 rounded-full bg-secondary px-2 py-0.5 text-[11px] font-bold text-foreground">
                               <CategoryIcon
-                                category={workshop.category}
+                                category={listing.category}
                                 size={11}
                               />
-                              {getActivityCategoryLabel(workshop)}
+                              {getListingCategoryLabel(listing)}
                             </span>
 
                             {isPaused ? (
@@ -565,7 +565,7 @@ export default function HostDashboardPage() {
                               {policyChip}
                             </span>
 
-                            {Boolean(workshop.promptPayQr?.qrImageUrl) && (
+                            {Boolean(listing.promptPayQr?.qrImageUrl) && (
                               <span className="inline-flex items-center gap-1 rounded-full bg-[#113566]/10 px-2 py-0.5 text-[11px] font-bold text-[#113566]">
                                 <QrCode size={10} />
                                 PromptPay QR
@@ -574,7 +574,7 @@ export default function HostDashboardPage() {
 
                             {pendingSlipsCount > 0 && (
                               <Link
-                                to={`/host/${workshop.slug}/guests`}
+                                to={`/host/${listing.slug}/guests`}
                                 className="inline-flex items-center gap-1 rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-[11px] font-extrabold text-amber-900 transition hover:bg-amber-100"
                               >
                                 <Hourglass size={10} />
@@ -585,7 +585,7 @@ export default function HostDashboardPage() {
 
                             {overdueSlipsCount > 0 && (
                               <Link
-                                to={`/host/${workshop.slug}/guests`}
+                                to={`/host/${listing.slug}/guests`}
                                 className="inline-flex items-center gap-1 rounded-full border border-orange-300 bg-orange-100 px-2 py-0.5 text-[10px] font-extrabold text-orange-950 transition hover:bg-orange-200"
                               >
                                 <AlertTriangle size={10} />
@@ -595,13 +595,13 @@ export default function HostDashboardPage() {
                           </div>
 
                           <h2 className="gs-title mt-1.5 line-clamp-2 text-[22px] leading-[1.08] text-foreground">
-                            {workshop.title}
+                            {listing.title}
                           </h2>
 
                           <p className="mt-1 truncate text-[12px] font-medium text-muted-foreground">
-                            {workshop.neighborhood} · {workshop.nextSlotLabel} ·{' '}
+                            {listing.neighborhood} · {listing.nextSlotLabel} ·{' '}
                             <span className="font-bold text-foreground">
-                              {formatPrice(workshop.price)}
+                              {formatPrice(listing.price)}
                             </span>
                           </p>
                         </div>
@@ -631,7 +631,7 @@ export default function HostDashboardPage() {
 
                       <div className="mt-3.5 flex items-center gap-2">
                         <Link
-                          to={`/host/${workshop.slug}/guests`}
+                          to={`/host/${listing.slug}/guests`}
                           className="inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-full bg-ink px-3.5 text-[12px] font-bold text-ink-foreground transition hover:opacity-90 active:scale-[0.98]"
                         >
                           <Users size={14} />
@@ -642,7 +642,7 @@ export default function HostDashboardPage() {
                         </Link>
 
                         <Link
-                          to={`/host/${workshop.slug}/edit`}
+                          to={`/host/${listing.slug}/edit`}
                           className="inline-flex h-10 items-center justify-center gap-1 rounded-full border border-border bg-card px-3 text-[12px] font-bold text-foreground transition hover:bg-secondary active:scale-95"
                         >
                           <Pencil size={13} />
@@ -652,11 +652,11 @@ export default function HostDashboardPage() {
                         <button
                           type="button"
                           disabled={isBusy}
-                          onClick={() => void handleToggleStatus(workshop)}
+                          onClick={() => void handleToggleStatus(listing)}
                           aria-label={
                             isPaused
-                              ? `Publish ${workshop.title}`
-                              : `Pause ${workshop.title}`
+                              ? `Publish ${listing.title}`
+                              : `Pause ${listing.title}`
                           }
                           className={`inline-flex h-10 items-center justify-center gap-1 rounded-full border px-3 text-[12px] font-bold transition active:scale-95 disabled:opacity-50 ${
                             isPaused
@@ -677,8 +677,8 @@ export default function HostDashboardPage() {
 
                       <div className="mt-2 flex items-center justify-between border-t border-border/70 pt-2">
                         <Link
-                          to={`/listings/${workshop.slug}`}
-                          state={createActivityNavState('/host')}
+                          to={`/listings/${listing.slug}`}
+                          state={createListingNavState('/host')}
                           className="inline-flex items-center gap-1.5 rounded-full px-2 py-1 text-[12px] font-semibold text-muted-foreground transition hover:bg-secondary hover:text-foreground"
                         >
                           <ExternalLink size={13} />
@@ -688,8 +688,8 @@ export default function HostDashboardPage() {
                         <button
                           type="button"
                           disabled={isBusy}
-                          onClick={() => setWorkshopToDelete(workshop)}
-                          aria-label={`Delete ${workshop.title}`}
+                          onClick={() => setListingToDelete(listing)}
+                          aria-label={`Delete ${listing.title}`}
                           className="inline-flex items-center gap-1 rounded-full px-2 py-1 text-[12px] font-semibold text-muted-foreground transition hover:bg-destructive/10 hover:text-destructive disabled:opacity-50"
                         >
                           <Trash2 size={13} />
@@ -707,10 +707,10 @@ export default function HostDashboardPage() {
 
       <NavDrawer open={drawerOpen} onClose={() => setDrawerOpen(false)} />
 
-      <DeleteWorkshopModal
-        workshop={workshopToDelete}
+      <DeleteListingModal
+        listing={listingToDelete}
         activeGuestCount={deleteModalGuestCount}
-        onClose={() => setWorkshopToDelete(null)}
+        onClose={() => setListingToDelete(null)}
         onConfirm={(s) => void handleConfirmDelete(s)}
       />
     </div>

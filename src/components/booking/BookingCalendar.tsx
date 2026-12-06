@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { getBangkokDateIso } from '../../data/activities';
+import { getBangkokDateIso } from '../../data/listings';
 import type { Session } from '../../types';
 
 interface BookingCalendarProps {
-  /** Map of ISO date (YYYY-MM-DD) -> available time slots */
-  slots: Record<string, string[]>;
+  /** Map of ISO date (YYYY-MM-DD) -> available Session start times */
+  sessionTimes: Record<string, string[]>;
   sessions?: Session[];
   selectedDate: string;
   onSelectDate: (isoDate: string) => void;
@@ -40,7 +40,7 @@ function toIso(year: number, monthIndex: number, day: number): string {
 }
 
 export function BookingCalendar({
-  slots,
+  sessionTimes,
   sessions,
   selectedDate,
   onSelectDate,
@@ -69,16 +69,16 @@ export function BookingCalendar({
       return map;
     }
 
-    for (const [dateIso, daySlots] of Object.entries(slots)) {
-      if (!Array.isArray(daySlots) || daySlots.length === 0) continue;
+    for (const [dateIso, daySessionTimes] of Object.entries(sessionTimes)) {
+      if (!Array.isArray(daySessionTimes) || daySessionTimes.length === 0) continue;
       map.set(dateIso, {
-        totalCount: daySlots.length,
-        openCount: daySlots.length,
-        remainingSeats: daySlots.length,
+        totalCount: daySessionTimes.length,
+        openCount: daySessionTimes.length,
+        remainingSeats: daySessionTimes.length,
       });
     }
     return map;
-  }, [sessions, slots]);
+  }, [sessions, sessionTimes]);
 
   const initialMonth = useMemo(() => {
     const fromSelected = parseYearMonth(selectedDate);

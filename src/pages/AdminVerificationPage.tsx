@@ -31,8 +31,8 @@ import {
   type StudioApplication,
 } from '../services/studioService';
 import { CategoryIcon } from '../components/CategoryIcon';
-import { ALL_CATEGORIES } from '../data/activities';
-import type { ActivityCategory } from '../types';
+import { ALL_CATEGORIES } from '../data/listings';
+import type { ListingCategory } from '../types';
 
 const VALID_CATEGORIES = new Set<string>(ALL_CATEGORIES);
 
@@ -492,7 +492,7 @@ export function AdminVerificationPage() {
                             >
                               {VALID_CATEGORIES.has(cat) && (
                                 <CategoryIcon
-                                  category={cat as ActivityCategory}
+                                  category={cat as ListingCategory}
                                   size={11}
                                   strokeWidth={2.3}
                                 />

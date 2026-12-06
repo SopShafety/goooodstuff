@@ -8,15 +8,15 @@ import {
   UserPlus,
   X,
 } from 'lucide-react';
-import type { Activity, Booking, Session } from '../../types';
-import { formatDateShort, formatPrice } from '../../data/activities';
+import type { Listing, Booking, Session } from '../../types';
+import { formatDateShort, formatPrice } from '../../data/listings';
 import { useAppStore } from '../../store/AppStoreContext';
 import { isSupabaseConfigured } from '../../lib/supabase';
 import { addHostWalkInGuest } from '../../services/hostGuestsService';
 
 interface AddWalkInModalProps {
   open: boolean;
-  workshop: Activity;
+  listing: Listing;
   defaultDate?: string;
   onClose: () => void;
   onAdded?: (info: { date: string; checkedIn: boolean; booking?: Booking }) => void;
@@ -24,7 +24,7 @@ interface AddWalkInModalProps {
 
 export function AddWalkInModal({
   open,
-  workshop,
+  listing,
   defaultDate,
   onClose,
   onAdded,
@@ -33,27 +33,27 @@ export function AddWalkInModal({
 
   const useSupabaseRpc =
     isSupabaseConfigured &&
-    Boolean(workshop.id) &&
-    Array.isArray(workshop.sessions);
+    Boolean(listing.id) &&
+    Array.isArray(listing.sessions);
 
   const liveSessions = useMemo<Session[]>(() => {
-    if (!useSupabaseRpc || !workshop.sessions) return [];
-    return workshop.sessions
+    if (!useSupabaseRpc || !listing.sessions) return [];
+    return listing.sessions
       .filter((s) => s.status !== 'cancelled')
       .sort((a, b) => a.startsAt.localeCompare(b.startsAt));
-  }, [useSupabaseRpc, workshop.sessions]);
+  }, [useSupabaseRpc, listing.sessions]);
 
   const availableDates = useMemo(() => {
     if (useSupabaseRpc) {
       const dateSet = new Set<string>(liveSessions.map((s) => s.dateIso));
       return Array.from(dateSet).sort();
     }
-    const slotDates = Object.keys(workshop.slots)
-      .filter((d) => (workshop.slots[d]?.length ?? 0) > 0)
+    const sessionTimeDates = Object.keys(listing.slots)
+      .filter((d) => (listing.slots[d]?.length ?? 0) > 0)
       .sort();
-    if (slotDates.length > 0) return slotDates;
-    return workshop.defaultDate ? [workshop.defaultDate] : [];
-  }, [useSupabaseRpc, liveSessions, workshop.slots, workshop.defaultDate]);
+    if (sessionTimeDates.length > 0) return sessionTimeDates;
+    return listing.defaultDate ? [listing.defaultDate] : [];
+  }, [useSupabaseRpc, liveSessions, listing.slots, listing.defaultDate]);
 
   const initialDate = useMemo(() => {
     if (defaultDate && availableDates.includes(defaultDate)) {
@@ -63,14 +63,14 @@ export function AddWalkInModal({
       const firstOpen = liveSessions.find((s) => s.remainingSeats > 0);
       if (firstOpen) return firstOpen.dateIso;
     }
-    return availableDates[0] ?? workshop.defaultDate;
-  }, [defaultDate, availableDates, useSupabaseRpc, liveSessions, workshop.defaultDate]);
+    return availableDates[0] ?? listing.defaultDate;
+  }, [defaultDate, availableDates, useSupabaseRpc, liveSessions, listing.defaultDate]);
 
   const [guestName, setGuestName] = useState('');
   const [guestContact, setGuestContact] = useState('');
   const [selectedDate, setSelectedDate] = useState(initialDate);
   const [selectedTime, setSelectedTime] = useState(
-    () => workshop.slots[initialDate]?.[0] ?? workshop.defaultTime
+    () => listing.slots[initialDate]?.[0] ?? listing.defaultTime
   );
   const [selectedSessionId, setSelectedSessionId] = useState<string>('');
   const [adults, setAdults] = useState(1);
@@ -100,10 +100,10 @@ export function AddWalkInModal({
       const preferred =
         sessionsOnDate.find((s) => s.remainingSeats > 0) ?? sessionsOnDate[0];
       setSelectedSessionId(preferred?.id ?? '');
-      setSelectedTime(preferred?.startTime ?? workshop.defaultTime);
+      setSelectedTime(preferred?.startTime ?? listing.defaultTime);
     } else {
-      const nextTimes = workshop.slots[nextDate] ?? [];
-      setSelectedTime(nextTimes[0] ?? workshop.defaultTime);
+      const nextTimes = listing.slots[nextDate] ?? [];
+      setSelectedTime(nextTimes[0] ?? listing.defaultTime);
       setSelectedSessionId('');
     }
   }, [
@@ -111,8 +111,8 @@ export function AddWalkInModal({
     initialDate,
     useSupabaseRpc,
     liveSessions,
-    workshop.slots,
-    workshop.defaultTime,
+    listing.slots,
+    listing.defaultTime,
   ]);
 
   useEffect(() => {
@@ -136,19 +136,19 @@ export function AddWalkInModal({
       null
     : null;
 
-  const timeSlots =
-    workshop.slots[selectedDate] && workshop.slots[selectedDate].length > 0
-      ? workshop.slots[selectedDate]
-      : [workshop.defaultTime];
+  const sessionStartTimes =
+    listing.slots[selectedDate] && listing.slots[selectedDate].length > 0
+      ? listing.slots[selectedDate]
+      : [listing.defaultTime];
 
   const maxGuests = useSupabaseRpc
     ? Math.max(0, selectedLiveSession?.remainingSeats ?? 0)
-    : Math.max(1, workshop.maxGroupSize);
+    : Math.max(1, listing.maxGroupSize);
 
   const totalGuests = adults + youth;
   const liveTotal =
-    adults * workshop.price +
-    (workshop.youthAllowed ? youth * workshop.youthPrice : 0);
+    adults * listing.price +
+    (listing.youthAllowed ? youth * listing.youthPrice : 0);
 
   const handleSelectDate = (dateIso: string) => {
     setSelectedDate(dateIso);
@@ -158,18 +158,18 @@ export function AddWalkInModal({
       const matching = liveSessions.filter((s) => s.dateIso === dateIso);
       const preferred = matching.find((s) => s.remainingSeats > 0) ?? matching[0];
       setSelectedSessionId(preferred?.id ?? '');
-      setSelectedTime(preferred?.startTime ?? workshop.defaultTime);
+      setSelectedTime(preferred?.startTime ?? listing.defaultTime);
       if (preferred && adults + youth > preferred.remainingSeats) {
         const cap = Math.max(1, preferred.remainingSeats);
         setAdults(Math.min(adults, cap));
         setYouth(0);
       }
     } else {
-      const nextSlots = workshop.slots[dateIso] ?? [];
-      if (nextSlots.length > 0 && !nextSlots.includes(selectedTime)) {
-        setSelectedTime(nextSlots[0]);
-      } else if (nextSlots.length === 0) {
-        setSelectedTime(workshop.defaultTime);
+      const nextSessionTimes = listing.slots[dateIso] ?? [];
+      if (nextSessionTimes.length > 0 && !nextSessionTimes.includes(selectedTime)) {
+        setSelectedTime(nextSessionTimes[0]);
+      } else if (nextSessionTimes.length === 0) {
+        setSelectedTime(listing.defaultTime);
       }
     }
   };
@@ -214,7 +214,7 @@ export function AddWalkInModal({
         guestName: trimmedName,
         guestContact: guestContact.trim(),
         adults,
-        youths: workshop.youthAllowed ? youth : 0,
+        youths: listing.youthAllowed ? youth : 0,
         guestNote: guestNote.trim() || null,
         checkInNow,
       });
@@ -236,14 +236,14 @@ export function AddWalkInModal({
     }
 
     const created = addWalkInGuest({
-      activitySlug: workshop.slug,
+      activitySlug: listing.slug,
       guestName: trimmedName,
       guestContact: guestContact.trim() || undefined,
       guestNote: guestNote.trim() || undefined,
       dateIso: selectedDate,
-      time: selectedTime || workshop.defaultTime,
+      time: selectedTime || listing.defaultTime,
       adults,
-      youth: workshop.youthAllowed ? youth : 0,
+      youth: listing.youthAllowed ? youth : 0,
       checkInNow,
     });
 
@@ -287,7 +287,7 @@ export function AddWalkInModal({
                   </h2>
                 </div>
                 <p className="mt-1 truncate text-[13px] text-muted-foreground">
-                  {workshop.title}
+                  {listing.title}
                 </p>
               </div>
               <button
@@ -448,14 +448,14 @@ export function AddWalkInModal({
                     </div>
                   ) : (
                     <div className="mt-2 flex flex-wrap gap-2">
-                      {timeSlots.map((slot) => {
-                        const active = slot === selectedTime;
+                      {sessionStartTimes.map((sessionTime) => {
+                        const active = sessionTime === selectedTime;
                         return (
                           <button
-                            key={slot}
+                            key={sessionTime}
                             type="button"
                             disabled={submitting}
-                            onClick={() => setSelectedTime(slot)}
+                            onClick={() => setSelectedTime(sessionTime)}
                             aria-pressed={active}
                             className={`rounded-full border px-4 py-2 text-[13px] font-bold transition active:scale-95 ${
                               active
@@ -463,7 +463,7 @@ export function AddWalkInModal({
                                 : 'border-border bg-white text-foreground hover:border-[var(--ink)]/40'
                             }`}
                           >
-                            {slot}
+                            {sessionTime}
                           </button>
                         );
                       })}
@@ -493,7 +493,7 @@ export function AddWalkInModal({
                         Adult (18+)
                       </p>
                       <p className="text-[12px] text-muted-foreground">
-                        {formatPrice(workshop.price)} each
+                        {formatPrice(listing.price)} each
                       </p>
                     </div>
                     <div className="flex items-center gap-2.5">
@@ -528,14 +528,14 @@ export function AddWalkInModal({
                     </div>
                   </div>
 
-                  {workshop.youthAllowed && (
+                  {listing.youthAllowed && (
                     <div className="flex items-center justify-between gap-3 border-t border-border/70 pt-3">
                       <div>
                         <p className="text-[14px] font-bold text-foreground">
                           Youth (8–17)
                         </p>
                         <p className="text-[12px] text-muted-foreground">
-                          {formatPrice(workshop.youthPrice)} each
+                          {formatPrice(listing.youthPrice)} each
                         </p>
                       </div>
                       <div className="flex items-center gap-2.5">

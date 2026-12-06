@@ -5,9 +5,11 @@ import {
 } from '../../src/utils/payment';
 
 describe('normalizePaymentMethod', () => {
-  it('keeps card and promptpay', () => {
-    expect(normalizePaymentMethod('card')).toBe('card');
+  it('keeps current methods and legacy card', () => {
     expect(normalizePaymentMethod('promptpay')).toBe('promptpay');
+    expect(normalizePaymentMethod('free')).toBe('free');
+    expect(normalizePaymentMethod('walk_in')).toBe('walk_in');
+    expect(normalizePaymentMethod('card')).toBe('card');
   });
 
   it('maps legacy and unknown values to promptpay', () => {
@@ -20,8 +22,10 @@ describe('normalizePaymentMethod', () => {
 });
 
 describe('formatPaymentMethodLabel', () => {
-  it('labels PromptPay', () => {
+  it('labels current methods', () => {
     expect(formatPaymentMethodLabel('promptpay')).toBe('PromptPay');
+    expect(formatPaymentMethodLabel('free')).toBe('Free booking');
+    expect(formatPaymentMethodLabel('walk_in')).toBe('Walk-in Guest');
   });
 
   it('labels a card with the last 4 digits', () => {

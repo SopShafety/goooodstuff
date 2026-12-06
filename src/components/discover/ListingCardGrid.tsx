@@ -1,36 +1,36 @@
 import { useNavigate } from 'react-router-dom';
 import { SearchX, Sparkles, Star } from 'lucide-react';
-import { formatPrice, formatSessionBadge } from '../../data/activities';
-import { CategoryIcon, getActivityCategoryLabel } from '../CategoryIcon';
-import type { Activity } from '../../types';
-import { createActivityNavState, getListingPath } from '../../utils/navigation';
+import { formatPrice, formatSessionBadge } from '../../data/listings';
+import { CategoryIcon, getListingCategoryLabel } from '../CategoryIcon';
+import type { Listing } from '../../types';
+import { createListingNavState, getListingPath } from '../../utils/navigation';
 
-interface ActivityCardGridProps {
-  activities: Activity[];
+interface ListingCardGridProps {
+  listings: Listing[];
   selectedDate: string | null;
   matchedSlugs?: Set<string>;
   hasActiveFilters?: boolean;
   onResetFilters: () => void;
 }
 
-function getSlotLabelForDate(
-  activity: Activity,
+function getSessionLabelForDate(
+  listing: Listing,
   selectedDate: string | null
 ): string {
-  if (!selectedDate) return activity.nextSlotLabel;
-  const times = activity.slots[selectedDate];
-  if (!times || times.length === 0) return activity.nextSlotLabel;
+  if (!selectedDate) return listing.nextSlotLabel;
+  const times = listing.slots[selectedDate];
+  if (!times || times.length === 0) return listing.nextSlotLabel;
   return formatSessionBadge(selectedDate, times[0]);
 }
 
 function getRemainingSeatsLabel(
-  activity: Activity,
+  listing: Listing,
   selectedDate: string | null
 ): string | null {
-  if (activity.sessions && activity.sessions.length > 0) {
+  if (listing.sessions && listing.sessions.length > 0) {
     const matchingSessions = selectedDate
-      ? activity.sessions.filter((s) => s.dateIso === selectedDate)
-      : activity.sessions;
+      ? listing.sessions.filter((s) => s.dateIso === selectedDate)
+      : listing.sessions;
     const target =
       matchingSessions.find((s) => s.status === 'open' && s.remainingSeats > 0) ??
       matchingSessions[0];
@@ -42,25 +42,25 @@ function getRemainingSeatsLabel(
       target.remainingSeats === 1 ? 'seat' : 'seats'
     } left`;
   }
-  if (typeof activity.remainingSeats === 'number') {
-    if (activity.remainingSeats <= 0) return 'Sold out';
-    return `${activity.remainingSeats} ${
-      activity.remainingSeats === 1 ? 'seat' : 'seats'
+  if (typeof listing.remainingSeats === 'number') {
+    if (listing.remainingSeats <= 0) return 'Sold out';
+    return `${listing.remainingSeats} ${
+      listing.remainingSeats === 1 ? 'seat' : 'seats'
     } left`;
   }
   return null;
 }
 
-export function ActivityCardGrid({
-  activities,
+export function ListingCardGrid({
+  listings,
   selectedDate,
   matchedSlugs,
   hasActiveFilters = true,
   onResetFilters,
-}: ActivityCardGridProps) {
+}: ListingCardGridProps) {
   const navigate = useNavigate();
 
-  if (activities.length === 0) {
+  if (listings.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center rounded-3xl bg-secondary/70 px-6 py-12 text-center">
         <div className="flex h-12 w-12 items-center justify-center rounded-full bg-white text-muted-foreground shadow-xs">
@@ -93,31 +93,31 @@ export function ActivityCardGrid({
 
   return (
     <div className="grid grid-cols-2 gap-3.5">
-      {activities.map((activity) => {
-        const slotLabel = getSlotLabelForDate(activity, selectedDate);
-        const seatsLabel = getRemainingSeatsLabel(activity, selectedDate);
-        const heroImage = activity.images[0];
-        const listingUrl = getListingPath(activity.slug);
+      {listings.map((listing) => {
+        const sessionTimeLabel = getSessionLabelForDate(listing, selectedDate);
+        const seatsLabel = getRemainingSeatsLabel(listing, selectedDate);
+        const heroImage = listing.images[0];
+        const listingUrl = getListingPath(listing.slug);
 
         return (
           <article
-            key={activity.slug}
+            key={listing.slug}
             onClick={() =>
               navigate(listingUrl, {
-                state: createActivityNavState('/discover'),
+                state: createListingNavState('/discover'),
               })
             }
             onKeyDown={(e) => {
               if (e.key === 'Enter' || e.key === ' ') {
                 e.preventDefault();
                 navigate(listingUrl, {
-                  state: createActivityNavState('/discover'),
+                  state: createListingNavState('/discover'),
                 });
               }
             }}
             role="button"
             tabIndex={0}
-            aria-label={`${activity.title} in ${activity.neighborhood}, ${formatPrice(activity.price)}`}
+            aria-label={`${listing.title} in ${listing.neighborhood}, ${formatPrice(listing.price)}`}
             className="group flex cursor-pointer flex-col overflow-hidden rounded-[24px] bg-secondary/75 transition-all duration-200 hover:bg-secondary active:scale-[0.985]"
           >
             <div className="relative aspect-[4/3] w-full overflow-hidden rounded-[22px] bg-slate-200">
@@ -131,15 +131,15 @@ export function ActivityCardGrid({
               )}
               <span
                 className="absolute left-2.5 top-2.5 flex h-8 w-8 items-center justify-center rounded-full bg-white/95 text-foreground shadow-xs"
-                title={getActivityCategoryLabel(activity)}
+                title={getListingCategoryLabel(listing)}
               >
                 <CategoryIcon
-                  category={activity.category}
+                  category={listing.category}
                   size={15}
                   strokeWidth={2}
                 />
               </span>
-              {matchedSlugs?.has(activity.slug) && (
+              {matchedSlugs?.has(listing.slug) && (
                 <span className="absolute right-2.5 top-2.5 inline-flex items-center gap-1 rounded-full bg-[var(--ink)]/85 px-2 py-0.5 text-[10px] font-bold tracking-wide text-white shadow-xs backdrop-blur-xs">
                   <span
                     className="h-1.5 w-1.5 rounded-full bg-[var(--brand)]"
@@ -153,10 +153,10 @@ export function ActivityCardGrid({
             <div className="flex flex-1 flex-col justify-between px-3 pb-3 pt-2.5">
               <div>
                 <h3 className="gs-title line-clamp-2 text-[18px] text-foreground">
-                  {activity.title}
+                  {listing.title}
                 </h3>
                 <p className="mt-0.5 truncate text-[11.5px] font-medium text-muted-foreground">
-                  {activity.neighborhood} · {slotLabel}
+                  {listing.neighborhood} · {sessionTimeLabel}
                 </p>
                 {seatsLabel && (
                   <p
@@ -173,7 +173,7 @@ export function ActivityCardGrid({
 
               <div className="mt-2.5 flex items-center justify-between gap-1">
                 <span className="text-[13.5px] font-bold text-foreground">
-                  {formatPrice(activity.price)}
+                  {formatPrice(listing.price)}
                 </span>
 
                 <span className="inline-flex items-center gap-0.5 text-[11.5px] font-medium text-slate-600">
@@ -182,7 +182,7 @@ export function ActivityCardGrid({
                     className="fill-slate-500 text-slate-500"
                     aria-hidden="true"
                   />
-                  {activity.rating > 0 ? activity.rating.toFixed(1) : 'New'}
+                  {listing.rating > 0 ? listing.rating.toFixed(1) : 'New'}
                 </span>
               </div>
             </div>

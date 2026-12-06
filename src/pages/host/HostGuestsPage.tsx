@@ -40,9 +40,9 @@ import {
   hostCancelSession,
   hostMarkBookingRefunded,
 } from '../../services/cancellationService';
-import { formatDateShort, formatPrice } from '../../data/activities';
-import { createActivityNavState } from '../../utils/navigation';
-import type { Activity, Booking, Session } from '../../types';
+import { formatDateShort, formatPrice } from '../../data/listings';
+import { createListingNavState } from '../../utils/navigation';
+import type { Listing, Booking, Session } from '../../types';
 import { GuestRowCard } from '../../components/host/GuestRowCard';
 import { AddWalkInModal } from '../../components/host/AddWalkInModal';
 
@@ -210,17 +210,17 @@ export default function HostGuestsPage() {
   const { slug } = useParams<{ slug: string }>();
   const navigate = useNavigate();
   const {
-    getActivity,
-    getBookingsForActivity,
+    getListing,
+    getBookingsForListing,
     checkInBooking: checkInLocalBooking,
     cancelBooking: cancelLocalBooking,
     showToast,
   } = useAppStore();
   const { user, authLoading } = useAuth();
 
-  const localWorkshop = getActivity(slug);
+  const localListing = getListing(slug);
 
-  const [liveListing, setLiveListing] = useState<Activity | null>(null);
+  const [liveListing, setLiveListing] = useState<Listing | null>(null);
   const [liveBookings, setLiveBookings] = useState<HostGuestBooking[]>([]);
   const [loadingLive, setLoadingLive] = useState<boolean>(isSupabaseConfigured);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -328,18 +328,18 @@ export default function HostGuestsPage() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [bookingToCancel, slipBooking, sessionToCancel, cancellingSession, busyBookingId]);
 
-  const workshop = isSupabaseConfigured ? liveListing : localWorkshop;
+  const listing = isSupabaseConfigured ? liveListing : localListing;
 
   const allBookings = useMemo<Array<Booking | HostGuestBooking>>(() => {
     if (isSupabaseConfigured) return liveBookings;
-    return workshop ? getBookingsForActivity(workshop.slug) : [];
-  }, [liveBookings, workshop, getBookingsForActivity]);
+    return listing ? getBookingsForListing(listing.slug) : [];
+  }, [liveBookings, listing, getBookingsForListing]);
 
   const sessionDates = useMemo(() => {
-    if (!workshop) return [];
-    const dateSet = new Set<string>(Object.keys(workshop.slots));
-    if (Array.isArray(workshop.sessions)) {
-      for (const s of workshop.sessions) {
+    if (!listing) return [];
+    const dateSet = new Set<string>(Object.keys(listing.slots));
+    if (Array.isArray(listing.sessions)) {
+      for (const s of listing.sessions) {
         if (s.dateIso) {
           dateSet.add(s.dateIso);
         }
@@ -349,12 +349,12 @@ export default function HostGuestsPage() {
       if (b.date) dateSet.add(b.date);
     }
     return Array.from(dateSet).sort();
-  }, [workshop, allBookings]);
+  }, [listing, allBookings]);
 
   const sessionsForSelectedDate = useMemo(() => {
-    if (!workshop?.sessions || selectedDate === 'all') return [];
-    return workshop.sessions.filter((s) => s.dateIso === selectedDate);
-  }, [workshop, selectedDate]);
+    if (!listing?.sessions || selectedDate === 'all') return [];
+    return listing.sessions.filter((s) => s.dateIso === selectedDate);
+  }, [listing, selectedDate]);
 
   const sessionToCancelAffectedCount = useMemo(() => {
     if (!sessionToCancel) return 0;
@@ -406,9 +406,9 @@ export default function HostGuestsPage() {
       }
     }
 
-    let capacityForScope = workshop?.maxGroupSize ?? 0;
-    if (workshop?.sessions && workshop.sessions.length > 0) {
-      const relevantSessions = workshop.sessions.filter(
+    let capacityForScope = listing?.maxGroupSize ?? 0;
+    if (listing?.sessions && listing.sessions.length > 0) {
+      const relevantSessions = listing.sessions.filter(
         (s) =>
           s.status !== 'cancelled' &&
           (selectedDate === 'all' || s.dateIso === selectedDate)
@@ -430,7 +430,7 @@ export default function HostGuestsPage() {
       overdueCount,
       refundPendingCount,
     };
-  }, [dateScopedBookings, workshop, selectedDate]);
+  }, [dateScopedBookings, listing, selectedDate]);
 
   // Before the status filter, so the tab badges count every search match
   const searchScopedBookings = useMemo(() => {
@@ -674,7 +674,7 @@ export default function HostGuestsPage() {
     );
   }
 
-  if (!workshop) {
+  if (!listing) {
     return (
       <div className="flex flex-1 flex-col items-center justify-center bg-background px-8 text-center">
         <div className="flex h-16 w-16 items-center justify-center rounded-full bg-secondary text-foreground">
@@ -697,7 +697,7 @@ export default function HostGuestsPage() {
     );
   }
 
-  const isPaused = workshop.status === 'paused';
+  const isPaused = listing.status === 'paused';
   const hasFilteredGuests = filteredBookings.length > 0;
 
   const handleCopyCsv = async () => {
@@ -722,7 +722,7 @@ export default function HostGuestsPage() {
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.setAttribute('download', `${workshop.slug}-guests.csv`);
+    link.setAttribute('download', `${listing.slug}-guests.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -785,7 +785,7 @@ export default function HostGuestsPage() {
             Guest List
           </h1>
           <p className="mt-1 truncate text-[12px] font-medium text-muted-foreground">
-            {workshop.title}
+            {listing.title}
           </p>
         </div>
 
@@ -896,10 +896,10 @@ export default function HostGuestsPage() {
           className="rounded-3xl border border-border bg-card p-4 shadow-2xs"
         >
           <div className="flex items-center gap-3">
-            {workshop.images[0]?.url ? (
+            {listing.images[0]?.url ? (
               <img
-                src={workshop.images[0].url}
-                alt={workshop.title}
+                src={listing.images[0].url}
+                alt={listing.title}
                 className="h-12 w-12 shrink-0 rounded-2xl object-cover"
               />
             ) : (
@@ -911,7 +911,7 @@ export default function HostGuestsPage() {
             <div className="min-w-0 flex-1">
               <div className="flex items-center justify-between gap-2">
                 <h2 className="truncate text-[15px] font-bold text-foreground">
-                  {workshop.title}
+                  {listing.title}
                 </h2>
                 <span
                   className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
@@ -930,7 +930,7 @@ export default function HostGuestsPage() {
                 </span>
               </div>
               <p className="mt-0.5 truncate text-[12px] text-muted-foreground">
-                {workshop.neighborhood} · {formatPrice(workshop.price)} / adult
+                {listing.neighborhood} · {formatPrice(listing.price)} / adult
                 {selectedDate !== 'all'
                   ? ` · ${formatDateShort(selectedDate)}`
                   : ''}
@@ -1226,8 +1226,8 @@ export default function HostGuestsPage() {
                   ADD WALK-IN GUEST
                 </button>
                 <Link
-                  to={`/listings/${workshop.slug}`}
-                  state={createActivityNavState('/host')}
+                  to={`/listings/${listing.slug}`}
+                  state={createListingNavState('/host')}
                   className="inline-flex items-center gap-1.5 py-1 text-[13px] font-bold text-foreground underline underline-offset-4 transition hover:opacity-75"
                 >
                   <span>View on Discover</span>
@@ -1280,7 +1280,7 @@ export default function HostGuestsPage() {
 
       <AddWalkInModal
         open={walkInOpen}
-        workshop={workshop}
+        listing={listing}
         defaultDate={selectedDate !== 'all' ? selectedDate : undefined}
         onClose={() => setWalkInOpen(false)}
         onAdded={(info) => void handleWalkInAdded(info)}

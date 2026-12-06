@@ -10,13 +10,14 @@ import {
   ALL_CATEGORIES,
   extractBangkokDateAndTime,
   getPresetPhotoForCategory,
-} from '../data/activities';
+} from '../data/listings';
 import { formatPaymentMethodLabel } from '../utils/payment';
 import type {
-  ActivityCategory,
+  ListingCategory,
   Booking,
-  BookingStatus,
+  BookingTab,
   CancellationPolicy,
+  PaymentMethod,
 } from '../types';
 
 export type DbBookingStatus =
@@ -28,7 +29,7 @@ export type DbBookingStatus =
   | 'refunded'
   | 'cancelled';
 
-export type DbBookingPaymentMethod = 'free' | 'promptpay' | 'walk_in';
+export type DbBookingPaymentMethod = PaymentMethod;
 
 export interface DbBookingSessionSummary {
   id: string;
@@ -155,7 +156,7 @@ const ALLOWED_TRANSFER_SLIP_MIMES = new Set([
 ]);
 
 export interface BookingStatusDisplay {
-  code: DbBookingStatus | BookingStatus;
+  code: DbBookingStatus | BookingTab;
   label: string;
   shortLabel: string;
   tone: 'confirmed' | 'pending' | 'checked_in' | 'warning' | 'destructive' | 'neutral';
@@ -169,9 +170,9 @@ function unwrapJoin<T>(value: T | T[] | null | undefined): T | null {
   return value ?? null;
 }
 
-function resolveCategory(raw: string | undefined): ActivityCategory {
+function resolveCategory(raw: string | undefined): ListingCategory {
   if (raw && VALID_CATEGORIES.has(raw)) {
-    return raw as ActivityCategory;
+    return raw as ListingCategory;
   }
   return 'Other';
 }
@@ -196,7 +197,7 @@ function resolveImageUrl(rawUrl: string): string {
 
 function extractCoverImage(
   rawImages: unknown,
-  category: ActivityCategory,
+  category: ListingCategory,
   title: string
 ): string {
   if (Array.isArray(rawImages)) {
@@ -233,7 +234,7 @@ function computeDurationLabel(
   return `${Number.isInteger(hours) ? hours : Number(hours.toFixed(1))} hrs`;
 }
 
-export function mapDbStatusToTabStatus(status: DbBookingStatus): BookingStatus {
+export function mapDbStatusToTabStatus(status: DbBookingStatus): BookingTab {
   switch (status) {
     case 'pending_verification':
     case 'confirmed':
@@ -406,7 +407,7 @@ export function mapDbBookingToLiveBooking(row: DbBookingRow): LiveBooking {
     guestNote: row.guest_note ?? undefined,
     notes: row.guest_note ?? undefined,
     isWalkIn: row.is_walk_in,
-    paymentMethod: 'promptpay',
+    paymentMethod: row.payment_method,
     status: mapDbStatusToTabStatus(row.status),
     checkedIn: row.status === 'checked_in' || Boolean(row.checked_in_at),
     checkedInAt: row.checked_in_at ?? undefined,
