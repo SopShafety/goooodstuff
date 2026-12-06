@@ -8,19 +8,17 @@ import {
   X,
 } from 'lucide-react';
 import { ALL_CATEGORIES, formatDateShort } from '../data/listings';
-import {
-  getPersonalizationScore,
-  useAppStore,
-} from '../store/AppStoreContext';
+import { useAppStore } from '../store/appStore';
+import { getPersonalizationScore } from '../utils/personalization';
 import { CategoryIcon } from '../components/CategoryIcon';
 import { NavDrawer } from '../components/NavDrawer';
 import { ListingCardGrid } from '../components/discover/ListingCardGrid';
 import { DateStrip } from '../components/discover/DateStrip';
 import {
-  EMPTY_SHEET_FILTERS,
   FiltersSheet,
-  type SheetFilters,
 } from '../components/discover/FiltersSheet';
+import { EMPTY_SHEET_FILTERS } from '../utils/discoverFilters';
+import { type SheetFilters } from '../utils/discoverFilters';
 import { SortDropdown } from '../components/discover/SortDropdown';
 import type {
   Listing,

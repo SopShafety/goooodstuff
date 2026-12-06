@@ -1,13 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Check, ChevronDown } from 'lucide-react';
 import type { SortOption } from '../../types';
-
-export const SORT_OPTIONS: { value: SortOption; label: string }[] = [
-  { value: 'for-you', label: 'For You' },
-  { value: 'top-rated', label: 'Top rated' },
-  { value: 'price-low', label: 'Price: Low to High' },
-  { value: 'soonest', label: 'Soonest' },
-];
+import { SORT_OPTIONS } from '../../utils/discoverFilters';
 
 interface SortDropdownProps {
   value: SortOption;

@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Mail, MessageCircle, Phone, ShieldCheck, User } from 'lucide-react';
-import { useAuth } from '../../store/AuthContext';
+import { useAuth } from '../../store/auth';
 
 export interface AccountStepProps {
   name: string;

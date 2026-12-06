@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, Check, Sparkles } from 'lucide-react';
 import { ALL_CATEGORIES } from '../../data/listings';
-import { parseCustomCategories } from '../../store/AppStoreContext';
+import { parseCustomCategories } from '../../utils/personalization';
 import { CategoryIcon } from '../CategoryIcon';
 import type { ListingCategory } from '../../types';
 

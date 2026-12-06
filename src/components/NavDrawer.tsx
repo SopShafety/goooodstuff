@@ -1,8 +1,8 @@
 import { useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { Compass, LogIn, LogOut, ShieldCheck, Store, Ticket, User, X } from 'lucide-react';
-import { useAppStore } from '../store/AppStoreContext';
-import { useAuth } from '../store/AuthContext';
+import { useAppStore } from '../store/appStore';
+import { useAuth } from '../store/auth';
 import { GooodStuffLogo } from './Brand';
 
 interface NavDrawerProps {

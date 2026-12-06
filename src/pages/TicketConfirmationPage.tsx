@@ -11,8 +11,8 @@ import {
   Ticket,
   XCircle,
 } from 'lucide-react';
-import { useAppStore } from '../store/AppStoreContext';
-import { useAuth } from '../store/AuthContext';
+import { useAppStore } from '../store/appStore';
+import { useAuth } from '../store/auth';
 import {
   fetchBookingById,
   isLiveBooking,

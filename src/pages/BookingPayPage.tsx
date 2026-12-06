@@ -31,8 +31,8 @@ import {
   Upload,
 } from 'lucide-react';
 import { formatDateShort, formatPrice } from '../data/listings';
-import { useAppStore } from '../store/AppStoreContext';
-import { useAuth } from '../store/AuthContext';
+import { useAppStore } from '../store/appStore';
+import { useAuth } from '../store/auth';
 import { fetchPublishedListingBySlug } from '../services/listingsService';
 import {
   createPaidBooking,

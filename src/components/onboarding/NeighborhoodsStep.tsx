@@ -1,5 +1,5 @@
 import { ArrowRight, Check, Compass, MapPin } from 'lucide-react';
-import { FAVORITE_NEIGHBORHOODS } from '../../store/AppStoreContext';
+import { FAVORITE_NEIGHBORHOODS } from '../../utils/personalization';
 
 export interface NeighborhoodsStepProps {
   selectedAreas: string[];

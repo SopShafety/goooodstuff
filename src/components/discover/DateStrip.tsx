@@ -3,7 +3,7 @@ import {
   DISCOVER_DATES,
   createDiscoverDateItem,
 } from '../../data/listings';
-import { useAppStore } from '../../store/AppStoreContext';
+import { useAppStore } from '../../store/appStore';
 
 interface DateStripProps {
   selectedDate: string | null;

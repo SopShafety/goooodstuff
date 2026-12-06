@@ -17,11 +17,12 @@ import {
   Ticket,
   XCircle,
 } from 'lucide-react';
-import { useAppStore } from '../store/AppStoreContext';
-import { useAuth } from '../store/AuthContext';
+import { useAppStore } from '../store/appStore';
+import { useAuth } from '../store/auth';
 import { formatDateShort, formatPrice } from '../data/listings';
 import { NavDrawer } from '../components/NavDrawer';
-import { CategoryIcon, getListingCategoryLabel } from '../components/CategoryIcon';
+import { CategoryIcon } from '../components/CategoryIcon';
+import { getListingCategoryLabel } from '../utils/category';
 import { CancelBookingModal } from '../components/booking/CancelBookingModal';
 import {
   fetchMyBookings,

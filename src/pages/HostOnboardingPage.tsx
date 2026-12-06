@@ -13,11 +13,9 @@ import {
   Sparkles,
   Store,
 } from 'lucide-react';
-import {
-  parseCustomCategories,
-  useAppStore,
-} from '../store/AppStoreContext';
-import { useAuth } from '../store/AuthContext';
+import { useAppStore } from '../store/appStore';
+import { parseCustomCategories } from '../utils/personalization';
+import { useAuth } from '../store/auth';
 import { ALL_CATEGORIES } from '../data/listings';
 import type { ListingCategory } from '../types';
 import type { StudioVerificationStatus } from '../lib/supabase';

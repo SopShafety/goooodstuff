@@ -20,15 +20,15 @@ import {
   submitListingReview,
   toListingReview,
 } from '../services/reviewsService';
-import { useAppStore } from '../store/AppStoreContext';
-import { useAuth } from '../store/AuthContext';
+import { useAppStore } from '../store/appStore';
+import { useAuth } from '../store/auth';
 import { PhotoCarousel } from '../components/listing/PhotoCarousel';
 import { AboutListingSheet } from '../components/listing/AboutListingSheet';
 import { ReviewsList } from '../components/listing/ReviewsList';
 import {
   CategoryIcon,
-  getListingCategoryLabel,
 } from '../components/CategoryIcon';
+import { getListingCategoryLabel } from '../utils/category';
 import type { ListingReview, Listing } from '../types';
 import {
   createListingNavState,

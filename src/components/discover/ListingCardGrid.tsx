@@ -1,7 +1,8 @@
 import { useNavigate } from 'react-router-dom';
 import { SearchX, Sparkles, Star } from 'lucide-react';
 import { formatPrice, formatSessionBadge } from '../../data/listings';
-import { CategoryIcon, getListingCategoryLabel } from '../CategoryIcon';
+import { CategoryIcon } from '../CategoryIcon';
+import { getListingCategoryLabel } from '../../utils/category';
 import type { Listing } from '../../types';
 import { createListingNavState, getListingPath } from '../../utils/navigation';
 

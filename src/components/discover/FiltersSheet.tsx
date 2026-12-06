@@ -8,24 +8,10 @@ import type {
   DurationBucket,
   TimeOfDay,
 } from '../../types';
-
-export type WhereFilter = 'all' | 'near-me';
-
-export interface SheetFilters {
-  categories: ListingCategory[];
-  where: WhereFilter;
-  timeOfDay: TimeOfDay[];
-  budgetTiers: BudgetTier[];
-  durationBuckets: DurationBucket[];
-}
-
-export const EMPTY_SHEET_FILTERS: SheetFilters = {
-  categories: [],
-  where: 'all',
-  timeOfDay: [],
-  budgetTiers: [],
-  durationBuckets: [],
-};
+import {
+  EMPTY_SHEET_FILTERS,
+  type SheetFilters,
+} from '../../utils/discoverFilters';
 
 const TIME_OPTIONS: TimeOfDay[] = ['Morning', 'Afternoon', 'Evening'];
 const BUDGET_OPTIONS: BudgetTier[] = ['฿', '฿฿', '฿฿฿'];

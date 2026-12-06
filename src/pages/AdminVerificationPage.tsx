@@ -21,8 +21,8 @@ import {
   User,
   XCircle,
 } from 'lucide-react';
-import { useAuth } from '../store/AuthContext';
-import { useAppStore } from '../store/AppStoreContext';
+import { useAuth } from '../store/auth';
+import { useAppStore } from '../store/appStore';
 import type { StudioVerificationStatus } from '../lib/supabase';
 import {
   approveStudio,

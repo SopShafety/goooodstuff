@@ -13,8 +13,8 @@ import {
   Sparkles,
   Trash2,
 } from 'lucide-react';
-import { useAppStore } from '../../store/AppStoreContext';
-import { useAuth } from '../../store/AuthContext';
+import { useAppStore } from '../../store/appStore';
+import { useAuth } from '../../store/auth';
 import { isSupabaseConfigured, type StudioRow } from '../../lib/supabase';
 import { fetchMyStudio } from '../../services/studioService';
 import {
@@ -33,10 +33,10 @@ import { CategoryIcon } from '../../components/CategoryIcon';
 import { CoverPhotoPicker } from '../../components/host/CoverPhotoPicker';
 import {
   LocationFields,
-  findPresetNeighborhood,
-  getNeighborhoodMapPos,
-  isPresetNeighborhood,
 } from '../../components/host/LocationFields';
+import { getNeighborhoodMapPos } from '../../utils/neighborhoods';
+import { findPresetNeighborhood } from '../../utils/neighborhoods';
+import { isPresetNeighborhood } from '../../utils/neighborhoods';
 import { PromptPayQrUploader } from '../../components/host/PromptPayQrUploader';
 import { SessionBuilder } from '../../components/host/SessionBuilder';
 import type {

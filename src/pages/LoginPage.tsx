@@ -12,8 +12,8 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { GooodStuffLogo } from '../components/Brand';
-import { useAppStore } from '../store/AppStoreContext';
-import { useAuth } from '../store/AuthContext';
+import { useAppStore } from '../store/appStore';
+import { useAuth } from '../store/auth';
 
 function validateEmail(value: string): string | null {
   const trimmed = value.trim();

@@ -15,13 +15,14 @@ import {
   formatDateShort,
   formatPrice,
 } from '../../data/listings';
-import { getListingCategoryLabel } from '../CategoryIcon';
+import { getListingCategoryLabel } from '../../utils/category';
 import {
   formatBookingPaymentLabel,
   getBookingStatusDisplay,
   isLiveBooking,
   type LiveBooking,
 } from '../../services/bookingsService';
+import { formatParticipantsSummary } from '../../utils/booking';
 
 interface TicketCardProps {
   booking: Booking | LiveBooking;
@@ -94,17 +95,6 @@ function buildQrMatrix(seedStr: string): boolean[][] {
   }
 
   return grid;
-}
-
-export function formatParticipantsSummary(adults: number, youths: number): string {
-  const parts: string[] = [];
-  if (adults > 0) {
-    parts.push(`${adults} ${adults === 1 ? 'Adult' : 'Adults'}`);
-  }
-  if (youths > 0) {
-    parts.push(`${youths} ${youths === 1 ? 'Youth' : 'Youths'}`);
-  }
-  return parts.join(', ') || '1 Adult';
 }
 
 export function TicketCard({ booking }: TicketCardProps) {

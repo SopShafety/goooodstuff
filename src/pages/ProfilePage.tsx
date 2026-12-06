@@ -16,11 +16,9 @@ import {
   Store,
   User,
 } from 'lucide-react';
-import {
-  FAVORITE_NEIGHBORHOODS,
-  useAppStore,
-} from '../store/AppStoreContext';
-import { useAuth } from '../store/AuthContext';
+import { useAppStore } from '../store/appStore';
+import { FAVORITE_NEIGHBORHOODS } from '../utils/personalization';
+import { useAuth } from '../store/auth';
 import {
   ALL_CATEGORIES,
   formatPrice,

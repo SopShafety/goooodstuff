@@ -1,12 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowLeft, Compass } from 'lucide-react';
-import {
-  FAVORITE_NEIGHBORHOODS,
-  parseCustomCategories,
-  useAppStore,
-} from '../store/AppStoreContext';
-import { useAuth } from '../store/AuthContext';
+import { useAppStore } from '../store/appStore';
+import { parseCustomCategories } from '../utils/personalization';
+import { FAVORITE_NEIGHBORHOODS } from '../utils/personalization';
+import { useAuth } from '../store/auth';
 import { ALL_CATEGORIES } from '../data/listings';
 import type { ListingCategory } from '../types';
 import { AccountStep } from '../components/onboarding/AccountStep';

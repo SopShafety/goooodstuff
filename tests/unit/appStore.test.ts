@@ -1,9 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import {
-  getPersonalizationScore,
-  loadInitialState,
-  sanitizePromptPayQr,
-} from '../../src/store/AppStoreContext';
+import { loadInitialState } from '../../src/store/persistedState';
+import { sanitizePromptPayQr } from '../../src/store/persistedState';
+import { getPersonalizationScore } from '../../src/utils/personalization';
 import type { Listing, UserProfile } from '../../src/types';
 
 const STORAGE_KEY = 'goooodstuff_poc_v1';

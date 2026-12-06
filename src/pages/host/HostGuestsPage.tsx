@@ -21,8 +21,8 @@ import {
   X,
   XCircle,
 } from 'lucide-react';
-import { useAppStore } from '../../store/AppStoreContext';
-import { useAuth } from '../../store/AuthContext';
+import { useAppStore } from '../../store/appStore';
+import { useAuth } from '../../store/auth';
 import { isSupabaseConfigured } from '../../lib/supabase';
 import { fetchMyListingBySlug } from '../../services/hostListingsService';
 import {
@@ -45,6 +45,7 @@ import { createListingNavState } from '../../utils/navigation';
 import type { Listing, Booking, Session } from '../../types';
 import { GuestRowCard } from '../../components/host/GuestRowCard';
 import { AddWalkInModal } from '../../components/host/AddWalkInModal';
+import { buildGuestListCsv } from '../../utils/guestListCsv';
 
 type HostStatusFilter =
   | 'all'
@@ -68,28 +69,6 @@ const QUICK_SESSION_CANCEL_REASONS = [
   'Host unavailable / illness',
   'Venue maintenance issue',
 ];
-
-const CSV_HEADERS = [
-  'Ticket Code',
-  'Guest Name',
-  'Contact',
-  'Date',
-  'Time',
-  'Adults',
-  'Youth',
-  'Total THB',
-  'Status',
-  'Source',
-  'Note',
-];
-
-export function escapeCsvField(value: string | number | undefined | null): string {
-  const str = value === undefined || value === null ? '' : String(value);
-  if (/[",\r\n]/.test(str)) {
-    return `"${str.replace(/"/g, '""')}"`;
-  }
-  return str;
-}
 
 function classifyBookingBucket(
   booking: Booking | HostGuestBooking
@@ -117,61 +96,6 @@ function classifyBookingBucket(
 
 function isBookingOverdue(booking: Booking | HostGuestBooking): boolean {
   return 'isOverdueSlip' in booking && Boolean(booking.isOverdueSlip);
-}
-
-function formatStatusForCsv(booking: Booking | HostGuestBooking): string {
-  if (isLiveBooking(booking)) {
-    switch (booking.dbStatus) {
-      case 'pending_verification':
-        return 'Pending Verification';
-      case 'confirmed':
-        return 'Confirmed';
-      case 'checked_in':
-        return 'Checked In';
-      case 'rejected':
-        return 'Rejected';
-      case 'cancelled_refund_pending':
-        return 'Cancelled (Refund Pending)';
-      case 'refunded':
-        return 'Refunded';
-      case 'cancelled':
-        return 'Cancelled';
-    }
-  }
-  if (booking.status === 'completed') return 'Checked In';
-  if (booking.status === 'cancelled') return 'Cancelled';
-  return 'Confirmed';
-}
-
-export function buildGuestListCsv(bookings: Array<Booking | HostGuestBooking>): string {
-  const rows = [
-    CSV_HEADERS.map(escapeCsvField).join(','),
-    ...bookings.map((b) => {
-      const contact =
-        b.guestContact?.trim() ||
-        b.guestPhone?.trim() ||
-        b.guestEmail?.trim() ||
-        '';
-      const note = b.guestNote?.trim() || b.notes?.trim() || '';
-      const source = b.isWalkIn ? 'Walk-in Guest' : 'Online';
-      return [
-        b.ticketCode,
-        b.guestName?.trim() || 'Guest',
-        contact,
-        b.date,
-        b.time,
-        b.adults,
-        b.youths,
-        Math.round(b.totalPrice),
-        formatStatusForCsv(b),
-        source,
-        note,
-      ]
-        .map(escapeCsvField)
-        .join(',');
-    }),
-  ];
-  return rows.join('\r\n');
 }
 
 async function copyTextToClipboard(text: string): Promise<boolean> {
