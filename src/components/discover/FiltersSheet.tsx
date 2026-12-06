@@ -91,7 +91,6 @@ export function FiltersSheet({
       aria-label="Filters"
     >
       <div className="relative flex h-full w-full max-w-md flex-col justify-end overflow-hidden">
-        {/* Backdrop */}
         <button
           type="button"
           aria-label="Close filters"
@@ -99,9 +98,7 @@ export function FiltersSheet({
           className="absolute inset-0 bg-ink/45 backdrop-blur-[1.5px] transition-opacity"
         />
 
-        {/* Bottom Sheet */}
         <div className="relative z-10 flex max-h-[82dvh] w-full flex-col overflow-hidden rounded-t-[28px] bg-white shadow-2xl">
-          {/* Header */}
           <div className="flex items-center justify-between px-5 pb-3 pt-5">
             <h2 className="gs-title text-[26px] text-foreground">Filters</h2>
             <button
@@ -114,9 +111,7 @@ export function FiltersSheet({
             </button>
           </div>
 
-          {/* Scrollable Filter Sections */}
           <div className="flex-1 space-y-5 overflow-y-auto px-5 pb-5 pt-1">
-            {/* Activity Type */}
             <section>
               <h3 className="text-[11px] font-bold uppercase tracking-[0.12em] text-slate-500">
                 Activity type
@@ -157,7 +152,6 @@ export function FiltersSheet({
               </div>
             </section>
 
-            {/* Where */}
             <section>
               <h3 className="text-[11px] font-bold uppercase tracking-[0.12em] text-slate-500">
                 Where
@@ -186,7 +180,6 @@ export function FiltersSheet({
               </div>
             </section>
 
-            {/* When */}
             <section>
               <h3 className="text-[11px] font-bold uppercase tracking-[0.12em] text-slate-500">
                 When
@@ -214,7 +207,6 @@ export function FiltersSheet({
               </div>
             </section>
 
-            {/* Budget */}
             <section>
               <h3 className="text-[11px] font-bold uppercase tracking-[0.12em] text-slate-500">
                 Budget
@@ -242,7 +234,6 @@ export function FiltersSheet({
               </div>
             </section>
 
-            {/* Duration */}
             <section>
               <h3 className="text-[11px] font-bold uppercase tracking-[0.12em] text-slate-500">
                 Duration
@@ -274,7 +265,6 @@ export function FiltersSheet({
             </section>
           </div>
 
-          {/* Sticky Footer */}
           <div className="flex items-center gap-3 border-t border-border/70 bg-white px-5 py-4">
             <button
               type="button"

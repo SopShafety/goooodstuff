@@ -732,7 +732,6 @@ export async function createPaidBooking(
 
   const booking = data as unknown as DbBookingRow;
 
-  // Dispatch Host email alert via injected notifier/emailTransport (tests) or Edge Function (runtime)
   let notificationDispatched = false;
   let notificationError: string | null = null;
 

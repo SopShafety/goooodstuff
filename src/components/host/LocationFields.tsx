@@ -90,7 +90,6 @@ export function LocationFields({
 
   return (
     <div className="space-y-4">
-      {/* Neighborhood Preset Pills + Other */}
       <div>
         <span className="block text-[12px] font-bold uppercase tracking-[0.08em] text-muted-foreground">
           Neighborhood <span className="text-destructive">*</span>
@@ -138,7 +137,6 @@ export function LocationFields({
             );
           })}
 
-          {/* Other custom neighborhood pill */}
           <button
             type="button"
             role="radio"
@@ -169,7 +167,6 @@ export function LocationFields({
           </button>
         </div>
 
-        {/* Custom Neighborhood Text Input (shown only when Other is active) */}
         {isOtherSelected && (
           <div className="mt-3">
             <label htmlFor="host-custom-neighborhood" className="sr-only">
@@ -213,7 +210,6 @@ export function LocationFields({
         )}
       </div>
 
-      {/* Meeting Point */}
       <div>
         <label
           htmlFor="host-meeting-point"

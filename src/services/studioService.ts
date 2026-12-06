@@ -425,8 +425,7 @@ export async function submitHostApplication(
   let savedStudio: StudioRow | null = null;
 
   if (existing) {
-    // Update mutable Studio details only; verification_status is guarded by DB trigger
-    // so non-admin owners can update details cleanly even after rejection.
+    // verification_status is guarded by a DB trigger, so owners can update details even after rejection
     const { data, error } = await client
       .from('studios')
       .update({

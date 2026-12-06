@@ -250,13 +250,7 @@ async function resolveCancellationContext(
   };
 }
 
-/**
- * Determines whether a Guest can self-cancel a live Supabase Booking.
- * Mirrors the server-side `guest_cancel_booking` RPC rules:
- * - Booking must be `confirmed` or `pending_verification`
- * - Snapshotted policy must be `free_24h`
- * - Session start must be strictly more than 24 hours from now
- */
+// Mirrors the guest_cancel_booking RPC rules, so the UI and the server agree
 export function getGuestCancellationEligibility(
   booking: Pick<
     LiveBooking,
@@ -289,10 +283,7 @@ export function getGuestCancellationEligibility(
   return { canCancel: true, reasonLabel: null };
 }
 
-/**
- * Guest self-cancels an eligible Booking via `public.guest_cancel_booking` RPC
- * and notifies the Host (`guest_cancelled`) with the Guest's contact for PromptPay refund.
- */
+// The Host gets the Guest's contact so they can send the PromptPay refund
 export async function guestCancelBooking(
   bookingId: string,
   emailTransportOrOptions?:
@@ -383,10 +374,7 @@ export async function guestCancelBooking(
   };
 }
 
-/**
- * Host cancels an entire Session via `public.host_cancel_session` RPC (requiring a reason,
- * overriding `non_refundable` snapshots) and emails every affected Guest (`session_cancelled`).
- */
+// Overrides non_refundable snapshots, because the Host cancelled the Session
 export async function hostCancelSession(
   sessionId: string,
   reason: string,
@@ -499,10 +487,6 @@ export async function hostCancelSession(
   };
 }
 
-/**
- * Host marks a `cancelled_refund_pending` Booking as `refunded` via
- * `public.host_mark_booking_refunded` RPC and emails the Guest (`booking_refunded`).
- */
 export async function hostMarkBookingRefunded(
   bookingId: string,
   emailTransportOrOptions?:
