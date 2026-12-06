@@ -1,0 +1,24 @@
+const SAFE_DATA_IMAGE = /^data:image\/(png|jpe?g|webp|gif);base64,[a-z0-9+/=\s]+$/i;
+const LOCAL_HTTP = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?\//;
+
+// Host-controlled URLs reach <a href> and fetch(), so only image-safe schemes may pass (#58).
+export function isSafeQrImageUrl(raw: unknown): raw is string {
+  if (typeof raw !== 'string') return false;
+  const url = raw.trim();
+  if (url === '' || url !== raw) return false;
+  if (SAFE_DATA_IMAGE.test(url)) return true;
+  if (LOCAL_HTTP.test(url)) return true;
+  try {
+    return new URL(url).protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
+// Mirrors the listings_images_safe_urls check; data: images are uploaded to Storage before save.
+export function isSafeListingImageUrl(raw: string): boolean {
+  const url = raw.trim();
+  if (/^\/[^/\s]/.test(url)) return true;
+  if (url.startsWith('data:image/')) return SAFE_DATA_IMAGE.test(url);
+  return isSafeQrImageUrl(url);
+}
