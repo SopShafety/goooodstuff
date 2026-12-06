@@ -24,6 +24,10 @@ _Avoid_: Organizer, Teacher, Vendor
 **Studio**:
 The brand or collective identity under which a **Host** publishes **Listings** and receives payments.
 
+**Host Studio**:
+The area of the app where a **Host** manages their **Studio**, **Listings**, **Sessions** and guest lists (the `/host` routes).
+_Avoid_: Host dashboard, CRM, Host portal
+
 **Host Verification**:
 One-time platform approval of a **Host** and **Studio** required before their **Listings** can be published publicly on Discover.
 
@@ -37,6 +41,10 @@ _Avoid_: Activity, Experience, Workshop (in domain/code)
 A specific scheduled occurrence (date, start time, duration, and seat capacity) of a **Listing** that **Guests** book into.
 _Avoid_: Slot, Time slot, Instance
 
+**For You**:
+The personalized sort option on Discover. It puts first the **Listings** that match the **User**'s interests and favorite neighborhoods, and marks them with a "For you" badge.
+_Avoid_: Recommended, Personalized feed
+
 **Cancellation Policy**:
 A per-**Listing** rule chosen by the **Host** that determines whether **Guests** may self-cancel up to 24 hours before a **Session** or whether bookings are non-refundable.
 
@@ -49,6 +57,11 @@ A verified rating (1–5 stars) and optional comment submitted by a **Guest** fo
 A **Guest**'s reservation of one or more seats in a specific **Session**, tracking payment verification, check-in, and cancellation/refund state.
 _Avoid_: Order, Reservation, Registration
 
+**Booking Status**:
+The state of a **Booking**, stored in `bookings.status`: `pending_verification` (the **Host** has not checked the **Transfer Slip** yet), `confirmed`, `checked_in`, `rejected` (the **Host** rejected the **Transfer Slip**), `cancelled_refund_pending` (cancelled, and the **Host** still owes a refund), `refunded` and `cancelled`.
+My Bookings groups these into three tabs: **Upcoming**, **Completed** and **Cancelled**. The tabs are views, not statuses.
+_Avoid_: Order state, Upcoming/Completed/Cancelled as status names
+
 **Seat Hold**:
 A reservation of seats in a **Session** placed immediately when a **Guest** uploads a **Transfer Slip**, preventing overbooking while the **Booking** awaits **Host** verification.
 
@@ -59,6 +72,10 @@ _Avoid_: Pass, Voucher, Receipt
 **Static PromptPay QR**:
 A **Host**-uploaded Thai PromptPay QR image that transfers funds directly into the **Host**'s bank account without an embedded transaction amount.
 _Avoid_: Dynamic QR, Platform QR
+
+**Payment Method**:
+How a **Booking** is paid, stored in `bookings.payment_method`: `promptpay` (to the **Host**'s **Static PromptPay QR**, with a **Transfer Slip**), `free` (a ฿0 **Listing**), or `walk_in` (a **Walk-in Guest** paid the **Host** directly). Card payment is not offered in the MVP (ADR 0001). Old local bookings may still hold `card`, `apple-pay` or `paypal`. These are legacy values only.
+_Avoid_: Card, Apple Pay and PayPal as active payment methods
 
 **Transfer Slip**:
 An image of a Thai bank transfer confirmation uploaded by a **Guest** as proof of payment to a **Host**'s **Static PromptPay QR**.
